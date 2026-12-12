@@ -100,7 +100,7 @@ class FrontPageTest(unittest.TestCase):
     def test_layer_is_wired_in_home_js_and_the_versions_moved(self):
         js = (ROOT / "web" / "home" / "home.js").read_text(encoding="utf-8")
         for needle in ("chargers: false", "'fuel', 'chargers', 'stations'", "chargers: ['🔌', 'Puntos de recarga eléctrica', '']", "function setChargers", "function drawChargers",
-                       "data/recarga.json", "setChargers(on)", "chargersAttr()", "drawChargers();", "['Energía', ['energy', 'nuclear', 'fuel', 'chargers']]",
+                       "data/recarga.json", "setChargers(on)", "chargersAttr()", "drawChargers();", "['Energía', ['mix', 'energy', 'nuclear', 'fuel', 'chargers']]",
                        "chargers: ['ev-charger', '#2f9e6e']", "layerFailed('chargers')"):
             self.assertIn(needle, js)
         self.assertNotIn("\u2014", js)
