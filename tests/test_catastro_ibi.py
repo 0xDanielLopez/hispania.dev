@@ -120,7 +120,7 @@ class Html(unittest.TestCase):
             f = Path(td) / "t.mjs"
             f.write_text(prog, encoding="utf-8")
             out = json.loads(subprocess.run(["node", str(f)], capture_output=True, text=True, check=True).stdout)
-        self.assertEqual(out["ok"], '<p class="cap m-extra m-ibi">🏠 IBI urbano 2025: tipo <b>0,428 %</b>, recibo medio <b>634 €</b> (España: 346 €)</p>')
+        self.assertEqual(out["ok"], '<p class="cap m-extra m-ibi">🏠 IBI urbano 2025: tipo <b>0,428 %</b>, recibo medio <b>634 €</b> (media sin País Vasco ni Navarra: 346 €)</p>')
         self.assertIn("tipo <b>0,63 %</b>, recibo medio <b>180 €</b>", out["dec"])
         self.assertEqual(out["foral"], '<p class="cap m-extra m-ibi">🏠 IBI urbano: lo gestiona la hacienda foral (sin dato del Catastro)</p>')
         self.assertEqual(out["navarra"], out["foral"])
@@ -132,8 +132,8 @@ class Html(unittest.TestCase):
         js = (ROOT / "web" / "simple" / "simple.js").read_text(encoding="utf-8")
         self.assertRegex(js, r"h\(F\.conprel, cpHTML\) \+ h\(F\.ibi, ibiHTML\)")
         self.assertIn("IBI: Dirección General del Catastro, ejercicio", js)
-        self.assertIn("facts.js?v=3", js)
-        self.assertIn("facts.js?v=3", (ROOT / "web" / "home" / "home.js").read_text(encoding="utf-8"))
+        self.assertIn("facts.js?v=4", js)
+        self.assertIn("facts.js?v=4", (ROOT / "web" / "home" / "home.js").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

@@ -72,7 +72,7 @@ const IBI_FORAL = new Set(['01', '20', '48', '31']);
 export function ibiHTML(d, code) {
   const o = d.ayuntamientos && d.ayuntamientos[code];
   if (o && isNum(o.t)) {
-    const nat = d.nation && isNum(d.nation.mean) ? ` (España: ${esc(NF0.format(d.nation.mean))} €)` : '';
+    const nat = d.nation && isNum(d.nation.mean) ? ` (media sin País Vasco ni Navarra: ${esc(NF0.format(d.nation.mean))} €)` : '';
     const mean = isNum(o.m) ? `, recibo medio <b>${esc(NF0.format(o.m))} €</b>${nat}` : ' (sin recibos urbanos ese año)'; // a town hall with a rate and 0 receipts (Requejo 2025)
     return `<p class="cap m-extra m-ibi">🏠 IBI urbano ${esc(d.year)}: tipo <b>${esc(NF3.format(o.t))} %</b>${mean}</p>`;
   }
