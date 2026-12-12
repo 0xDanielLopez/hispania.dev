@@ -1977,6 +1977,29 @@ from 2024-08; sheets "Tabla 4.1" for the 17 CCAA and "Tabla 5.2" for the local e
   endorsement is suggested. It excludes nothing about raw data.
 
 
+### ibi.json
+
+IBI urbano of every town hall for the latest year (Dirección General del Catastro, "series económico-financieras"). Source `catastro_ibi`
+(`pipeline/sources/catastro_ibi.py`: one CSV `.../documentos/estadisticas/economicofinanciera/serie_eco_fin.csv` with every year 2008-2025, ISO-8859-1, `;` separator,
+text in single quotes, decimal comma, 60 columns; the server needs a browser User-Agent; only the latest `EJERCICIO` is read), builder `pipeline/build/ibi.py`
+(`uv run python -m pipeline fetch catastro_ibi`, `process catastro_ibi`, `build ibi`). About 205 kB.
+
+```jsonc
+{
+  "meta": {"source", "attribution": "Origen de los datos: Dirección General del Catastro (IBI, ejercicio 2025)", "license", "url", "note"},
+  "year": 2025,
+  "nation": {"receipts": 39313381, "quota": 13615375958, "mean": 346},       // sums over the town halls with receipts; mean = euros per receipt
+  "ayuntamientos": {"28079": {"t": 0.428, "m": 634}, "41091": {"t": 0.669, "m": 282, "s": 50.0}}   // INE code -> t: general rate (%), m: round(quota / receipts) euros, s: surcharge on empty homes (%) only if the town hall charges one
+}
+```
+
+- Fields: `RECIBOS_URBANA`, `CLIQUIDA_URBANA` (whole euros), `TIPO_GENERAL_U` (percent), `RECARGO_DESOCUPADOS` (percent). An empty cell is `None`, never 0: a town hall without
+  receipts has no `m` (1 in 2025), without a rate no `t`. A receipt is one property (homes, shops, garages), so `m` is not the bill of a home.
+- Only codes of the municipality list (`gisco_lau`). País Vasco and Navarra (INE provinces 01, 20, 48, 31) are not in the file (foral tax offices): the page says so.
+- The fetch check (`catastro_ibi.check`): at least 7,000 municipalities, rates 0.1-1.3 %, no foral province. The builder check (`ibi.check`): 7,000-7,700 town halls,
+  `m` between 10 and 3,000 euros, national mean 250-450 euros.
+- Licence: the Catastro's aviso legal allows reproduction if the origin is expressly cited. It is not a Creative Commons licence; the page does not suggest the Catastro endorses it.
+
 ### deuda_viva.json
 
 Deuda viva of every town hall at 31 December, in euros (Ministerio de Hacienda, Central de Información). Source `hacienda_deuda_viva`
