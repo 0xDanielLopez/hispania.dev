@@ -1389,7 +1389,8 @@ flows exchanges 2043 and pump_use 2065. At 13:35Z on 12-12-2026 sources + flows 
   Eléctrica sponsors or supports the reuse, never use its logos or marks. The panel credits "Fuente: Red Eléctrica (ESIOS)"
   with `source_updated`, and any figure it computes (a share) as its own.
 * Tests: `live/worker/test/mix.test.mjs` with `live/worker/test/fixtures/esios/<id>.json` and `curve.json`, the verbatim
-  answers of the 19 requests captured 2026-12-12 at 13:44Z (the token is in no file).
+  answers of the 19 requests captured 2026-12-12 at 13:44Z (the token is in no file); `mix_clock.test.mjs` runs the
+  route with the clock frozen at that instant (exact URLs, full curve, partial last hour).
 * Front page: the layer draws nothing on the map. Turned on, it asks `/mix` (again when it is turned on after 15 min; no
   timer; "Mostrar todo" may turn it on, it is not in `LAYER_LIVE`) and shows a block in the legend card (`#mixLg`, outside
   the folding body): the time of `at` (Europe/Madrid), the demand in GW, "España (península e islas)", one stacked bar and
@@ -1398,8 +1399,9 @@ flows exchanges 2043 and pump_use 2065. At 13:35Z on 12-12-2026 sources + flows 
   thermal_ren + engines + gas_turbine + steam_turbine + pump_gen; shares rounded one by one, so they may not add up to
   100), the flows ("Exporta"/"Importa" from `exchanges`, under 50 MW "Sin intercambios"; pumping from `pump_use` when
   >= 50 MW), the renewable share (sum of the `renewable` keys over the generated total, labelled "Cálculo propio") and
-  the credit "Fuente: Red Eléctrica (ESIOS). Datos de las HH:MM, actualizados a las HH:MM." The attribution line says
-  "Electricidad: Red Eléctrica (ESIOS), datos de las HH:MM." A failed read turns the layer off with the usual notice. The
+  the credit "Fuente: Red Eléctrica (ESIOS). Datos de las HH:MM, actualizados a las HH:MM." (with the date, "del
+  DD-MM-AAAA a las", when `at` or `source_updated` is not from today in Europe/Madrid: a stale copy can be up to 6 h old).
+  The attribution line says "Electricidad: Red Eléctrica (ESIOS), datos de las HH:MM." (same rule). A failed read turns the layer off with the usual notice. The
   Capas row shows the time of the data once read. Test: `tests/test_mix_layer.py` (runs the shares in node on the
   fixtures above: 72,9 % renewable at 13:35Z on 12-12).
 

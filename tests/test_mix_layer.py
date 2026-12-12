@@ -44,8 +44,10 @@ class MixLayerTest(unittest.TestCase):
             self.assertNotIn(bad, JS)
 
     def test_credit_and_texts(self):
-        self.assertIn("Fuente: Red Eléctrica (ESIOS). Datos de las ${a}${b ? `, actualizados a las ${b}` : ''}.", BLOCK)
-        self.assertIn("`Electricidad: Red Eléctrica (ESIOS), datos de las ${mxHM(MX.d.at)}`", BLOCK)
+        self.assertIn("Fuente: Red Eléctrica (ESIOS). Datos ${mxWhen(d.at, true)}${b ? `, actualizados ${b}` : ''}.", BLOCK)
+        self.assertIn("`Electricidad: Red Eléctrica (ESIOS), datos ${mxWhen(MX.d.at, true)}`", BLOCK)
+        # review 12-12: the date shows when the data are not from today (a stale copy can be up to 6 h old)
+        self.assertIn("const mxWhen = (iso, de) => (gdDay(iso) === gdDay(Date.now()) ? (de ? 'de las ' : 'a las ') : `${de ? 'del' : 'el'} ${gdDay(iso)} a las `) + mxHM(iso);", BLOCK)
         self.assertIn("'Electricidad: los datos no llegan ahora.'", BLOCK)
         self.assertIn("España (península e islas)", BLOCK)
         self.assertIn("Cálculo propio: eólica, solar, hidráulica, biomasa y residuos renovables sobre el total generado.", BLOCK)
