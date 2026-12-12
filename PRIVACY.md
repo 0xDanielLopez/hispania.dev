@@ -27,6 +27,15 @@ DNI, NIE o NIF. Los tests usan solo datos inventados.
   Esta web no le manda nada más.
 - La página Flota del Estado (`flota.html`) pide los vuelos al relé de la web (`spain-strategy-map-live.daniel-l-pez.workers.dev`, ruta `/flota`), como `directo.html`, y cada 5 minutos mientras está visible. El relé solo lee su almacén; no recibe nada tuyo salvo lo que lleva cualquier petición (tu dirección IP). La página solo muestra aeronaves y organismos: ni personas, ni pasajeros, ni nombres.
 
+## Buzón de sugerencias
+
+- Las páginas con pie tienen un botón para mandar una sugerencia (idea, error u otro). No hace falta cuenta.
+- Se guarda: el texto, el tipo, la página desde la que se envía, el idioma, la fecha y, si lo escribes, un enlace opcional.
+- No se guarda: ni la dirección IP, ni el email, ni cookies. Tampoco se pide ningún dato personal; no escribas ninguno en el texto.
+- Cloudflare Turnstile comprueba que quien envía no es un robot. Recibe lo que recibe cualquier petición web (también tu dirección IP) y el sitio no la guarda.
+- Nada se publica sin revisión: las sugerencias solo las lee quien mantiene el proyecto.
+- Las páginas del juego (`estrategia.html`, `ciudad.html`) y `terrorismo.html` no tienen buzón.
+
 ## Cómo pedir una retirada
 
 1. Abre una incidencia (Issue) en GitHub de este repositorio.

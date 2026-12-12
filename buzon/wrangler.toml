@@ -1,0 +1,20 @@
+# Worker of the suggestion box (POST /api/sugerencias, with CORS: the site is static and has no Worker of its own).
+# TURNSTILE_SECRET is a secret of the Worker (npx wrangler secret put TURNSTILE_SECRET); never put it in the repo.
+name = "spain-strategy-map-buzon"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[vars]
+SUGERENCIAS_ABIERTAS = "1"
+TURNSTILE_SITEKEY = "0x4AAAAAAGsUZVIYIFXis7hp"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "spainmap-sugerencias"
+database_id = "4962114e-ea82-4db1-9b4c-93578baf2714"
+
+[[ratelimits]]
+name = "LIMITADOR"
+namespace_id = "7305"
+simple = { limit = 20, period = 60 }

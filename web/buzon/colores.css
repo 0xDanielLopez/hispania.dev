@@ -1,0 +1,2 @@
+/* Colours of the suggestion box: the tokens of the pages (page CSS and shell.css, light and dark through html[data-theme]). */
+:root{--buz-bg:var(--surface,#fff);--buz-card:var(--surface-2,#eef1ef);--buz-ink:var(--ink,#16211f);--buz-mut:var(--muted,#5b6b68);--buz-line:var(--line,#dfe5e2);--buz-acc:var(--accent,#0f766e);--buz-on-acc:var(--on-accent,#fff);--buz-r:12px;--buz-scrim:rgba(16,18,20,.55)}
