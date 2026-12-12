@@ -1770,6 +1770,31 @@ and `bad` from `uwwBadPf` (`true`, `false`, or null when empty): the plant's per
 - `check`: 2,139 plants within 5 %, each named, with a position in the box and valid load, capacity, size, treatment and `bad`; the count equals the rows the interim kept; no duplicate codes; `counts` equal to the items;
   file under 320 kB; MITECO credit, Directive 91/271/CEE, Ley 37/2007 licence and an https source in `meta`; no em dash.
 
+### aforos.json (estaciones de aforo del MITECO)
+
+Source `miterd_aforos` (`pipeline/sources/miterd_aforos.py`): the gauging stations of the MITECO Anuario de aforos (Red Oficial de Estaciones de Aforo), from the official GeoServer WFS
+(`https://gis.miteco.gob.es/geoserver/agua/Estaciones_Aforos/wfs`, layer `agua:Estaciones_Aforos`, GeoJSON, `srsName=EPSG:4326`, no captcha; a browser User-Agent is sent), cached as
+`data/raw/miterd_aforos/estaciones.geojson` (gitignored). Builder `pipeline/build/aforos.py`. Coverage: the network of the confederaciones hidrográficas plus Augas de Galicia; the internal basins of Cataluña,
+Andalucía and País Vasco, Baleares and Canarias are not in it (0 stations in Barcelona, Girona, Málaga, Cádiz and the islands, checked 12-12), and the
+map credit says so (`GAUGE_SCOPE` in home.js). 2,191 features: `estado` ALTA 1,478 (kept), BAJA 713 (dropped, counted in `counts.not_active`); 0 outside the box of Spain.
+Only these fields are read: `cod_hidro` (code; not unique, 1,373 distinct), `nom_anuario` (name), `rio`, `situacion_estacion` (`RÍO` 940, `EMBALSE` 359, `CONDUCCION` 137, `EVAPORIMETRICA` 42 among the active),
+`ano_inicio_medidas`, `organismo_cuenca_visor` (case variants such as "C.H. Segura" and "C.H. SEGURA" are joined), `termino_municipal` and `provincia` (values like "BADAJOZ / 6015" are cut to the name; a value that is a file path becomes null).
+Names are title-cased when the source writes them in capitals. Owner, photographs, sensors, UTM and every other field are not kept. Licence as for the bathing waters (MITECO legal notice, Ley 37/2007, not CC BY).
+
+```jsonc
+{ "meta": {"date": "2026-12-12", "attribution": "Origen de los datos: MITECO, Anuario de aforos (Red Oficial de Estaciones de Aforo). Datos reutilizados según el aviso legal del MITECO (Ley 37/2007), citando la fuente; no es CC BY.",
+           "license": "Aviso legal del MITECO (Ley 37/2007 y RD 1495/2011)", "source": "https://www.miteco.gob.es/es/cartografia-y-sig/ide/descargas/agua/anuario-de-aforos.html", "terms": "https://www.miteco.gob.es/es/atencion-al-ciudadano/aviso-legal.html", "note": "Solo se dibujan las estaciones en alta ...",
+           "counts": {"total": 1478, "kind": {"rio": 940, "embalse": 359, "conduccion": 137, "evaporimetrica": 42}, "source_rows": 2191, "not_active": 713, "outside_spain": 0}},
+  "kinds": ["rio", "embalse", "conduccion", "evaporimetrica"],
+  "basins": ["Augas de Galicia - Xunta de Galicia", "C.H. CANTÁBRICO", "..."],
+  "items": [[1431, "Masma", -7.3345, 43.4785, 0, 1970, 0, "Mondoñedo", "Lugo", "Masma"]] }
+```
+
+- `items[]`: `[code, name, lon, lat, kind, year, basin, municipality, province, river]` sorted by code then name; `kind` indexes `kinds`; `basin` indexes `basins` or is `null`; `year` (first year of measures), `municipality`, `province` and `river` may be `null`.
+  The front page projects `lon`, `lat` with `projection.json`; the tooltip reads "Río X" (river), "Embalse", "Conducción (canal)" or "Estación evaporimétrica".
+- `check`: 1,300-1,700 stations, each named, with a position in the box and a valid kind, year and basin; the count equals the rows the interim kept; no duplicate rows; the four kinds; `counts` equal to the items;
+  file under 260 kB; MITECO credit, Anuario de aforos, Ley 37/2007 licence and an https source in `meta`; no em dash.
+
 ### canales.json (canales de TV y radio con señal directa)
 
 Source `tdtchannels` (`pipeline/sources/tdtchannels.py`): the two public lists of TDTChannels (`https://github.com/LaQuay/TDTChannels`, licence Apache-2.0),
@@ -1807,18 +1832,18 @@ institutional channels; the label means "the rest"). Navarra Televisión and Ceu
 ### capas.json (counts of the layers of the map)
 
 Builder `pipeline/build/capas.py` (`uv run python -m pipeline build capas`; reads `simple.json`, `resources.json`, `nucleares.json`, `hospitales.json`,
-`estaciones.json`, `radares.json`, `recarga.json`, `aguas_bano.json` and `depuradoras.json`, so it needs no download). The "Capas" panel of `mapa.html` prints the number of elements of each layer from this file. Deterministic, under 2 kB.
+`estaciones.json`, `radares.json`, `recarga.json`, `aguas_bano.json`, `depuradoras.json` and `aforos.json`, so it needs no download). The "Capas" panel of `mapa.html` prints the number of elements of each layer from this file. Deterministic, under 2 kB.
 
 ```jsonc
 { "meta": {"note": "..."},
   "layers": {"airports": {"count": 42}, "ports": {"count": 30}, "heritage": {"count": 48}, "trains": {"live": true}, "planes": {"live": true},
-             "weather": {}, "energy": {"count": 185}, "nuclear": {"count": 8}, "hospitals": {"count": 848}, "fuel": {}, "chargers": {"count": 12178}, "stations": {"count": 1487}, "radars": {"count": 737}, "quakes": {"live": true}, "gdacs": {"live": true}, "aire": {}, "bano": {"count": 2296}, "edar": {"count": 2139}} }
+             "weather": {}, "energy": {"count": 185}, "nuclear": {"count": 8}, "hospitals": {"count": 848}, "fuel": {}, "chargers": {"count": 12178}, "stations": {"count": 1487}, "radars": {"count": 737}, "quakes": {"live": true}, "gdacs": {"live": true}, "aire": {}, "bano": {"count": 2296}, "edar": {"count": 2139}, "gauges": {"count": 1478}} }
 ```
 
-- Always the 14 layers of the page (`LAYER_KEYS` of `home.js`), in that order. `count` = the elements the page draws for the layer (energy: plants with a position and a known type;
-  nuclear, hospitals: items with a position; airports, ports, heritage: `simple.json` `points`; stations: `estaciones.json` items; radars: `radares.json` items; chargers: `recarga.json` items; bano: `aguas_bano.json` items; edar: `depuradoras.json` items). `live: true` = trains and planes
+- Always the layers of the page (`LAYER_KEYS` of `home.js`), in that order. `count` = the elements the page draws for the layer (energy: plants with a position and a known type;
+  nuclear, hospitals: items with a position; airports, ports, heritage: `simple.json` `points`; stations: `estaciones.json` items; radars: `radares.json` items; chargers: `recarga.json` items; bano: `aguas_bano.json` items; edar: `depuradoras.json` items; gauges: `aforos.json` items). `live: true` = trains and planes
   in the air and the quakes of the relay, no number. `{}` = the layer is fetched from a service on the day (petrol stations, weather, air quality): the page prints nothing. A number is never invented.
-- `check` (FAIL level): the 14 layers in order; each is `{}`, `{live}` or `{count}` with a positive integer; the counts equal what the layer files hold now; under 2 kB.
+- `check` (FAIL level): all the layers in order; each is `{}`, `{live}` or `{count}` with a positive integer; the counts equal what the layer files hold now; under 2 kB.
 - The page fetches it on its own, after the map has painted; if it is missing the panel shows the layers without numbers.
 
 

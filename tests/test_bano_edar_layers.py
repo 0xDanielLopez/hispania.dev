@@ -12,7 +12,7 @@ SPRITE = (ROOT / "web" / "icons" / "lucide-sprite.svg").read_text(encoding="utf-
 
 class WiringTest(unittest.TestCase):
     def test_state_keys_defs_and_dispatch(self):
-        for needle in ("bano: false", "edar: false", "'radars', 'bano', 'edar', 'quakes', 'gdacs'",
+        for needle in ("bano: false", "edar: false", "'radars', 'bano', 'edar', 'gauges', 'quakes', 'gdacs'",
                        "bano: ['🏖️', 'Zonas de baño', '']", "edar: ['💧', 'Depuradoras', '']",
                        "k === 'radars' || k === 'bano' || k === 'edar' || k === 'quakes'",
                        "else if (k === 'bano') { if (on !== st.layers.bano) setBano(on); }",
@@ -43,7 +43,7 @@ class WiringTest(unittest.TestCase):
             self.assertTrue(d["meta"]["attribution"])
 
     def test_menu_group_icons_and_counts(self):
-        self.assertIn("['Servicios', ['hospitals']], ['Agua', ['bano', 'edar']],", JS)
+        self.assertIn("['Servicios', ['hospitals']], ['Agua', ['bano', 'edar', 'gauges']],", JS)
         self.assertIn("bano: ['waves', '#1aa7b5']", JS)
         self.assertIn("edar: ['droplets', '#6f8f3a']", JS)
         # the count reads like every other counted layer (a bare number from capas.json), no noun
