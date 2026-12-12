@@ -1,4 +1,4 @@
-// Municipality fact blocks (plants, hospitals, payment period, debt, budget, municipal elections) shared by the front-page panel (home.js) and the full page (simple.js).
+// Municipality fact blocks (plants, hospitals, payment period, debt, budget, IBI, municipal elections) shared by the front-page panel (home.js) and the full page (simple.js).
 // Pure renderers: they take the loaded file and return HTML; each caller owns its loading and its state.
 const NF0 = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0, useGrouping: 'always' });
 const NF1 = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: 'always' });
@@ -9,7 +9,7 @@ export const monthLabel = (m) => { const a = /^(\d{4})-(\d{2})$/.exec(m || ''); 
 export const trEur = (v) => (isNum(v) ? (v >= 1e6 ? NF1.format(v / 1e6) + ' M€' : NF0.format(v) + ' €') : 'Sin dato');
 const elDot = (c) => `<i class="el-dot" style="background:${esc(c)}"></i>`;
 // file name -> data/<file>.json
-export const FACT_FILES = { nuclear: 'nucleares', hosp: 'hospitales', pmp: 'pmp', deuda: 'deuda_viva', conprel: 'conprel', elec: 'elecciones' };
+export const FACT_FILES = { nuclear: 'nucleares', hosp: 'hospitales', pmp: 'pmp', deuda: 'deuda_viva', conprel: 'conprel', ibi: 'ibi', elec: 'elecciones' };
 
 export function nuclearHTML(d, code) {
   const n = d.near && d.near[code], it = n && d.items[n[1]];
@@ -64,6 +64,20 @@ export function cpHTML(d, code) {
   const o = d.ayuntamientos && d.ayuntamientos[code]; if (!o) return '';
   const txt = !isNum(o.g) ? '<b>sin dato</b>' : isNum(o.gp) ? `Gastó <b>${esc(NF0.format(Math.round(o.gp)))} € por habitante</b>${isNum(o.ex) ? ' (' + esc(NF0.format(Math.round(o.ex))) + ' % de lo presupuestado)' : ''}` : `Gastó <b>${esc(trEur(o.g))}</b>${isNum(o.ex) ? ' (' + esc(NF0.format(Math.round(o.ex))) + ' % de lo presupuestado)' : ''}`;
   return `<p class="cap m-extra m-presup">📊 Presupuesto ${esc(d.year)}: ${txt}</p>`;
+}
+
+// IBI urbano (Catastro): rate and mean receipt of the latest year; the País Vasco and Navarra provinces are not in the file (foral tax offices)
+const NF3 = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 0, maximumFractionDigits: 3 });
+const IBI_FORAL = new Set(['01', '20', '48', '31']);
+export function ibiHTML(d, code) {
+  const o = d.ayuntamientos && d.ayuntamientos[code];
+  if (o && isNum(o.t)) {
+    const nat = d.nation && isNum(d.nation.mean) ? ` (España: ${esc(NF0.format(d.nation.mean))} €)` : '';
+    const mean = isNum(o.m) ? `, recibo medio <b>${esc(NF0.format(o.m))} €</b>${nat}` : ' (sin recibos urbanos ese año)'; // a town hall with a rate and 0 receipts (Requejo 2025)
+    return `<p class="cap m-extra m-ibi">🏠 IBI urbano ${esc(d.year)}: tipo <b>${esc(NF3.format(o.t))} %</b>${mean}</p>`;
+  }
+  if (!o && IBI_FORAL.has(String(code).slice(0, 2))) return '<p class="cap m-extra m-ibi">🏠 IBI urbano: lo gestiona la hacienda foral (sin dato del Catastro)</p>';
+  return '';
 }
 
 // y = the municipal election year to show ('2023' or '2019')
