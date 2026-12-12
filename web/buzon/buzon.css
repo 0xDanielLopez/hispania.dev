@@ -1,0 +1,86 @@
+/* Buzon de sugerencias comun. Cada web pone sus colores en --buz-* (en su propia hoja). */
+.buz-vel,.buz-tarjeta,.buz-fab,.buz-ctx,.buz-pie{
+  --b-bg:var(--buz-bg,#141719);--b-card:var(--buz-card,#0b0d0e);--b-ink:var(--buz-ink,#e8ebea);--b-mut:var(--buz-mut,#98a2a0);
+  --b-line:var(--buz-line,#30373a);--b-acc:var(--buz-acc,#2cc4b0);--b-on:var(--buz-on-acc,#04201c);--b-r:var(--buz-r,12px);
+  font-family:inherit;color:var(--b-ink)}
+.buz-ic{width:1.15em;height:1.15em;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+html.buz-bloq{overflow:hidden}
+
+/* Ventana modal (A) y panel (B) */
+.buz-vel{position:fixed;inset:0;z-index:1000;background:var(--buz-scrim,rgba(0,0,0,.55));display:grid;place-items:center;padding:16px}
+.buz-caja{width:min(520px,100%);max-height:calc(100dvh - 32px);overflow:auto;background:var(--b-bg);border:1px solid var(--b-line);
+  border-radius:var(--b-r);padding:18px 20px 16px;box-shadow:0 18px 50px rgba(0,0,0,.35)}
+.buz-vel-panel{background:transparent;place-items:end;padding:0 20px 88px;pointer-events:none}
+.buz-vel-panel .buz-caja{pointer-events:auto;width:min(400px,100%)}
+.buz-cab{display:flex;align-items:center;gap:10px;margin:0 0 10px;color:var(--b-acc)}
+.buz-cab .buz-ic{width:22px;height:22px}
+.buz-cab h2{margin:0;flex:1;font-size:1.15rem;line-height:1.2;color:var(--b-ink);font-weight:600}
+.buz-x{width:44px;height:44px;margin:-10px -12px -10px 0;border:0;background:none;color:var(--b-mut);font-size:28px;line-height:1;cursor:pointer;border-radius:999px}
+.buz-x:hover{color:var(--b-ink)}
+
+/* Formulario */
+.buz-form{display:grid;gap:12px;margin:0}
+.buz-ctx-linea{margin:0;font-size:.85rem;color:var(--b-mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.buz-ctx-linea b{color:var(--b-ink);font-weight:500}
+.buz-tipos{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.buz-tipos legend{padding:0;margin:0 0 6px;font-size:.85rem;color:var(--b-mut)}
+.buz-chip{position:relative;cursor:pointer}
+.buz-chip input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.buz-chip span{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border:1px solid var(--b-line);border-radius:999px;font-size:.92rem;color:var(--b-ink);background:var(--b-card)}
+.buz-chip input:checked+span{background:var(--b-acc);border-color:var(--b-acc);color:var(--b-on);font-weight:600}
+.buz-chip input:focus-visible+span{outline:2px solid var(--b-acc);outline-offset:2px}
+.buz-campo{display:grid;gap:6px}
+.buz-campo>span{font-size:.9rem;font-weight:600;color:var(--b-ink)}
+.buz-campo small{font-size:.8rem;color:var(--b-mut)}
+.buz-form textarea,.buz-form input[type=text]{width:100%;box-sizing:border-box;font:inherit;font-size:16px;line-height:1.45;color:var(--b-ink);
+  background:var(--b-card);border:1px solid var(--b-line);border-radius:calc(var(--b-r) - 4px);padding:10px 12px}
+.buz-form textarea{min-height:110px;resize:vertical}
+.buz-form textarea:focus,.buz-form input[type=text]:focus{outline:2px solid var(--b-acc);outline-offset:1px;border-color:transparent}
+.buz-form ::placeholder{color:var(--b-mut);opacity:.85}
+.buz-trampa{position:absolute!important;left:-9999px;width:1px;height:1px;overflow:hidden}
+.buz-ts:empty{display:none}
+.buz-ts-demo{display:inline-flex;align-items:center;gap:10px;padding:8px 12px;border:1px solid var(--b-line);border-radius:6px;font-size:.85rem;color:var(--b-mut);background:var(--b-card)}
+.buz-ts-ok{color:var(--b-acc);font-weight:700}
+.buz-enviar{justify-self:start;min-height:44px;padding:0 22px;border:0;border-radius:999px;background:var(--b-acc);color:var(--b-on);font:inherit;font-weight:600;cursor:pointer}
+.buz-enviar:disabled{opacity:.6;cursor:wait}
+.buz-enviar:focus-visible,.buz-btn2:focus-visible,.buz-fab:focus-visible,.buz-link:focus-visible,.buz-x:focus-visible{outline:2px solid var(--b-acc);outline-offset:2px}
+.buz-error{margin:0;color:var(--buz-err,#ff6b6b);font-size:.9rem}
+.buz-aviso{margin:0;font-size:.8rem;color:var(--b-mut);line-height:1.45}
+.buz-ayuda{padding:8px 10px;border-radius:8px;background:var(--buz-ayuda-bg,rgba(196,56,31,.08));color:var(--b-ink)}
+.buz-recibida{display:grid;gap:8px;outline:none}
+.buz-recibida p{margin:0}
+.buz-ok-h{font-weight:600;font-size:1.05rem;color:var(--b-acc)}
+
+/* A: boton junto al contenido */
+.buz-ctx{margin:28px 0 8px}
+.buz-btn2{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border:1px solid var(--b-line);border-radius:999px;
+  background:transparent;color:var(--b-ink);font:inherit;font-size:.95rem;cursor:pointer}
+.buz-btn2 .buz-ic{color:var(--b-acc)}
+.buz-btn2:hover{border-color:var(--b-acc)}
+
+/* B: boton flotante */
+.buz-fab{position:fixed;right:20px;bottom:20px;z-index:999;display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 18px;
+  border:0;border-radius:999px;background:var(--b-acc);color:var(--b-on);font:inherit;font-weight:600;font-size:.95rem;cursor:pointer;
+  box-shadow:0 6px 20px rgba(0,0,0,.3)}
+
+/* C: tarjeta con el formulario */
+.buz-tarjeta{margin:32px 0 12px;padding:20px;background:var(--b-bg);border:1px solid var(--b-line);border-radius:var(--b-r)}
+.buz-tarjeta .buz-cab{margin-bottom:4px}
+.buz-sub{margin:0 0 14px;color:var(--b-mut);font-size:.95rem}
+
+/* Pie */
+.buz-pie{margin:10px 0 0}
+.buz-link{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer;text-decoration:none}
+.buz-link .buz-ic{color:var(--b-acc)}
+.buz-link:hover span{color:var(--b-acc)}
+
+@media (max-width:600px){
+  .buz-vel{padding:0;place-items:end stretch}
+  .buz-caja,.buz-vel-panel .buz-caja{width:100%;max-height:92dvh;border-radius:var(--b-r) var(--b-r) 0 0;border-bottom:0}
+  .buz-vel-panel{padding:0}
+  .buz-fab{right:14px;bottom:14px}
+}
+@media (prefers-reduced-motion:no-preference){
+  .buz-caja{animation:buz-in .16s ease-out}
+  @keyframes buz-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+}
