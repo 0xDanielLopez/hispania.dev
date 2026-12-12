@@ -7,6 +7,7 @@ import { parseGdacs, GDACS_URL, GDACS_SOURCE } from "./gdacs.js";
 import { parseAire, aireUrl, AIRE_SOURCE, AIRE_LICENCE_NOTE } from "./aire.js";
 import { parseFirms, firmsUrl, FIRMS_SOURCE, FIRMS_ATTRIBUTION, FIRMS_AREA, FIRMS_WINDOW_H } from "./firms.js";
 import { parseTraffic, TRAFFIC_URL, TRAFFIC_SOURCE } from "./traffic.js";
+import { mixUrl, mixCurveUrl, parseMixIndicator, assembleMix, MIX_IDS, MIX_DEMAND, MIX_SOURCE, MIX_LICENCE_NOTE } from "./mix.js";
 
 const UA = "spain-strategy-map/1.0 (open-source map project)";
 const TIMEOUT_MS = 8000;
@@ -202,6 +203,34 @@ async function buildTraffic() {
   }
 }
 
+// REE ESIOS national generation mix and demand: five-minute values of the last hour, one request per indicator (18),
+// plus the hourly demand of the last 24 h (1), at most six at a time (the Workers connection limit). Needs the Worker
+// secret ESIOS_TOKEN (wrangler secret put ESIOS_TOKEN), sent only in the x-api-key header; any error text is scrubbed
+// of it anyway. Cache API only, never KV.
+async function buildMix(env) {
+  const key = env.ESIOS_TOKEN;
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), TIMEOUT_MS);
+  try {
+    const now = new Date();
+    const headers = { "User-Agent": UA, Accept: "application/json; application/vnd.esios-api-v1+json", "x-api-key": key };
+    const one = async (url, id) => {
+      const res = await fetch(url, { headers, signal: ctl.signal });
+      if (!res.ok) throw new Error(`upstream ${res.status} (indicator ${id})`);
+      return parseMixIndicator(await res.text(), id);
+    };
+    const parsed = await Promise.all(MIX_IDS.map(([, id]) => one(mixUrl(id, now), id)));
+    const curve = await one(mixCurveUrl(now), MIX_DEMAND[1]);
+    return { source: MIX_SOURCE, licence_note: MIX_LICENCE_NOTE, updated: now.toISOString(), stale: false, ...assembleMix(parsed, curve, now) };
+  } catch (err) {
+    ctl.abort();
+    const msg = String(err && err.message || err);
+    throw new Error(key ? msg.split(key).join("***") : msg);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 const ROUTES = {
   "/traffic": {
     fresh: 120, // the source refreshes every minute
@@ -219,6 +248,11 @@ const ROUTES = {
     fresh: 1800, // 30 min
     secret: "FIRMS_MAP_KEY", // without it: 503, upstream never called
     build: buildFirms,
+  },
+  "/mix": {
+    fresh: 900, // 15 min: 19 upstream requests per refresh, at most 96 refreshes a day per data centre
+    secret: "ESIOS_TOKEN", // without it: 503, upstream never called
+    build: buildMix,
   },
   "/quakes": {
     fresh: 300, // 5 min; the IGN edge sends s-maxage=120 but was seen serving a copy 56 min old, so "updated" is when the relay read it, not when the IGN last changed
