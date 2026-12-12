@@ -1350,6 +1350,46 @@ Upstream: `https://firms.modaps.eosdis.nasa.gov/api/area/csv/<MAP_KEY>/VIIRS_NOA
 * Licence: NASA FIRMS data are free to use with acknowledgement of NASA FIRMS / ESDIS (cite as in `attribution`).
 * Tests: `live/worker/test/firms.test.mjs` with `live/worker/test/fixtures/firms_viirs_noaa21_nrt.csv`, 9 verbatim rows of a real answer captured 2026-12-08 (product VIIRS_NOAA21_NRT, box -18.5,27.5,4.5,44.0, 1 day) plus 4 hand-made rows (high and low confidence, outside the box, malformed).
 
+### Electricity mix and demand (REE ESIOS): `GET /mix`
+
+Relay route with the generation by technology and the demand of the national electricity system of Spain (peninsula and
+islands) in real time. The map panel that reads it is not built yet (three mock-ups first). Needs a personal ESIOS token
+stored as the Worker secret `ESIOS_TOKEN` (`wrangler secret put ESIOS_TOKEN`); the token is never in the repo, tests,
+logs or any response, and travels only in the `x-api-key` header of the upstream requests.
+Upstream: `https://api.esios.ree.es/indicators/<id>?start_date=<UTC>&end_date=<UTC>` (JSON, `Accept: application/json;
+application/vnd.esios-api-v1+json`), one request per indicator: 18 indicators with the five-minute values of the last hour
+(window aligned to five minutes) and indicator 2037 again with `time_trunc=hour&time_agg=average` for the hourly demand of
+the last 24 h (ESIOS sums by default, so `average` is explicit). 19 requests per refresh, at most six at a time.
+Indicators (checked against the live API on 12-12-2026, all MW, geo 3 "España"): demand 2037; sources wind 2038,
+solar_pv 2044, solar_th 2045, hydro 2067 (without pumped storage), thermal_ren 2046, waste_ren 2512, nuclear 2039,
+ccgt 2041, cogen 2051, coal 2040, waste_nonren 2513, engines 2047, gas_turbine 2048, steam_turbine 2049, pump_gen 2066;
+flows exchanges 2043 and pump_use 2065. At 13:35Z on 12-12-2026 sources + flows = 35.387 MW against a demand of
+35.318 MW (0,2 %: network losses). Not read: 2042 (= 2067 + 2066 + 2065), 2050 (0 MW), the peninsular set 546-555
+(no islands; 552 "solar" does not match 1294 + 1295), 10004/10351/10352 (57 GW against 33,7 GW of peninsular demand).
+
+* Without the secret: `503 {"error": "not configured"}` (`Cache-Control: no-store`, CORS as usual) and upstream is never called.
+* `GET /mix` -> `{"source": "Red Eléctrica (REE), ESIOS: ...", "licence_note": text, "updated": ISO string (when the relay
+  read ESIOS), "stale": bool, "area": "España", "unit": "MW", "at": "YYYY-MM-DDTHH:MM:SSZ" (the newest five-minute
+  instant that all 18 series have), "source_updated": ISO string (newest `values_updated_at` of the indicators) or null,
+  "demand": MW, "gen": {"wind", "solar_pv", "solar_th", "hydro", "thermal_ren", "waste_ren", "nuclear", "ccgt", "cogen",
+  "coal", "waste_nonren", "engines", "gas_turbine", "steam_turbine", "pump_gen"} (MW, >= 0), "flows": {"exchanges",
+  "pump_use"} (MW, negative = leaving the system: exports, pumping), "renewable": the `gen` keys REE counts as renewable
+  (wind, solar_pv, solar_th, hydro, thermal_ren, waste_ren; pumped storage is not), "curve": {"hours": 24 UTC hour
+  starts, oldest first, the last one the current hour, "demand": hourly mean MW or null, "partial": true when the
+  current hour is there (a mean of the five-minute values received so far)}}`. Integers (MW rounded).
+* Parsing (`live/worker/src/mix.js`): an answer whose `indicator.id` is not the one asked for, without a `values` array, or
+  not JSON is an error (never echoed); values of another geo, non-numbers and bad stamps are skipped. A missing series or
+  no instant common to all series is an error: values are never filled with zeros.
+* Cache: Cache API only (never KV); fresh copy 15 min (at most 96 refreshes x 19 = 1.824 requests a day per data centre,
+  only when the page asks), "good" copy 6 h. Upstream failure with a good copy -> `200` with `"stale": true` and
+  `X-Live-Stale: 1`; without one -> `502 {"error": "upstream unavailable", "detail"}` (the token scrubbed from `detail`).
+* Licence: ESIOS legal notice, section 6.1 (esios.ree.es/es/aviso-legal-y-politica-de-privacidad, read 12-12-2026): name
+  Red Eléctrica clearly as the source, give the date of the last update, do not alter the meaning, do not suggest that Red
+  Eléctrica sponsors or supports the reuse, never use its logos or marks. The panel credits "Fuente: Red Eléctrica (ESIOS)"
+  with `source_updated`, and any figure it computes (a share) as its own.
+* Tests: `live/worker/test/mix.test.mjs` with `live/worker/test/fixtures/esios/<id>.json` and `curve.json`, the verbatim
+  answers of the 19 requests captured 2026-12-12 at 13:44Z (the token is in no file).
+
 ### Road incidents (DGT): `GET /traffic`
 
 Relay route read by the front-page layer "Incidencias de tráfico (DGT)" (`ly=traffic`, group "Tráfico" of the Capas panel, `{"live": true}` in `capas.json`). Source: the active road incidents of the DGT (Dirección General
