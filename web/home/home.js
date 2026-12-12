@@ -1634,6 +1634,7 @@ const MX_TTL = 15 * 60 * 1000;
 const MX = { d: null, err: false, busy: false, at: 0, p: null, lgHtml: null };
 const MX_GROUPS = [{ n: 'Solar', keys: ['solar_pv', 'solar_th'] }, { n: 'Eólica', keys: ['wind'] }, { n: 'Nuclear', keys: ['nuclear'] }, { n: 'Ciclo combinado', keys: ['ccgt'] }, { n: 'Hidráulica', keys: ['hydro'] }, { n: 'Cogeneración y residuos', keys: ['cogen', 'waste_nonren', 'waste_ren'] }, { n: 'Carbón', keys: ['coal'] }, { n: 'Otras', keys: ['thermal_ren', 'engines', 'gas_turbine', 'steam_turbine', 'pump_gen'] }];
 const mxHM = (iso) => new Date(iso).toLocaleTimeString('es-ES', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const mxWhen = (iso, de) => (gdDay(iso) === gdDay(Date.now()) ? (de ? 'de las ' : 'a las ') : `${de ? 'del' : 'el'} ${gdDay(iso)} a las `) + mxHM(iso); // the date only when it is not today (a stale copy can be from yesterday; ESIOS 6.1 asks for the date of the last update)
 const mxGW = (mw) => NF1.format(mw / 1000) + ' GW';
 const mxPct = (p) => (p > 0 && p < 0.5 ? '<1 %' : NF0.format(Math.round(p)) + ' %');
 function mxCalc(d) { // group MW and shares over the generated total (flows and pumping are not generation); coal is listed only when it runs
@@ -1650,8 +1651,8 @@ function mxFlows(d) {
   return out;
 }
 function mxCredit(d) {
-  const a = mxHM(d.at), b = d.source_updated ? mxHM(d.source_updated) : null;
-  return `Fuente: Red Eléctrica (ESIOS). Datos de las ${a}${b ? `, actualizados a las ${b}` : ''}.` + (d.stale ? ' Datos de hace un rato.' : '');
+  const b = d.source_updated ? mxWhen(d.source_updated, false) : null;
+  return `Fuente: Red Eléctrica (ESIOS). Datos ${mxWhen(d.at, true)}${b ? `, actualizados ${b}` : ''}.` + (d.stale ? ' Datos de hace un rato.' : '');
 }
 const mxSw = (i) => `<i class="mx-sw" style="background:var(--mx-${i})" aria-hidden="true"></i>`;
 function mxBarHTML(c) {
@@ -1668,7 +1669,7 @@ function mxTailHTML(d, c) { // flows, renewable share with its note, credit
 function mixAttr() {
   if (!st.layers.mix || SC.on) return '';
   if (MX.err) return 'Electricidad: los datos no llegan ahora.';
-  return MX.d ? `Electricidad: Red Eléctrica (ESIOS), datos de las ${mxHM(MX.d.at)}` + (MX.d.stale ? ' (de hace un rato)' : '') + '.' : '';
+  return MX.d ? `Electricidad: Red Eléctrica (ESIOS), datos ${mxWhen(MX.d.at, true)}` + (MX.d.stale ? ' (de hace un rato)' : '') + '.' : '';
 }
 async function mxLoad() {
   if (MX.busy) return MX.p;
@@ -1699,7 +1700,7 @@ function mixLegend() { // a block inside the legend card, outside the folding bo
   if (show && !MX.d) html = '<h4 class="al-t">Electricidad ahora</h4><p class="mx-note">Cargando…</p>';
   else if (show) {
     const d = MX.d, c = mxCalc(d);
-    html = `<h4 class="al-t">Electricidad ahora · ${esc(mxHM(d.at))}</h4><p class="mx-big"><b>${esc(mxGW(d.demand))}</b> de demanda</p><p class="mx-scope">España (península e islas)</p>${mxBarHTML(c)}${mxListHTML(c)}${mxTailHTML(d, c)}`;
+    html = `<h4 class="al-t">Electricidad ${gdDay(d.at) === gdDay(Date.now()) ? 'ahora · ' + esc(mxHM(d.at)) : esc(mxWhen(d.at, true))}</h4><p class="mx-big"><b>${esc(mxGW(d.demand))}</b> de demanda</p><p class="mx-scope">España (península e islas)</p>${mxBarHTML(c)}${mxListHTML(c)}${mxTailHTML(d, c)}`;
   }
   if (html !== MX.lgHtml) { MX.lgHtml = html; el.innerHTML = html; }
   el.hidden = !show;
