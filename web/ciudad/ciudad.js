@@ -361,18 +361,41 @@ function buildBus() {
   const gAll = mk('g', { 'pointer-events': 'none' }, svg);
   BUS.lines.forEach((l) => l.dirs.forEach((d) => d.length > 1 && mk('path', { d: path(d), fill: 'none', stroke: '#8a9693', 'stroke-opacity': 0.4, 'stroke-width': 0.014, 'stroke-linejoin': 'round' }, gAll)));
   const gSel = mk('g', { 'pointer-events': 'none' }, svg);
+  const gHi = mk('g', { 'pointer-events': 'none' }, svg);
+  // Stop names on tap or click: the circles are ~4 px on a phone, so the nearest stop of the chosen line within 24 px of the
+  // tap is the one; its name shows in a label over the map (the circle titles still work with a mouse).
+  const box = $('map4').parentNode, tip = document.createElement('div');
+  tip.className = 'bus-tip'; tip.setAttribute('role', 'status'); tip.hidden = true; box.appendChild(tip);
+  let curIds = [], curColour = '';
+  const hideTip = () => { tip.hidden = true; gHi.innerHTML = ''; };
+  function showStop(i, x, y) {
+    const p = BUS.stops[i], br = box.getBoundingClientRect();
+    gHi.innerHTML = ''; mk('circle', { cx: p[1], cy: p[2], r: 0.075, fill: '#fff', stroke: curColour, 'stroke-width': 0.04 }, gHi);
+    tip.textContent = p[0]; tip.hidden = false;
+    const w = tip.offsetWidth, h = tip.offsetHeight, lx = Math.min(Math.max(x - br.left, w / 2 + 6), br.width - w / 2 - 6);
+    const above = y - br.top - h - 14 >= 6;
+    tip.style.left = lx + 'px'; tip.style.top = (above ? y - br.top - h - 14 : y - br.top + 14) + 'px';
+  }
+  svg.addEventListener('click', (e) => {
+    const m = svg.getScreenCTM(); if (!m || !curIds.length) return hideTip();
+    let best = -1, bd = 24 * 24, bx = 0, by = 0;
+    for (const i of curIds) { const p = BUS.stops[i], x = m.a * p[1] + m.c * p[2] + m.e, y = m.b * p[1] + m.d * p[2] + m.f, d = (x - e.clientX) ** 2 + (y - e.clientY) ** 2; if (d < bd) { bd = d; best = i; bx = x; by = y; } }
+    if (best < 0) hideTip(); else showStop(best, bx, by);
+  });
+  box.addEventListener('click', (e) => { if (e.target.closest('.vbtn')) hideTip(); });
+  addEventListener('resize', hideTip);
   $('bus-list').innerHTML = BUS.families.map((f) => { const ls = BUS.lines.filter((l) => l.family === f.id); return ls.length ? `<h3>${esc(f.name)}</h3>` + ls.map((l) => `<button type="button" class="bl-i" role="option" aria-selected="false" data-id="${esc(l.id)}"><span class="badge" style="background:${colour[l.family]}">${esc(l.short)}</span><span class="nm">${esc(l.long)}</span><span class="dp">${l.wk ? N0.format(l.wk) + ' salidas' : 'fin de semana'}</span></button>`).join('') : ''; }).join('');
   function pick(id) {
     const l = BUS.lines.find((x) => x.id === id), c = colour[l.family], ids = [...new Set(l.dirs.flat())];
     document.querySelectorAll('#bus-list .bl-i').forEach((b) => { const on = b.dataset.id === id; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
-    gSel.innerHTML = '';
+    gSel.innerHTML = ''; hideTip(); curIds = ids; curColour = c;
     l.dirs.forEach((d) => d.length > 1 && mk('path', { d: path(d), fill: 'none', stroke: '#fff', 'stroke-width': 0.09, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, gSel));
     l.dirs.forEach((d) => d.length > 1 && mk('path', { d: path(d), fill: 'none', stroke: c, 'stroke-width': 0.055, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, gSel));
     ids.forEach((i) => { const p = BUS.stops[i]; const e = mk('circle', { cx: p[1], cy: p[2], r: 0.045, fill: '#fff', stroke: c, 'stroke-width': 0.025, 'pointer-events': 'all' }, gSel); mk('title', {}, e).textContent = p[0]; });
     $('legend4').innerHTML = `<span><i class="bl" style="background:${c};height:5px"></i>línea ${esc(l.short)}</span><span><i class="sw" style="background:#fff;box-shadow:0 0 0 2px ${c}"></i>parada</span><span><i class="bl" style="background:#8a9693;opacity:.6"></i>resto de líneas</span>`;
     $('card-bus').innerHTML = `<div class="head"><span class="badge" style="background:${c};font-size:18px;padding:8px 10px">${esc(l.short)}</span><div class="t">${esc(l.long)}</div></div>
       <div class="kk"><div><span>Primer autobús (lunes a jueves)</span><b>${esc(l.first || '-')}</b></div><div><span>Último autobús (lunes a jueves)</span><b>${esc(l.last || '-')}</b></div><div><span>Salidas de lunes a jueves</span><b>${N0.format(l.wk)}</b></div><div><span>Salidas en viernes</span><b>${N0.format(l.fri ?? 0)}</b></div><div><span>Salidas en sábado</span><b>${N0.format(l.sat)}</b></div><div><span>Salidas en domingo o festivo</span><b>${N0.format(l.sun)}</b></div><div><span>Paradas</span><b>${N0.format(ids.length)}</b></div></div>
-      <p class="bus-note">Salidas de los dos sentidos. Primer y último autobús: hora de salida de la cabecera de lunes a jueves.</p>`;
+      <p class="bus-note">Salidas de los dos sentidos. Primer y último autobús: hora de salida de la cabecera de lunes a jueves. Toca una parada del mapa para ver su nombre.</p>`;
   }
   $('bus-list').addEventListener('click', (e) => { const b = e.target.closest('.bl-i'); if (b) pick(b.dataset.id); });
   const top = BUS.lines.reduce((a, l) => (l.wk > a.wk ? l : a), BUS.lines[0]); // the line with most weekday trips

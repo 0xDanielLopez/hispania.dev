@@ -242,8 +242,21 @@ class PageTest(unittest.TestCase):
 
     def test_default_line_and_versions(self):
         self.assertIn("l.wk > a.wk", self.JS)
-        self.assertRegex(self.HTML, r"ciudad/ciudad\.css\?v=7")
-        self.assertRegex(self.HTML, r"ciudad/ciudad\.js\?v=13&d=62")
+        self.assertRegex(self.HTML, r"ciudad/ciudad\.css\?v=8")
+        self.assertRegex(self.HTML, r"ciudad/ciudad\.js\?v=14&d=62")
+
+    def test_stop_name_on_tap(self):
+        # 12-12: the circles are ~2-4 px on a phone, so a tap picks the nearest stop of the chosen line within 24 px
+        # (screen distance through getScreenCTM) and shows its name in a label over the map; tapping elsewhere hides it
+        self.assertIn("tip.className = 'bus-tip'; tip.setAttribute('role', 'status')", self.JS)
+        self.assertIn("svg.addEventListener('click', (e) => {", self.JS)
+        self.assertIn("const m = svg.getScreenCTM()", self.JS)
+        self.assertIn("bd = 24 * 24", self.JS)
+        self.assertIn("if (best < 0) hideTip(); else showStop(best, bx, by);", self.JS)
+        self.assertIn("gSel.innerHTML = ''; hideTip(); curIds = ids; curColour = c;", self.JS)
+        self.assertIn("if (e.target.closest('.vbtn')) hideTip();", self.JS)
+        self.assertIn("Toca una parada del mapa para ver su nombre.", self.JS)
+        self.assertIn(".bus-tip{position:absolute;z-index:3;transform:translateX(-50%);pointer-events:none;", self.CSS)
 
     def test_no_horizontal_overflow_rules(self):
         self.assertIn(".bl-i{display:grid;grid-template-columns:52px minmax(0,1fr) auto", self.CSS)
