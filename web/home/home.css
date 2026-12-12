@@ -560,6 +560,7 @@ body.nav-open .side{transform:none;visibility:visible;transition:transform .2s,v
 .lp.shut{width:max-content;min-width:168px}.lp.shut .lp-b{display:none}
 .panel{top:56px;bottom:auto;max-height:calc(100% - 56px - var(--lc-h,0px) - 24px)}
 body:not(.p-idle) .panel{top:12px;max-height:calc(100% - var(--lc-h,0px) - 36px)}
+.lcard{max-height:max(160px,calc(100% - 300px));overflow-y:auto;overscroll-behavior:contain} /* the side panel keeps at least ~220 px with tall legend blocks (aire + electricidad); the card scrolls inside */
 }
 .p-body{min-height:0}
 @media (min-width:1100px) and (max-width:1279px){.lcard{width:300px}}
