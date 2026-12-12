@@ -16,5 +16,5 @@ database_id = "4962114e-ea82-4db1-9b4c-93578baf2714"
 
 [[ratelimits]]
 name = "LIMITADOR"
-namespace_id = "7305"
+namespace_id = "7334"
 simple = { limit = 20, period = 60 }
