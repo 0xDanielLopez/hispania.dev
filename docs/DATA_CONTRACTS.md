@@ -1353,7 +1353,8 @@ Upstream: `https://firms.modaps.eosdis.nasa.gov/api/area/csv/<MAP_KEY>/VIIRS_NOA
 ### Electricity mix and demand (REE ESIOS): `GET /mix`
 
 Relay route with the generation by technology and the demand of the national electricity system of Spain (peninsula and
-islands) in real time. The map panel that reads it is not built yet (three mock-ups first). Needs a personal ESIOS token
+islands) in real time. Read by the front-page layer "Electricidad ahora (REE)" (`ly=mix`, first of the group "Energía" of
+the Capas panel, `{"live": true}` in `capas.json`; variant A of three mock-ups, chosen 12-12-2026). Needs a personal ESIOS token
 stored as the Worker secret `ESIOS_TOKEN` (`wrangler secret put ESIOS_TOKEN`); the token is never in the repo, tests,
 logs or any response, and travels only in the `x-api-key` header of the upstream requests.
 Upstream: `https://api.esios.ree.es/indicators/<id>?start_date=<UTC>&end_date=<UTC>` (JSON, `Accept: application/json;
@@ -1389,6 +1390,18 @@ flows exchanges 2043 and pump_use 2065. At 13:35Z on 12-12-2026 sources + flows 
   with `source_updated`, and any figure it computes (a share) as its own.
 * Tests: `live/worker/test/mix.test.mjs` with `live/worker/test/fixtures/esios/<id>.json` and `curve.json`, the verbatim
   answers of the 19 requests captured 2026-12-12 at 13:44Z (the token is in no file).
+* Front page: the layer draws nothing on the map. Turned on, it asks `/mix` (again when it is turned on after 15 min; no
+  timer; "Mostrar todo" may turn it on, it is not in `LAYER_LIVE`) and shows a block in the legend card (`#mixLg`, outside
+  the folding body): the time of `at` (Europe/Madrid), the demand in GW, "España (península e islas)", one stacked bar and
+  a list of 7 groups with GW and share of the generated total (Solar = solar_pv + solar_th, Eólica, Nuclear, Ciclo
+  combinado, Hidráulica, Cogeneración y residuos = cogen + waste_nonren + waste_ren, Carbón only when > 0, Otras =
+  thermal_ren + engines + gas_turbine + steam_turbine + pump_gen; shares rounded one by one, so they may not add up to
+  100), the flows ("Exporta"/"Importa" from `exchanges`, under 50 MW "Sin intercambios"; pumping from `pump_use` when
+  >= 50 MW), the renewable share (sum of the `renewable` keys over the generated total, labelled "Cálculo propio") and
+  the credit "Fuente: Red Eléctrica (ESIOS). Datos de las HH:MM, actualizados a las HH:MM." The attribution line says
+  "Electricidad: Red Eléctrica (ESIOS), datos de las HH:MM." A failed read turns the layer off with the usual notice. The
+  Capas row shows the time of the data once read. Test: `tests/test_mix_layer.py` (runs the shares in node on the
+  fixtures above: 72,9 % renewable at 13:35Z on 12-12).
 
 ### Road incidents (DGT): `GET /traffic`
 
