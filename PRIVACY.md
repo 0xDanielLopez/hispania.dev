@@ -34,12 +34,15 @@ DNI, NIE o NIF. Los tests usan solo datos inventados.
 - No se guarda: ni la dirección IP, ni el email, ni cookies. Tampoco se pide ningún dato personal; no escribas ninguno en el texto.
 - Cloudflare Turnstile comprueba que quien envía no es un robot. Recibe lo que recibe cualquier petición web (también tu dirección IP) y el sitio no la guarda.
 - Nada se publica sin revisión: las sugerencias solo las lee quien mantiene el proyecto.
+- Cada sugerencia se borra a los 90 días: un proceso diario del Worker del buzón borra las más antiguas. Las copias de seguridad de la base de datos (Cloudflare D1) guardan hasta 30 días más.
 - Las páginas del juego (`estrategia.html`, `ciudad.html`) y `terrorismo.html` no tienen buzón.
 
 ## Cómo pedir una retirada
 
-1. Abre una incidencia (Issue) en GitHub de este repositorio.
+1. Abre el Buzón de sugerencias (enlace al final de las páginas con pie, o del menú lateral en Mapa y Satélite) y elige «Algo está mal».
 2. Indica la página, el fichero o la fila donde lo has visto.
-3. No pegues el dato personal en la incidencia: basta con señalar dónde está.
+3. No escribas el dato personal en el mensaje: basta con señalar dónde está.
+
+El Buzón es la única vía de contacto y de aviso de errores de esta web.
 
 Lo revisaré y, si procede, lo retiraré del repositorio y de su historial.

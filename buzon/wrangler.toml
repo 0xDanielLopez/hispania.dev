@@ -5,6 +5,10 @@ main = "src/index.js"
 compatibility_date = "2026-12-01"
 workers_dev = true
 
+# Daily: suggestions older than 90 days are deleted (src/index.js scheduled).
+[triggers]
+crons = ["17 3 * * *"]
+
 [vars]
 SUGERENCIAS_ABIERTAS = "1"
 TURNSTILE_SITEKEY = "0x4AAAAAAGsUZVIYIFXis7hp"

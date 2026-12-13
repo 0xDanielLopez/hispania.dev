@@ -122,3 +122,13 @@ export async function buzon(request, env, cfg) {
   try { return await recibir(request, env, cfg); } catch (e) { return error(500, 'interno'); }
 }
 export const API_NO_EXISTE = () => error(404, 'no_existe');
+
+// Borrado por antiguedad (privacidad: las sugerencias se guardan N dias). 'creada' es ISO UTC (toISOString): comparar el
+// texto ordena igual que las fechas. Lo llama el cron del Worker (scheduled). Devuelve cuantas filas borro.
+export async function purgar(env, dias) {
+  const n = Number(dias);
+  if (!Number.isInteger(n) || n < 1) throw new Error('dias');
+  const corte = new Date(Date.now() - n * 864e5).toISOString();
+  const r = await env.DB.prepare('DELETE FROM sugerencias WHERE creada < ?1').bind(corte).run();
+  return (r && r.meta && r.meta.changes) || 0;
+}
