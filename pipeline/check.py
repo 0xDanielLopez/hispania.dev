@@ -50,18 +50,17 @@ COLOR = re.compile(r"^#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?([0-9a-fA-F]{2})?$")
 
 # ---------------------------------------------------------------- city scopes (web/data/city/<id>/)
 
-CITY_FILES = ("world.json", "cities.json", "nation.json", "lenses.json", "states.json", "sources.json", "projection.json")
+CITY_FILES = ("world.json", "projection.json")  # the rest of the strategy map's scope files are no longer built (13-12)
 CITY_WORLD_KEYS = ("version", "country", "attribution", "grid", "width", "height", "margin", "insets", "owner", "county", "elev",
                    "elev_max", "water", "relief", "cover", "pct", "pop", "tables", "states", "counties", "muni_cell", "forced",
                    "rivers", "scope")
 CITY_SCOPE_KEYS = ("id", "kind", "name", "title", "hex_km", "levels", "note")
 CITY_MAX_BYTES = 3_000_000
-CITY_COVERAGE_WARN, CITY_COVERAGE_FAIL = 0.60, 0.30
 NAME_OK = re.compile(r"^[\w .,'()/·-]{1,80}$")
 
 
 def check_city_scope(r: Report, scope_dir: Path) -> None:
-    """One scope folder: files, keys, array lengths, population conservation, lens coverage, sizes, names only."""
+    """One scope folder: files, keys, array lengths, population conservation, sizes, names only."""
     sid = scope_dir.name
     docs, fails = {}, r.count("FAIL")
     for name in CITY_FILES:
@@ -105,31 +104,16 @@ def check_city_scope(r: Report, scope_dir: Path) -> None:
     land = [i for i, o in enumerate(w["owner"]) if o >= 0]
     # population conservation
     total = sum(p for p in w["pop"] if p is not None)
-    ine = (docs.get("nation.json") or {}).get("nation", {}).get("population")
+    ine = sc.get("population")
     if not ine:
-        r.fail(f"city/{sid}/nation.json has no population")
+        r.fail(f"city/{sid}/world.json scope has no population")
     elif abs(total - ine) > 0.001 * ine:
         r.fail(f"city/{sid}: population on the hexes {total:,.0f} differs from the sections' {ine:,.0f} by more than 0.1 %")
     else:
         r.ok(f"city/{sid}: population on the hexes {total:,.0f} = sections {ine:,.0f} ({total / ine - 1:+.4%})")
-    # lens coverage
-    for lens in (docs.get("lenses.json") or {}).get("lenses", []):
-        vals = lens.get("values", [])
-        if len(vals) != n:
-            r.fail(f"city/{sid} lens {lens.get('id')}: {len(vals)} values for {n} cells")
-            continue
-        # INE lenses describe people: they are measured against the land hexes that hold population (parks and farmland
-        # have none and stay without data); land-cover lenses against all land hexes.
-        base = [i for i in land if w["pop"][i]] if str(lens.get("source", "")).startswith("ine") else land
-        share = sum(1 for i in base if vals[i] is not None) / len(base) if base else 0
-        msg = f"city/{sid} lens {lens.get('id')}: {share:.0%} of {len(base)} {'populated ' if base is not land else ''}land hexes have a value"
-        if share < CITY_COVERAGE_FAIL:
-            r.fail(msg)
-        elif share < CITY_COVERAGE_WARN:
-            r.warn(msg)
     check_city_match_and_centre(r, sid, w, scope_dir)
     # privacy: only names of sections, districts and municipalities
-    names = [s.get("name") for s in w["states"]] + [c.get("name") for c in w["counties"]] + [b.get("name") for b in docs.get("cities.json") or []]
+    names = [s.get("name") for s in w["states"]] + [c.get("name") for c in w["counties"]]
     bad = [x for x in names if not isinstance(x, str) or not NAME_OK.match(x) or any(p.search(x) for p in PRIVATE_VALUE)]
     if bad:
         r.fail(f"city/{sid}: {len(bad)} name(s) are not plain place names, e.g. {_sample(bad)}")
@@ -188,28 +172,22 @@ def check_city_match_and_centre(r: Report, sid: str, w: dict, scope_dir: Path) -
 
 
 def check_city_scopes(r: Report, web_dir: Path) -> None:
-    """Runs only when web/data/city/ exists."""
+    """Runs only when web/data/city/ exists: every folder in it is a scope (Sevilla's world.json feeds Vista 3D)."""
     city = web_dir / "city"
     if not city.is_dir():
         return
     r.section("city scopes")
-    try:
-        index = json.loads((city / "index.json").read_text(encoding="utf-8"))["scopes"]
-    except (OSError, ValueError, KeyError):
-        r.fail("city/index.json is missing or has no scopes")
+    scopes = sorted(p for p in city.iterdir() if p.is_dir())
+    if not scopes:
+        r.fail("city/ has no scope folders")
         return
-    for e in index:
-        if any(k not in e for k in ("id", "name", "kind", "city", "hex_km", "population", "title")):
-            r.fail(f"city/index.json entry {e.get('id')!r} lacks fields")
-        if not (city / str(e.get("id"))).is_dir():
-            r.fail(f"city/index.json lists {e.get('id')!r} but its folder is missing")
-        else:
-            check_city_scope(r, city / e["id"])
-    total = sum(p.stat().st_size for p in city.rglob("*") if p.is_file())
-    r.ok(f"city/: {len(index)} scopes, {total / 1e6:.1f} MB in total")
-    extra = sorted(p.name for p in city.iterdir() if p.is_dir() and p.name not in {e.get("id") for e in index})
+    for folder in scopes:
+        check_city_scope(r, folder)
+    extra = sorted(p.name for p in city.iterdir() if p.is_file())
     if extra:
-        r.warn(f"city/ folders not in index.json: {extra}")
+        r.fail(f"city/ holds files outside the scope folders: {extra}")
+    total = sum(p.stat().st_size for p in city.rglob("*") if p.is_file())
+    r.ok(f"city/: {len(scopes)} scopes, {total / 1e6:.1f} MB in total")
 
 
 # ---------------------------------------------------------------- reporting

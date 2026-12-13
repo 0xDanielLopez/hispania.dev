@@ -1,4 +1,7 @@
-"""City scopes: the national map at city scale (web/data/city/<scope id>/*.json, web/data/city/index.json).
+"""City hex grids at city scale: web/data/city/<scope id>/world.json and projection.json. Only Sevilla's world.json is
+read by a page (Vista 3D, web/vista3d). The other files of the removed strategy map (cities, nation, lenses, states and
+sources per scope, and city/index.json) are no longer written (13-12); the lens values are still computed because they
+decide the attribution of world.json and secciones.py reuses lens_specs.
 
 NOT a national builder: no REQUIRES / PRODUCES / build(), so `pipeline build` never runs it and the national files
 stay as they are. Run it with `python -m pipeline city <scope id>|all`. Format: docs/DATA_CONTRACTS.md "City scopes".
@@ -26,7 +29,7 @@ from ..core.paths import RAW, WEB_DATA
 from ..core.store import atomic_write_text
 from ..scopes import LEVELS, SCOPES, district_abbr, district_name, short_label, expected_hexes, fix_name, municipalities, resolve_radius, sections_area_km2, target_hexes
 from ..sources import dera_hidrografia, ide_sevilla, ine_sections, worldcover
-from .lenses import DOMAIN_NOTE, GROUPS, INE_LENSES, LAND_LENSES, NEW_LENSES, percentile_domain
+from .lenses import INE_LENSES, LAND_LENSES, NEW_LENSES
 from .world import COVER, COVER_NOTE, WATER_TABLE, GROUPS as COVER_GROUPS, IGNORED_CLASSES, PCT, URBAN_ID, URBAN_MIN_PCT
 
 CITY_DIR = WEB_DATA / "city"
@@ -282,7 +285,6 @@ def date_es(iso) -> str:
     return f"{int(m.group(3))} de {MONTHS_ES[int(m.group(2)) - 1]} de {m.group(1)}" if m else "fecha desconocida"
 
 
-MOBILITY_GROUP = {"id": "mobility", "name": "Movilidad"}
 
 
 def bike_lenses(lanes: dict, parking: dict, cell_m: dict, cell_hoops: dict, land: list, n: int) -> list[dict]:
@@ -457,8 +459,8 @@ def sea_possible(centre, coast=None, reach_km: float = SEA_REACH_KM) -> bool:
     return coast_distance_km([centre], coast) <= reach_km
 
 
-def build_scope(scope: dict, out_dir=None, write_index: bool = True) -> dict:
-    """Build one scope and return its measurements. Writes web/data/city/<id>/*.json and (write_index) updates index.json.
+def build_scope(scope: dict, out_dir=None) -> dict:
+    """Build one scope and return its measurements. Writes web/data/city/<id>/world.json and projection.json.
     A scope with hex_km None gets its radius from the municipality's area and sections (scopes.radius_for)."""
     t0 = time.time()
     sid = scope["id"]
@@ -665,15 +667,8 @@ def build_scope(scope: dict, out_dir=None, write_index: bool = True) -> dict:
     for lens in lenses:
         have = sum(1 for h in land if lens["values"][h] is not None)
         coverage[lens["id"]] = round(have / len(land), 3) if land else 0
-        lens["domain"] = percentile_domain(lens["values"], lens["scale"] == "log")
-        lens["description"] += DOMAIN_NOTE
-        if have < 0.5 * len(land):
-            lens["note"] = f"{lens.get('note', '')} Con dato: {have} de {len(land)} hexágonos.".strip()
-    groups = [g for g in GROUPS + [MOBILITY_GROUP] if any(l["group"] == g["id"] for l in lenses)]
-    lens_doc = {"vintage": f"INE: Censo anual de población {census}, Atlas de distribución de renta de los hogares {vint.get('30824') or '?'}, seccionado 2026",
-                "attribution": attrib, "groups": groups, "lenses": lenses}
 
-    # states, counties, banners
+    # section cells
     sec_x = {}
     for s, rows in enumerate(alloc):
         if rows:
@@ -681,65 +676,11 @@ def build_scope(scope: dict, out_dir=None, write_index: bool = True) -> dict:
             if on_land:
                 sec_x[s] = max(on_land, key=lambda t: t[1])[0]
     muni_cell = [sec_x.get(s, -1) for s in range(n_sec)]
-    st_pop = [0.0] * len(state_codes)
-    st_inc = [[0.0, 0.0] for _ in state_codes]
-    st_secs: list[list[int]] = [[] for _ in state_codes]
-    for s in range(n_sec):
-        i = section_state[s]
-        st_secs[i].append(s)
-        st_pop[i] += pop_of[s] or 0
-        if sstats[s]["income"] is not None and sstats[s]["adrh_pop"]:
-            st_inc[i][0] += sstats[s]["income"] * sstats[s]["adrh_pop"]
-            st_inc[i][1] += sstats[s]["adrh_pop"]
-    st_income = [round(a / b) if b else None for a, b in st_inc]
-    st_cells: list[list[int]] = [[] for _ in state_codes]
-    for h in land:
-        st_cells[owner[h]].append(h)
-
-    def land_share(cells):
-        if not cells:
-            return None
-        return {"forest": round(sum(pct["forest"][h] for h in cells) / len(cells) / 100, 4),
-                "crop": round(sum(pct["crop"][h] for h in cells) / len(cells) / 100, 4),
-                "developed": round(sum(pct["developed"][h] for h in cells) / len(cells) / 100, 4)}
 
     def abbr(i):
         if level == "district":
             return district_abbr(scope, state_codes[i])
         return short_label(state_name[i])
-
-    null_fields = {"employed": None, "jobs": None, "yields": None, "median_income": None, "home_value": None, "median_rent": None,
-                   "rent_burden": None, "unemployment": None, "gdp": None, "gdp_year": None, "gdp_estimated": None,
-                   "gdp_by_industry": None, "growth": None, "growth_years": None}
-    states_doc = [{"fips": state_codes[i], "abbr": abbr(i), "name": state_name[i], "population": round(st_pop[i]),
-                   "income_per_person": st_income[i], **null_fields, "jobs_source": None, "label": None, "land": land_share(st_cells[i]),
-                   "ranks": None} for i in range(len(state_codes))]
-    banner_states = range(len(state_codes))
-    if "min_banner" in scope:
-        banner_states = [i for i in banner_states if st_pop[i] >= scope["min_banner"]]
-    banners, taken = [], set()
-    for i in banner_states:
-        cells = st_cells[i]
-        if not cells:
-            continue
-        tp = sum(hex_pop[h] for h in cells) or float(len(cells))
-        wt = (lambda h: hex_pop[h]) if sum(hex_pop[h] for h in cells) else (lambda h: 1.0)
-        cx = sum(wt(h) * grid.center(*grid.col_row(h))[0] for h in cells) / tp
-        cy = sum(wt(h) * grid.center(*grid.col_row(h))[1] for h in cells) / tp
-        order = sorted(cells, key=lambda h: (grid.center(*grid.col_row(h))[0] - cx) ** 2 + (grid.center(*grid.col_row(h))[1] - cy) ** 2)
-        cell = next((h for h in order if h not in taken), order[0])
-        taken.add(cell)
-        x, y = grid.center(*grid.col_row(cell))
-        banners.append({
-            "id": state_codes[i], "name": state_name[i], "full": f"Distrito {state_name[i]}" if level == "district" else f"Municipio de {state_name[i]}",
-            "states": [i], "metro": False, "capital": False, "core": state_codes[i], "x": round(x, 1), "y": round(y, 1), "cell": cell,
-            "population": round(st_pop[i]), "employed_members": None, "jobs_coverage": None, "income_per_person": st_income[i],
-            **null_fields, "pop_series": None, "counties": [sections[s]["cusec"] for s in st_secs[i]],
-            "land": land_share(cells), "footprint": sorted(cells), "ranks": None, "peers": [],
-        })
-    for rank, b in enumerate(sorted(banners, key=lambda b: -b["population"]), 1):
-        b["ranks"] = {"population": rank}
-    banners.sort(key=lambda b: -b["population"])
 
     scope_doc = {"id": sid, "kind": scope["kind"], "name": scope["name"], "title": scope["title"], "hex_km": r, "levels": LEVELS[level],
                  "note": NOTE, "city": scope["city"], "population": round(ine_pop), "hex_population": round(on_hexes),
@@ -767,89 +708,26 @@ def build_scope(scope: dict, out_dir=None, write_index: bool = True) -> dict:
                       "province": key(s)} for k, s in enumerate(sections)],
         "muni_cell": muni_cell, "forced": [], "rivers": [], "scope": scope_doc,
     }
-    nation = {
-        "vintage": f"INE: Censo anual de población {census}, Atlas de distribución de renta de los hogares {vint.get('30824') or '?'}", "year": int(census) if census.isdigit() else None,
-        "gdp_vintage": None,
-        "nation": {"name": scope["title"], "population": round(ine_pop), "employed": None, "jobs": None, "yields": None,
-                   "income_per_person": round(sum(a for a, _ in st_inc) / sum(b for _, b in st_inc)) if sum(b for _, b in st_inc) else None,
-                   "median_income": None, "gdp": None, "gdp_year": None, "growth": None, "growth_years": None, "land": land_share(land)},
-        "yields": [], "industries": {}, "industries_full": {}, "attribution": attrib,
-    }
-    src = [
-        {"id": "ine_sections", "title": "Seccionado censal 2026 (INE)", "publisher": "Instituto Nacional de Estadística (INE)",
-         "homepage": "https://www.ine.es/ss/Satellite?L=es_ES&c=Page&cid=1259952026632&p=1254735110672&pagename=ProductosYServicios%2FPYSLayout",
-         "license": "Reutilización permitida, también comercial, citando la fuente. Elaboración propia con datos extraídos del sitio web del INE: www.ine.es. El INE no participa, patrocina ni apoya esta reutilización.",
-         "description": "Límites de las secciones censales a 1 de enero de 2026 (ETRS89, UTM 30N), con su distrito y municipio.",
-         "used_for": ["Mapas de ciudad: secciones, distritos y municipios"], "vintage": "Seccionado 2026",
-         "files": [{"file": "seccionado_2026.zip", "url": "https://www.ine.es/prodyser/cartografia/seccionado_2026.zip"}]},
-        {"id": "ine_adrh", "title": "Atlas de distribución de renta de los hogares por sección censal (INE)", "publisher": "Instituto Nacional de Estadística (INE)",
-         "homepage": "https://www.ine.es/dyngs/INEbase/es/operacion.htm?c=Estadistica_C&cid=1254736176807", "license": "Reutilización con cita de la fuente (INE).",
-         "description": "Renta neta media por persona, población bajo el 60 % de la mediana, edad media, tamaño del hogar y hogares unipersonales por sección censal (tablas 30824, 30829 y 30832).",
-         "used_for": ["Lentes de renta, pobreza, edad y hogares de los mapas de ciudad"], "vintage": f"ADRH {vint.get('30824') or '?'}",
-         "files": [{"file": f"{t}.csv", "url": f"https://www.ine.es/jaxiT3/Tabla.htm?t={t}"} for t in ("30824", "30829", "30832")]},
-        {"id": "ine_census", "title": "Censo anual de población por sección censal (INE)", "publisher": "Instituto Nacional de Estadística (INE)",
-         "homepage": "https://www.ine.es/dyngs/INEbase/es/operacion.htm?c=Estadistica_C&cid=1254736177095", "license": "Reutilización con cita de la fuente (INE).",
-         "description": "Población, nacionalidad y lugar de nacimiento por sección censal a 1 de enero (tablas 65032 y 65031). Solo agregados.",
-         "used_for": ["Población repartida, densidad, extranjeros y nacidos fuera en los mapas de ciudad"], "vintage": f"Censo anual {census}",
-         "files": [{"file": f"{t}.csv", "url": f"https://www.ine.es/jaxiT3/Tabla.htm?t={t}"} for t in ("65032", "65031")]},
-        {"id": "ine_tourist", "title": "Viviendas turísticas por sección censal (INE, estadística experimental)", "publisher": "Instituto Nacional de Estadística (INE)",
-         "homepage": "https://www.ine.es/experimental/viv_turistica/experimental_viv_turistica.htm",
-         "license": "CC BY 4.0. Fuente: INE, www.ine.es. Estadística experimental; no es un registro oficial de licencias.",
-         "description": "Viviendas turísticas, plazas y porcentaje sobre el total de viviendas por sección censal, obtenidos de anuncios de plataformas. Solo agregados por sección.",
-         "used_for": ["Lentes de viviendas turísticas y plazas turísticas de los mapas de ciudad"], "vintage": f"Estadística experimental, {period_es(vint.get('tourist'))}",
-         "files": [{"file": ine_sections.TOURIST_FILE, "url": ine_sections.TOURIST_URL}]},
-        {**worldcover.WorldCover.info.to_dict(), "vintage": "ESA WorldCover v200 (2021)", "files": [],
-         "description": (f"Clases de cobertura del suelo a 10 m. Los mapas de ciudad leen una vista general de ~{cover.pixel_m:.0f} m, solo las teselas TIFF que tocan el ámbito, "
-                         "con peticiones HTTP por rangos." if fine else
-                         "Clases de cobertura del suelo a 10 m. En esta versión se leyó la vista general más pequeña (~600 m): no se pudo leer la fina.")},
-    ]
-    if dera:
-        src.append({**dera_hidrografia.INFO.to_dict(), "vintage": "DERA Hidrografía (BTN25, 1:25.000)", "files": [{"file": dera_hidrografia.LAYER, "url": dera_hidrografia.ZIP_URL}]})
-    if bike:
-        for info, res, folder in ((ide_sevilla.LANES_INFO, lanes, "carril_bici"), (ide_sevilla.PARKING_INFO, parking, "aparcabicis")):
-            ly, man = res["layer"], fetch.read_manifest(info.id)
-            names = [f"{folder}/layer.json"] + [pg["file"] for pg in res["pages"]]
-            src.append({**info.to_dict(), "vintage": f"Capa editada por última vez el {date_es(ly['last_edit_date'])}",
-                        "files": [{"file": f, "url": man[f]["url"], "sha256": man[f]["sha256"]} for f in names if f in man]})
     projection = {"r_earth_km": R_EARTH_KM, "min_x": min_x, "max_y": max_y, "margin": margin, "main_albers": params, "insets": []}
 
-    files = {"world.json": world, "cities.json": banners, "nation.json": nation, "lenses.json": lens_doc, "states.json": states_doc,
-             "sources.json": src, "projection.json": projection}
+    files = {"world.json": world, "projection.json": projection}
     sizes = {}
     for name, doc in files.items():
         text = json.dumps(doc, separators=(",", ":"), allow_nan=False, ensure_ascii=False)
         atomic_write_text(out_dir / name, text)
         sizes[name] = len(text.encode("utf-8"))
-    if write_index:
-        update_index(scope, round(ine_pop), out_dir.parent)
     res = {"id": sid, "hex_km": r, "name": scope["name"], "kind": scope["kind"], "title": scope["title"], "city": scope["city"],
            "cells": grid.size, "adrh_match": scope_doc["adrh_match"], "grid": f"{grid.cols}x{grid.rows}", "land_hexes": len(land), "sections": n_sec, "population": round(ine_pop),
            "hex_population": round(on_hexes), "margin_hexes": mh, "water_cells": sum(1 for h in range(n) if owner[h] == OWNER_WATER),
            "sea_cells": len(sea), "foreign_cells": len(foreign), "sizes": sizes, "seconds": round(time.time() - t0, 1), "coverage": coverage,
            "match": stats["match"], "overview": f"{cover.pixel_m:.0f} m" + ("" if fine else " (fallback)"),
-           "wc_tiff_tiles": cover.tiff_tiles, "wc_bytes": cover.bytes_read, "banners": len(banners)}
+           "wc_tiff_tiles": cover.tiff_tiles, "wc_bytes": cover.bytes_read}
     return res
 
 
 def overview_pixel_m(radius_km: float) -> float:
     """Coarsest WorldCover pixel (m) allowed for a hex radius: radius / 3, never coarser than the 80 m default."""
     return min(worldcover.MAX_PIXEL_M, radius_km * 1000 / 3)
-
-
-def update_index(scope: dict, population: int, city_dir=None) -> None:
-    """Add or replace one scope in index.json; the list is sorted by population (largest first), then id."""
-    city_dir = city_dir or CITY_DIR
-    path = city_dir / "index.json"
-    try:
-        doc = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        doc = {"scopes": []}
-    entry = {"id": scope["id"], "name": scope["name"], "kind": scope["kind"], "city": scope["city"], "hex_km": scope["hex_km"],
-             "population": population, "title": scope["title"]}
-    by_id = {e["id"]: e for e in doc.get("scopes", [])}
-    by_id[scope["id"]] = entry
-    entries = sorted(by_id.values(), key=lambda e: (-e["population"], e["id"]))
-    atomic_write_text(path, json.dumps({"scopes": entries}, separators=(",", ":"), ensure_ascii=False))
 
 
 def plan_rows(ids) -> list[dict]:
@@ -874,13 +752,13 @@ def scope_line(res: dict) -> str:
 
 
 def _build_one(sid: str) -> dict:
-    return build_scope(SCOPES[sid], write_index=False)
+    return build_scope(SCOPES[sid])
 
 
 def build_all(ids=None, jobs: int = 1) -> list[dict]:
     """Build the scopes. Section geometry and statistics are loaded ONCE for every municipality of the requested
     scopes (one streaming pass over the big INE tables, cached per municipality); then each scope reads its cache.
-    jobs > 1 builds scopes in parallel processes; index.json is written once at the end, by this process."""
+    jobs > 1 builds scopes in parallel processes."""
     ids = list(ids or SCOPES)
     codes = {c for sid in ids for c in municipalities(SCOPES[sid])}
     t0 = time.time()
@@ -899,6 +777,4 @@ def build_all(ids=None, jobs: int = 1) -> list[dict]:
         for sid in ids:
             out.append(_build_one(sid))
             print(scope_line(out[-1]), flush=True)
-    for res in out:
-        update_index({**SCOPES[res["id"]], "hex_km": res["hex_km"]}, res["population"])
     return out

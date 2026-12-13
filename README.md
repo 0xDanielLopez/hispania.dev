@@ -84,7 +84,7 @@ uv run python -m pipeline serve     # abre http://127.0.0.1:8765
 
 ## Mapas de ciudad
 
-El pipeline también construye una versión por ciudad: hexágonos de 150 a 300 m con los distritos de la ciudad en lugar de las comunidades (`web/data/city/<id>/`). La dibujaba el mapa de estrategia, retirado el 13-12-2026; hoy solo la Vista 3D lee la de Sevilla (`city/sevilla/world.json`). La portada tiene Sevilla, Madrid, Barcelona y València por secciones censales (`./#m=<código>&sec=1`).
+El pipeline también construye una rejilla por ciudad: hexágonos de 150 a 300 m con los distritos de la ciudad en lugar de las comunidades. Solo escribe `web/data/city/<id>/world.json` y `projection.json`, y solo se publica la de Sevilla, que lee la Vista 3D. Las demás ciudades, las lentes y las fichas de distrito eran del mapa de estrategia, retirado el 13-12-2026. La portada tiene Sevilla, Madrid, Barcelona y València por secciones censales (`./#m=<código>&sec=1`).
 
 Sevilla es la ciudad donde pruebo primero lo que es propio de una ciudad: sus 11 distritos con nombre, el Guadalquivir y la dársena como agua, y las viviendas turísticas por sección censal (estadística experimental del INE a partir de anuncios; no es un registro de licencias). Lo que funciona allí pasa después al resto de ciudades.
 
@@ -97,7 +97,7 @@ Fuera del municipio el mapa dibuja el terreno real en tono apagado, o el mar en 
 Fuentes: INE (seccionado censal 2026, Atlas de distribución de renta de los hogares y Censo anual de población) y ESA WorldCover 10 m 2021 (CC BY 4.0). Las ciudades se definen en `pipeline/scopes.py`: añadir una es añadir una entrada.
 
 ```bash
-uv run python -m pipeline city --only sevilla   # o madrid, madrid-auf...; `city all` construye las 69 (menos de 3 GB de memoria)
+uv run python -m pipeline city --only sevilla   # la que lee la Vista 3D; `city all` construye las 69 (menos de 3 GB de memoria), que no se publican
 uv run python -m pipeline city all --plan      # solo el plan: radio y hexágonos previstos por ciudad
 uv run python -m pipeline check            # incluye las comprobaciones de web/data/city/
 ```
