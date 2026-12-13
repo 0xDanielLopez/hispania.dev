@@ -35,7 +35,7 @@ from types import ModuleType
 
 from .build import BUILDERS
 from .core import fetch
-from .core.paths import INTERIM, WEB, WEB_DATA
+from .core.paths import DATA, INTERIM, WEB, WEB_DATA
 from .core.store import save_interim
 from .sources import BY_ID, SOURCES
 
@@ -81,7 +81,10 @@ def cmd_process(names):
 
 
 def output_path(name: str) -> Path:
-    """Where a REQUIRES/PRODUCES name lives: "_x" and sources → data/interim, "x.json" → web/data."""
+    """Where a REQUIRES/PRODUCES name lives: "_x" and sources → data/interim, "reference/x.json" → data/reference
+    (in git, not served), "x.json" → web/data."""
+    if name.startswith("reference/"):
+        return DATA / name
     if name.startswith("_") or not name.endswith(".json"):
         return INTERIM / f"{name}.json"
     return WEB_DATA / name

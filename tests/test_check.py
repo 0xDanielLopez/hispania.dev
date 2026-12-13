@@ -39,23 +39,25 @@ def dataset():
     sources = [{"id": "etopo", "title": "t", "publisher": "p", "homepage": "h", "license": "l", "description": "d",
                 "used_for": "u", "vintage": None,
                 "files": [{"file": "f", "url": "u", "retrieved": "2026-01-01", "sha256": "ab", "bytes": 1}]}]
-    web = {"world.json": world, "cities.json": [], "sources.json": sources}
-    return web, {"_nation": nation}
+    web = {"world.json": world, "sources.json": sources}
+    return web, {"_nation": nation, "_cities": {"cities": []}}
 
 
 class CheckTest(unittest.TestCase):
-    def run_check(self, web, interim=None):
+    def run_check(self, web, interim=None, reference=None):
         interim = dataset()[1] if interim is None else interim
         with tempfile.TemporaryDirectory() as tmp:
-            wd, idir = Path(tmp) / "web", Path(tmp) / "interim"
+            wd, idir, rdir = Path(tmp) / "web", Path(tmp) / "interim", Path(tmp) / "reference"
             wd.mkdir()
             idir.mkdir()
+            rdir.mkdir()
+            (rdir / "cities.json").write_text(json.dumps([] if reference is None else reference))
             for name, doc in web.items():
                 if doc is not None:
                     (wd / name).write_text(json.dumps(doc))
             for name, doc in interim.items():
                 (idir / f"{name}.json").write_text(json.dumps({"name": name, "data": doc}))
-            return check.run(wd, idir, quiet=True, builder_checks_=[])
+            return check.run(wd, idir, quiet=True, builder_checks_=[], reference_dir=rdir)
 
     def levels(self, rep, level):
         return [m for lv, m in rep.lines if lv == level]
@@ -71,11 +73,11 @@ class CheckTest(unittest.TestCase):
     def test_missing_optional_is_a_note(self):
         rep = self.run_check(*dataset())
         self.assertFalse(rep.failed)
-        self.assertIn("states.json", " | ".join(self.levels(rep, "NOTE")))
+        self.assertIn("resources.json", " | ".join(self.levels(rep, "NOTE")))
 
     def test_missing_required_fails(self):
         web, interim = dataset()
-        web["cities.json"] = None
+        web["world.json"] = None
         self.assertTrue(self.run_check(web, interim).failed)
         web, _ = dataset()
         rep = self.run_check(web, {})  # no _nation interim (data/interim is not in git): a note, not a failure of its own
@@ -111,7 +113,7 @@ class CheckTest(unittest.TestCase):
 
     def test_empty_cities_and_null_nation_are_fine(self):
         web, interim = dataset()
-        self.assertEqual(web["cities.json"], [])
+        self.assertEqual(interim["_cities"]["cities"], [])
         self.assertFalse(self.run_check(web, interim).failed)
         interim["_nation"]["nation"]["population"] = "many"
         self.assertTrue(self.run_check(web, interim).failed)

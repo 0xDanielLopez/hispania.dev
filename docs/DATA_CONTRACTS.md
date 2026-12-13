@@ -93,9 +93,21 @@ Dominant cover per cell = the largest group among its valid WorldCover points (w
 **urban** if WorldCover class 50 (built-up) is ≥ 20% of valid points. Cover comes from the last overview of ESA WorldCover 2021
 (~600 m pixels) sampled every 1 km.
 
-## cities.json
+## Cities and CCAA of the economy builder (`_cities`, `_states`, `data/reference/cities.json`)
 
-Written by `pipeline/build/economy.py` (phase F2). Empty list (`[]`) only in F0. The 68 cities are the INE functional
+Not published since 13-12-2026: no page reads them. `pipeline/build/economy.py` writes the full records below as the
+interims `data/interim/_cities.json` (`{"cities": [...]}`) and `_states.json` (`{"states": [...]}`), which the builders
+that place things on the map read (resources, wonders, nucleares, infrastructure, satelite_puntos, explorer), and
+`data/reference/cities.json`, in git and never served: per city only `id`, `name`, `core` (5-digit INE code of the main
+municipality), `x`, `y`, in the same order. The reference is for the readers that run without the interims:
+`pipeline/scopes.py` (the city scopes), `tools/gen_live_cities.py` (the relay's city list) and `pipeline/check.py` (the
+centre of a city scope against the national map, the `auf` ids of counties.json). `check` fails when the reference
+differs from the projection of `_cities`, and notes (does not fail) a missing interim. The CCAA names come from the
+committed table `pipeline/sources/_spain.py` `CCAA`.
+
+### `_cities`
+
+Phase F2. Empty list (`[]`) only in F0. The 68 cities are the INE functional
 urban areas (AUF), sorted by population, descending:
 
 ```jsonc
@@ -147,12 +159,12 @@ urban areas (AUF), sorted by population, descending:
 * Null by design: `median_income`, `home_value`, `median_rent`, `rent_burden`, `unemployment`, `gdp_by_industry`,
   `pop_series`.
 
-* **`land`** (cities.json and states.json): `{"forest", "crop", "developed"}` shares 0..1 of the land
+* **`land`** (`_cities` and `_states`): `{"forest", "crop", "developed"}` shares 0..1 of the land
   (ESA WorldCover 2021, same groupings as world.json `pct`), summed over the member municipalities' own lattice points
   (not over whole hexes). The points come from world.json's allocation loop (`_world` `muni_cover` = per municipality
   `[forest, crop, developed, sampled land]` point counts). `null` when no member has a sampled point.
 
-## states.json
+### `_states`
 
 A list in the order of world.json `states` (the 19 autonomous communities, CCAA):
 
@@ -175,7 +187,7 @@ A list in the order of world.json `states` (the 19 autonomous communities, CCAA)
 ## simple.json
 
 Data of the simple interface (`web/simple/`): a map of municipal boundaries and a card per municipality. Produced by
-`pipeline/build/simple.py` (REQUIRES `gisco_lau`, `ine_series`, `ispa`, `sepe_paro`, `interior_municipales`, `ine_ipva`, `ine`, `ine_balance`, `ine_migration`, `ine_employment`, `ine_dirce`, `ine_gini`, `ine_income_sources`, `counties.json`, `projection.json`, `states.json`, `infrastructure.json`, `wonders.json`); run
+`pipeline/build/simple.py` (REQUIRES `gisco_lau`, `ine_series`, `ispa`, `sepe_paro`, `interior_municipales`, `ine_ipva`, `ine`, `ine_balance`, `ine_migration`, `ine_employment`, `ine_dirce`, `ine_gini`, `ine_income_sources`, `counties.json`, `projection.json`, `infrastructure.json`, `wonders.json`); run
 `uv run python -m pipeline build simple`. Under 3.0 MB (`check` fails above; the panel-only `*_more` blocks live in `simple_more.json`). Percentages are 0-100, income is an integer in
 euros, `null` is "sin dato" and is never 0. Codes: municipality = 5-digit INE string, province = 2 digits, ccaa = 2 digits.
 
@@ -233,7 +245,7 @@ euros, `null` is "sin dato" and is never 0. Codes: municipality = 5-digit INE st
 - `findings.income`: three Spanish sentences computed by the builder: the share of municipalities above the national
   income north and south of Madrid city (islands and the African cities count as south), the richest province and the
   poorest with the ratio.
-- Sources: counties.json (rows), `ine_series` (income series), `gisco_lau` (boundaries, ccaa), `states.json` (ccaa names).
+- Sources: counties.json (rows), `ine_series` (income series), `gisco_lau` (boundaries, ccaa), the CCAA table of `pipeline/sources/_spain.py` (ccaa names).
 
 ## resources.json
 
@@ -250,7 +262,7 @@ euros, `null` is "sin dato" and is never 0. Codes: municipality = 5-digit INE st
 Each item also has `"state": "AZ"` (the state the source files the site under, e.g. EIA's plant state; for oil/gas
 play hexes, or when that state is not on the map, the state owning its `cell`; a border site such as Vogtle, GA, can sit
 in a hex another state owns) and `"cbsa": "38060"` (the id of the
-cities.json city whose member counties contain the county at the cell's centre, `world.county[cell]`, or `null`).
+`_cities` city whose member counties contain the county at the cell's centre, `world.county[cell]`, or `null`).
 
 Items are the meaningful sites only (thresholds are documented in each type's `description`). The frontend draws at most
 one icon per cell at low zoom (the highest-ranked type wins) and may show more when zoomed in.
@@ -290,7 +302,7 @@ the CCAA abbreviation, `province` 2 digits. `population` = Censo anual de poblac
 `elderly` = share aged 65 or more; `foreign` = share with **foreign nationality** (not foreign birth); `income` = mean
 income per person (ADRH, not the median); `poverty` = share under 60 % of the median income (null where INE publishes
 none); `higher_education` = residents 15+ with higher education over residents 15+ (INE publishes it for about half
-of the municipalities, the larger ones; the rest are `null`); `auf` = cities.json id of the functional urban area, or
+of the municipalities, the larger ones; the rest are `null`); `auf` = city id (`data/reference/cities.json`) of the functional urban area, or
 `null`; `cell` = world.json `muni_cell` (representative hex).
 
 ## Optional map-layer files
@@ -301,7 +313,7 @@ a `check(web_dir)` (see Pipeline conventions). Shared rules:
 * Top level always has `"version": 1`, `"vintage"` (a human string, or `{part: string}`), and `"sources": [source ids]`
   (sources.json ids, so the Almanac can cite them).
 * `cell` = a world.json cell index (pointy-top odd-r, `row * cols + col`); a site's `cell` is a US land cell (`owner >= 0`)
-  unless stated. `x`, `y` = map km. `county` = 5-digit GEOID from world.json `counties` (or null), `cbsa` = a cities.json
+  unless stated. `x`, `y` = map km. `county` = 5-digit GEOID from world.json `counties` (or null), `cbsa` = a city id (`_cities`)
   `id` (or null), `state` = postal abbr.
 * Money is **US dollars** (not thousands or millions) unless the key says otherwise (`_musd`); shares are 0..1 fractions;
   `null` = unknown, never `0`. A value that is a **lower bound** (suppressed parts left out) says so (`lower_bound: true`
@@ -647,7 +659,7 @@ and `faa_airports` (both in `pipeline/sources/transport_hubs.py`). About 200 kB.
   placed by FAA id with the NASR airport master. `enplanements` null when the airport is only in the cargo table;
   `cargo_lbs` (all-cargo landed weight) null when it is not in the cargo table (not zero cargo).
 * A site's `cell` is the US land cell at its point, else the nearest within 2 hexes; `x`/`y` stay the true position (a
-  port's may be on water). `county`/`cbsa` come from that cell's centre county (OMB delineation, cities.json ids only).
+  port's may be on water). `county`/`cbsa` come from that cell's centre county (OMB delineation, `_cities` ids only).
   Tons and pounds are as published (short tons, landed lbs).
 
 ### wonders.json (eager)
@@ -1471,7 +1483,7 @@ Euros are gross per year. All text is Spanish.
  "omitidas": [{"que", "motivo"}]}
 ```
 
-- `ccaa` (INE code of the autonomous community, as in `states.json`) is on the rows of cargos autonómicos and of the A1 average of
+- `ccaa` (INE code of the autonomous community, as in `pipeline/sources/_spain.py` `CCAA`) is on the rows of cargos autonómicos and of the A1 average of
   the civil servants by community, for a map of communities. `componentes` (base = base pay with the 2 extra pays, destino,
   especifico) is on the Mossos, the Guardia Civil / Policía Nacional and the Secretario de Estado rows; it adds up to `importe`.
 - Guardia Civil and Policía Nacional rows are a FLOOR computed by the project (base and destino of 2026 + the general component of the
@@ -2127,7 +2139,7 @@ Built by `pipeline/build/ciudad_bus.py` (`uv run python -m pipeline build ciudad
 
 ## Spain report data (web/data/informe.json)
 
-Built by `pipeline/build/informe.py` (`uv run python -m pipeline build informe`; needs `simple.json`, `historia_votos.json`, `terrorismo.json`, `hospitales.json`, `nucleares.json`, `personajes.json`, `historia.json`, `counties.json`, `states.json` and the interims that `simple.py` reads). It carries ONLY aggregates (about 25 kB, limit 150 kB): never a municipal row or a shape. The report page loads `simple.json` for the map and this file for the rest. Deterministic: no clock, same inputs give the same bytes.
+Built by `pipeline/build/informe.py` (`uv run python -m pipeline build informe`; needs `simple.json`, `historia_votos.json`, `terrorismo.json`, `hospitales.json`, `nucleares.json`, `personajes.json`, `historia.json`, `counties.json`, the CCAA table of `pipeline/sources/_spain.py` and the interims that `simple.py` reads). It carries ONLY aggregates (about 25 kB, limit 150 kB): never a municipal row or a shape. The report page loads `simple.json` for the map and this file for the rest. Deterministic: no clock, same inputs give the same bytes.
 
 ```jsonc
 {
@@ -2148,7 +2160,7 @@ Built by `pipeline/build/informe.py` (`uv run python -m pipeline build informe`;
 }
 ```
 
-- **Comunidad values**: every indicator of `simple.json` `indicators`, computed over the municipalities of the comunidad with the SAME method `simple.py` uses for the national value, by calling `simple.aggregate`, `growth_pct`, `unemployment_rate`, `companies_rate` and `balance_rate`. Methods (`meta.methods`): `weighted_mean` (population-weighted), `density` (people over km2), `growth` (sum 2026 over sum 2021), `median` (`gini`, `mayor_pay`), `weighted_income` (`pensions_income`), `weighted_electores` (`turnout_2023`), `weighted_households` (`single_households`), `ratio_unemployed_active` (`census_unemployment`), `ratio_companies_population` (`companies`), `ratio_balance_population` (`interior_balance`) and `not_available` (`rent_change`: INE publishes the index by province and for Spain, not by comunidad; the value is `null`, never 0). Province -> comunidad comes from `simple.json` `provinces[].ccaa`; names from `states.json`.
+- **Comunidad values**: every indicator of `simple.json` `indicators`, computed over the municipalities of the comunidad with the SAME method `simple.py` uses for the national value, by calling `simple.aggregate`, `growth_pct`, `unemployment_rate`, `companies_rate` and `balance_rate`. Methods (`meta.methods`): `weighted_mean` (population-weighted), `density` (people over km2), `growth` (sum 2026 over sum 2021), `median` (`gini`, `mayor_pay`), `weighted_income` (`pensions_income`), `weighted_electores` (`turnout_2023`), `weighted_households` (`single_households`), `ratio_unemployed_active` (`census_unemployment`), `ratio_companies_population` (`companies`), `ratio_balance_population` (`interior_balance`) and `not_available` (`rent_change`: INE publishes the index by province and for Spain, not by comunidad; the value is `null`, never 0). Province -> comunidad comes from `simple.json` `provinces[].ccaa`; names from the CCAA table of `pipeline/sources/_spain.py`.
 - **Reproduction** (`meta.reproduction`): the same computation over ALL municipalities equals `simple.json` `nation[k].value` for 23 indicators (the build fails otherwise). `rent_change` (INE's own national index) and `interior_balance` (0 by definition) are `note` with their reason.
 - **Privacy**: no person is named (Personajes only as counts; terrorismo only national totals, with the file's own yearly totals as they are in `terrorismo.json`, no names, no per-act detail, no municipal figure); no URL (the only absolute URL allowed in the repo is the site's own); no ideological bloc.
 - **Checks** (`informe.check`, run by `pipeline check`, FAIL level): the reproduction above; every comunidad has every indicator and every indicator a method; the comunidades add up to the national population; 19 comunidades, 8132 municipalities and 52 provinces all assigned; Congreso 2023 seats add up to 350 and equal `historia_votos.json` per group; terrorismo totals and yearly counts equal `terrorismo.json`; hospitals by ownership equal `hospitales.json`; El Cabril is described as a store; no string equals or contains (as a whole word) a name of `personajes.json`; no URL or em dash; under 150 kB. NOTE lines list the two reproduction exceptions.

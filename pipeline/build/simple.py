@@ -2,7 +2,7 @@
 
 Everything comes from files that already exist: counties.json (the municipal rows of the explorer), the interims
 ine_series (income by year), gisco_lau (boundaries), ispa (what the mayors were paid) and interior_municipales (turnout of the
-2023 municipal elections), states.json and projection.json.
+2023 municipal elections), the committed CCAA table (_spain.CCAA) and projection.json.
 Nothing is downloaded.
 
 Format: see docs/DATA_CONTRACTS.md "simple.json". Percentages are 0-100, income is an integer in euros, a missing
@@ -29,10 +29,11 @@ import statistics
 
 from ..core.geo import MapProjection
 from ..core.store import WEB_DATA, load_interim, load_interim_payload, write_web
+from ..sources._spain import CCAA
 from ..sources.ine_ipva import change_since_base
 from ..sources.ispa import ALCALDES
 
-REQUIRES = ["gisco_lau", "ine_series", "ispa", "sepe_paro", "interior_municipales", "ine_ipva", "ine", "ine_balance", "ine_migration", "ine_employment", "ine_dirce", "ine_gini", "ine_income_sources", "setelec_cobertura", "ss_afiliados", "aeat_irpf", "counties.json", "projection.json", "states.json", "infrastructure.json",
+REQUIRES = ["gisco_lau", "ine_series", "ispa", "sepe_paro", "interior_municipales", "ine_ipva", "ine", "ine_balance", "ine_migration", "ine_employment", "ine_dirce", "ine_gini", "ine_income_sources", "setelec_cobertura", "ss_afiliados", "aeat_irpf", "counties.json", "projection.json", "infrastructure.json",
             "wonders.json"]
 PRODUCES = ["simple.json", "simple_more.json"]
 
@@ -741,8 +742,7 @@ def build() -> None:
                 "interior_balance": interior_bal, "census_unemployment": census_unemp, "companies": dirce_rate}
     counties = json.loads((WEB_DATA / "counties.json").read_text(encoding="utf-8"))
     ci = {k: i for i, k in enumerate(counties["columns"])}
-    states = json.loads((WEB_DATA / "states.json").read_text(encoding="utf-8"))
-    ccaa_name = {s["fips"]: s["name"] for s in states}
+    ccaa_name = {c["code"]: c["name"] for c in CCAA}  # the committed CCAA table (states.json is no longer published, 13-12)
     gm = {g["code"]: g for g in gis}
 
     rows, area, renamed, pop21 = [], {}, 0, {}

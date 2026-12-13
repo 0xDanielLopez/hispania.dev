@@ -29,10 +29,10 @@ from collections import Counter
 from pathlib import Path
 
 from .core.geo import Albers, MapProjection
-from .core.paths import INTERIM, WEB_DATA
+from .core.paths import INTERIM, REFERENCE, WEB_DATA
 
-REQUIRED = ["world.json", "cities.json", "sources.json"]
-OPTIONAL = ["states.json", "resources.json", "infrastructure.json", "wonders.json", "counties.json",
+REQUIRED = ["world.json", "sources.json"]
+OPTIONAL = ["resources.json", "infrastructure.json", "wonders.json", "counties.json",
             "safety.json", "boja.json", "contracts_junta.json"]
 N_CCAA = 19
 # Per-CCAA is only a sanity bound: a hex belongs to its majority CCAA but a border municipality's people are split by
@@ -60,7 +60,7 @@ CITY_MAX_BYTES = 3_000_000
 NAME_OK = re.compile(r"^[\w .,'()/·-]{1,80}$")
 
 
-def check_city_scope(r: Report, scope_dir: Path) -> None:
+def check_city_scope(r: Report, scope_dir: Path, reference_dir: Path | None = None) -> None:
     """One scope folder: files, keys, array lengths, population conservation, sizes, names only."""
     sid = scope_dir.name
     docs, fails = {}, r.count("FAIL")
@@ -112,7 +112,7 @@ def check_city_scope(r: Report, scope_dir: Path) -> None:
         r.fail(f"city/{sid}: population on the hexes {total:,.0f} differs from the sections' {ine:,.0f} by more than 0.1 %")
     else:
         r.ok(f"city/{sid}: population on the hexes {total:,.0f} = sections {ine:,.0f} ({total / ine - 1:+.4%})")
-    check_city_match_and_centre(r, sid, w, scope_dir)
+    check_city_match_and_centre(r, sid, w, scope_dir, reference_dir)
     # privacy: only names of sections, districts and municipalities
     names = [s.get("name") for s in w["states"]] + [c.get("name") for c in w["counties"]]
     bad = [x for x in names if not isinstance(x, str) or not NAME_OK.match(x) or any(p.search(x) for p in PRIVATE_VALUE)]
@@ -141,7 +141,7 @@ def scope_centre(w: dict, proj: dict) -> tuple[float, float]:
     return alb.inverse(w["width"] / 2 + proj["min_x"] - proj["margin"], proj["max_y"] + proj["margin"] - w["height"] / 2)
 
 
-def check_city_match_and_centre(r: Report, sid: str, w: dict, scope_dir: Path) -> None:
+def check_city_match_and_centre(r: Report, sid: str, w: dict, scope_dir: Path, reference_dir: Path | None = None) -> None:
     """ADRH match rate (older builds without the field are skipped) and the scope's place on the map of Spain."""
     rate = w["scope"].get("adrh_match")
     if rate is not None:
@@ -161,7 +161,7 @@ def check_city_match_and_centre(r: Report, sid: str, w: dict, scope_dir: Path) -
         return
     try:  # distance to the city's place on the national map (skipped when the national files are not there)
         nat = scope_dir.parent.parent
-        cities = json.loads((nat / "cities.json").read_text(encoding="utf-8"))
+        cities = json.loads(((reference_dir or REFERENCE) / "cities.json").read_text(encoding="utf-8"))
         npj = json.loads((nat / "projection.json").read_text(encoding="utf-8"))
         city = next(c for c in cities if c["id"] == w["scope"]["city"])
         nlon, nlat = MapProjection(npj["min_x"], npj["max_y"], npj["margin"]).inverse(city["x"], city["y"])
@@ -170,9 +170,11 @@ def check_city_match_and_centre(r: Report, sid: str, w: dict, scope_dir: Path) -
     km = _haversine_km(lon, lat, nlon, nlat)
     if km > CITY_CENTRE_MAX_KM:
         r.fail(f"city/{sid}: scope centre is {km:.0f} km from the city's position on the national map (limit {CITY_CENTRE_MAX_KM:.0f} km)")
+    else:
+        r.ok(f"city/{sid}: scope centre {km:.1f} km from the city's position on the national map")
 
 
-def check_city_scopes(r: Report, web_dir: Path) -> None:
+def check_city_scopes(r: Report, web_dir: Path, reference_dir: Path | None = None) -> None:
     """Runs only when web/data/city/ exists: every folder in it is a scope (Sevilla's world.json feeds Vista 3D)."""
     city = web_dir / "city"
     if not city.is_dir():
@@ -183,7 +185,7 @@ def check_city_scopes(r: Report, web_dir: Path) -> None:
         r.fail("city/ has no scope folders")
         return
     for folder in scopes:
-        check_city_scope(r, folder)
+        check_city_scope(r, folder, reference_dir)
     extra = sorted(p.name for p in city.iterdir() if p.is_file())
     if extra:
         r.fail(f"city/ holds files outside the scope folders: {extra}")
@@ -444,13 +446,63 @@ def _load_nation(r: Report, interim_dir: Path):
     """National totals of the economy builder (data/interim/_nation.json), the anchor of the cities and states checks."""
     p = Path(interim_dir) / "_nation.json"
     if not p.exists():  # data/interim is not in git: a fresh clone has no economy build, like _economy_stats
-        r.note("_nation: missing (economy not built here), cities.json and states.json not checked against the national totals")
+        r.note("_nation: missing (economy not built here), _cities and _states not checked against the national totals")
         return None
     try:
         return json.loads(p.read_text(encoding="utf-8"))["data"]
     except (ValueError, KeyError) as exc:
         r.fail(f"_nation: invalid interim ({exc})")
         return None
+
+
+def _load_economy(r: Report, interim_dir: Path, name: str, key: str):
+    """Full economy records (_cities, _states): a NOTE when the interim is missing (data/interim is not in git), a FAIL
+    when it is there but unreadable."""
+    p = Path(interim_dir) / f"{name}.json"
+    if not p.exists():
+        r.note(f"{name}: missing (economy not built here), its contract checks skipped")
+        return None
+    try:
+        return json.loads(p.read_text(encoding="utf-8"))["data"][key]
+    except (ValueError, KeyError, TypeError) as exc:
+        r.fail(f"{name}: invalid interim ({exc})")
+        return None
+
+
+REFERENCE_CITY_KEYS = ("id", "name", "core", "x", "y")
+
+
+def _load_reference_cities(r: Report, reference_dir: Path):
+    """data/reference/cities.json (in git): the city ids, names, core municipalities and map positions read offline."""
+    p = Path(reference_dir) / "cities.json"
+    try:
+        doc = json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        r.fail(f"reference/cities.json: missing or invalid ({exc})")
+        return None
+    if not isinstance(doc, list):
+        r.fail("reference/cities.json: expected a list")
+        return None
+    return doc
+
+
+def check_city_reference(r: Report, ref: list, cities=None) -> None:
+    """Exactly id, name, core, x, y per city; unique ids; 5-digit core codes; and, when the _cities interim is there,
+    equal to its projection (same order), so a rebuilt economy cannot leave a stale reference behind."""
+    bad = [c for c in ref if not isinstance(c, dict) or tuple(c) != REFERENCE_CITY_KEYS or not isinstance(c["id"], str)
+           or not isinstance(c["name"], str) or not (isinstance(c["core"], str) and len(c["core"]) == 5 and c["core"].isdigit())
+           or not (is_num(c["x"]) and is_num(c["y"]))]
+    if bad:
+        r.fail(f"reference/cities.json: {len(bad)} entries are not {{id, name, core (5 digits), x, y}}: {_sample(bad)}")
+        return
+    ids = [c["id"] for c in ref]
+    if len(set(ids)) != len(ids):
+        r.fail("reference/cities.json: duplicate city ids")
+        return
+    if cities is not None and [{k: c.get(k) for k in REFERENCE_CITY_KEYS} for c in cities] != ref:
+        r.fail("reference/cities.json differs from the _cities interim: rebuild economy (`pipeline build economy`)")
+        return
+    r.ok(f"reference/cities.json: {len(ref)} cities" + (", equal to the _cities interim" if cities is not None else ""))
 
 
 def _is_f0(nat) -> bool:
@@ -476,97 +528,97 @@ def check_pct_fields(r: Report, what: str, rows: list) -> None:
 
 def check_cities(r: Report, cities, nat=None, world=None, interim_dir: Path | None = None) -> None:
     if not isinstance(cities, list):
-        r.fail("cities.json: expected a list")
+        r.fail("_cities: expected a list")
         return
     if not cities:
         if _is_f0(nat):
-            r.ok("cities.json: 0 cities (F0: none yet)")
+            r.ok("_cities: 0 cities (F0: none yet)")
         elif nat is None:
-            r.fail("cities.json: empty, and without the _nation interim nothing says this is F0")
+            r.fail("_cities: empty, and without the _nation interim nothing says this is F0")
         else:
-            r.fail("cities.json: empty although _nation has statistics")
+            r.fail("_cities: empty although _nation has statistics")
         return
     fails_before = r.count("FAIL")
-    if not all(isinstance(c, dict) and need_keys(r, f"cities.json {c.get('id') if isinstance(c, dict) else '?'}", c, CITY_KEYS) for c in cities):
+    if not all(isinstance(c, dict) and need_keys(r, f"_cities {c.get('id') if isinstance(c, dict) else '?'}", c, CITY_KEYS) for c in cities):
         return
     ids = [c["id"] for c in cities]
     if len(set(ids)) != len(ids):
-        r.fail("cities.json: duplicate ids")
+        r.fail("_cities: duplicate ids")
     pops = [c["population"] for c in cities]
     if pops != sorted(pops, reverse=True):
-        r.fail("cities.json: not sorted by population, descending")
+        r.fail("_cities: not sorted by population, descending")
     cells = [c["cell"] for c in cities]
     dup = [k for k, n in Counter(cells).items() if n > 1]
     if dup:
-        r.fail(f"cities.json: {len(dup)} cells shared by several cities, e.g. {_sample(dup)}")
+        r.fail(f"_cities: {len(dup)} cells shared by several cities, e.g. {_sample(dup)}")
     owner = (world or {}).get("owner")
     if owner:
         bad = [c["id"] for c in cities if not (isinstance(c["cell"], int) and 0 <= c["cell"] < len(owner) and owner[c["cell"]] >= 0)]
         if bad:
-            r.fail(f"cities.json: city cell is not a Spanish land cell: {_sample(bad)}")
+            r.fail(f"_cities: city cell is not a Spanish land cell: {_sample(bad)}")
         off = [c["id"] for c in cities if any(not (isinstance(k, int) and 0 <= k < len(owner) and owner[k] >= 0) for k in c["footprint"])]
         if off:
-            r.fail(f"cities.json: footprint outside Spanish land cells: {_sample(off)}")
+            r.fail(f"_cities: footprint outside Spanish land cells: {_sample(off)}")
     empty = [c["id"] for c in cities if not c["footprint"] or c["cell"] not in c["footprint"]]
     if empty:
-        r.fail(f"cities.json: empty footprint or footprint without the city's own cell: {_sample(empty)}")
+        r.fail(f"_cities: empty footprint or footprint without the city's own cell: {_sample(empty)}")
     if any(not c["counties"] for c in cities):
-        r.fail("cities.json: a city without member municipalities")
-    check_ranks(r, "cities.json", cities)
-    check_pct_fields(r, "cities.json", cities)
+        r.fail("_cities: a city without member municipalities")
+    check_ranks(r, "_cities", cities)
+    check_pct_fields(r, "_cities", cities)
     idset = set(ids)
     if any(len(c["peers"]) != min(5, len(cities) - 1) or c["id"] in c["peers"] or not set(c["peers"]) <= idset for c in cities):
-        r.fail("cities.json: peers must be 5 other city ids")
+        r.fail("_cities: peers must be 5 other city ids")
     capitals = [c for c in cities if c["capital"]]
     if len(capitals) != 1:
-        r.fail(f"cities.json: expected exactly one capital, got {len(capitals)}")
+        r.fail(f"_cities: expected exactly one capital, got {len(capitals)}")
     elif capitals[0]["ranks"].get("population") != 1:
-        r.fail(f"cities.json: the capital ({capitals[0]['name']}) is not first by population")
+        r.fail(f"_cities: the capital ({capitals[0]['name']}) is not first by population")
     if isinstance(nat, dict) and isinstance(nat.get("nation"), dict):
         n = nat["nation"]
         if len({tuple(c["growth_years"]) for c in cities}) != 1 or cities[0]["growth_years"][-1] != nat.get("year"):
-            r.fail(f"cities.json: growth_years must be identical and end at _nation year {nat.get('year')}")
+            r.fail(f"_cities: growth_years must be identical and end at _nation year {nat.get('year')}")
         total = sum(c["gdp"] or 0 for c in cities)
         if n.get("gdp") and total >= n["gdp"]:
-            r.fail(f"cities.json: city GDP total {total:,.0f} is not below the national GDP {n['gdp']:,.0f}")
+            r.fail(f"_cities: city GDP total {total:,.0f} is not below the national GDP {n['gdp']:,.0f}")
         if n.get("population") and sum(pops) > n["population"]:
-            r.fail("cities.json: city populations add up to more than the nation")
+            r.fail("_cities: city populations add up to more than the nation")
     ine_p = Path(interim_dir) / "ine.json" if interim_dir else None
     if ine_p and ine_p.exists():
         ine_m = json.loads(ine_p.read_text())["data"]["municipalities"]
         low = [c["id"] for c in cities if c.get("core") and c["population"] < (ine_m.get(c["core"]) or {}).get("pop", 0)]
         if low:
-            r.fail(f"cities.json: population below the core municipality's: {_sample(low)}")
+            r.fail(f"_cities: population below the core municipality's: {_sample(low)}")
     else:
-        r.note("cities.json: ine interim missing, core-municipality population not checked")
+        r.note("_cities: ine interim missing, core-municipality population not checked")
     if r.count("FAIL") == fails_before:
-        r.ok(f"cities.json: {len(cities)} cities, unique land cells, ranks consistent")
+        r.ok(f"_cities: {len(cities)} cities, unique land cells, ranks consistent")
 
 
 def check_states(r: Report, states, nat=None) -> None:
     if not isinstance(states, list):
-        r.fail("states.json: expected a list")
+        r.fail("_states: expected a list")
         return
     fails_before = r.count("FAIL")
     if len(states) != N_CCAA:
-        r.fail(f"states.json: expected {N_CCAA} autonomous communities, got {len(states)}")
-    if not all(isinstance(s, dict) and need_keys(r, f"states.json {s.get('abbr') if isinstance(s, dict) else '?'}", s,
+        r.fail(f"_states: expected {N_CCAA} autonomous communities, got {len(states)}")
+    if not all(isinstance(s, dict) and need_keys(r, f"_states {s.get('abbr') if isinstance(s, dict) else '?'}", s,
                                                  ["fips", "abbr", "name", "population", "employed", "jobs", "yields", "gdp", "growth", "ranks"]) for s in states):
         return
     if len({s["fips"] for s in states}) != len(states):
-        r.fail("states.json: duplicate fips")
-    check_ranks(r, "states.json", states, ["population", "gdp", "gdp_per_capita", "growth", *YIELD_KEYS])
-    check_pct_fields(r, "states.json", states)
+        r.fail("_states: duplicate fips")
+    check_ranks(r, "_states", states, ["population", "gdp", "gdp_per_capita", "growth", *YIELD_KEYS])
+    check_pct_fields(r, "_states", states)
     if isinstance(nat, dict) and isinstance(nat.get("nation"), dict):
         n = nat["nation"]
         if n.get("population") is not None and sum(s["population"] or 0 for s in states) != n["population"]:
-            r.fail("states.json: CCAA populations do not add up to _nation population")
+            r.fail("_states: CCAA populations do not add up to _nation population")
         if n.get("gdp") and sum(s["gdp"] or 0 for s in states) > n["gdp"] * 1.0001:
-            r.fail("states.json: CCAA GDP adds up to more than the national GDP")
+            r.fail("_states: CCAA GDP adds up to more than the national GDP")
         if any(s["growth_years"] != n.get("growth_years") for s in states):
-            r.fail("states.json: growth_years differ from _nation")
+            r.fail("_states: growth_years differ from _nation")
     if r.count("FAIL") == fails_before:
-        r.ok(f"states.json: {len(states)} CCAA, ranks consistent")
+        r.ok(f"_states: {len(states)} CCAA, ranks consistent")
 
 
 def check_nation(r: Report, nat) -> None:
@@ -643,7 +695,7 @@ def check_counties_file(r: Report, doc, world=None, cities=None) -> None:
     if cities is not None:
         ids = {c["id"] for c in cities}
         if any(x[15] is not None and x[15] not in ids for x in rows):
-            r.fail("counties.json: auf is not a cities.json id")
+            r.fail("counties.json: auf is not a city id of data/reference/cities.json")
     pj = cols.index("population")
     if any(x[pj] is not None and (not is_int(x[pj]) or x[pj] < 0) for x in rows):
         r.fail("counties.json: population must be a non-negative integer or null")
@@ -1469,7 +1521,8 @@ def check_flota_mapa(r: Report, web_dir: Path) -> None:
     (r.ok if "\u2014" not in path.read_text(encoding="utf-8") else r.fail)("flota_mapa.json: no em dash")
 
 
-def run(web_dir: Path = WEB_DATA, interim_dir: Path = INTERIM, quiet: bool = False, builder_checks_=None) -> Report:
+def run(web_dir: Path = WEB_DATA, interim_dir: Path = INTERIM, quiet: bool = False, builder_checks_=None,
+        reference_dir: Path = REFERENCE) -> Report:
     """Run every check and return the report.
 
     builder_checks_: None = discover the builder check() functions (part 3); a list of (name, fn) to run those
@@ -1486,21 +1539,25 @@ def run(web_dir: Path = WEB_DATA, interim_dir: Path = INTERIM, quiet: bool = Fal
     nation = _load_nation(r, interim_dir)
     if nation is not None:
         check_nation(r, nation)
-    if docs["cities.json"] is not None:
-        check_cities(r, docs["cities.json"], nation, docs["world.json"], interim_dir)
-    if docs.get("states.json") is not None:
-        check_states(r, docs["states.json"], nation)
-    if isinstance(docs["cities.json"], list) and docs["cities.json"]:
-        check_land(r, "cities.json", docs["cities.json"])
-    if isinstance(docs.get("states.json"), list):
-        check_land(r, "states.json", docs["states.json"])
+    ref = _load_reference_cities(r, reference_dir)
+    cities = _load_economy(r, interim_dir, "_cities", "cities")
+    states = _load_economy(r, interim_dir, "_states", "states")
+    if ref is not None:
+        check_city_reference(r, ref, cities)
+    if cities is not None:
+        check_cities(r, cities, nation, docs["world.json"], interim_dir)
+        if cities:
+            check_land(r, "_cities", cities)
+    if states is not None:
+        check_states(r, states, nation)
+        check_land(r, "_states", states)
     if docs.get("counties.json") is not None:
-        check_counties_file(r, docs["counties.json"], docs["world.json"], docs["cities.json"])
+        check_counties_file(r, docs["counties.json"], docs["world.json"], ref)
     if nation is not None and not _is_f0(nation):
         check_economy_conservation(r, interim_dir)
 
 
-    check_transparency_files(r, docs.get("safety.json"), docs.get("boja.json"), docs.get("contracts_junta.json"), docs.get("counties.json"), docs["cities.json"])
+    check_transparency_files(r, docs.get("safety.json"), docs.get("boja.json"), docs.get("contracts_junta.json"), docs.get("counties.json"), ref)
     check_foreign_consistency(r, docs.get("counties.json"), interim_dir)
     check_unemployment(r, docs.get("counties.json"), interim_dir)
 
@@ -1513,7 +1570,7 @@ def run(web_dir: Path = WEB_DATA, interim_dir: Path = INTERIM, quiet: bool = Fal
         quality_map(r, ctx)
         quality_rivers(r, ctx)
     run_builder_checks(r, web_dir, builder_checks_)
-    check_city_scopes(r, web_dir)
+    check_city_scopes(r, web_dir, reference_dir)
     check_simple(r, web_dir)
     check_silueta(r, web_dir)
     check_simple_series(r, web_dir)

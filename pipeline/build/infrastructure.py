@@ -27,10 +27,9 @@ from pathlib import Path
 
 from ..core.geo import MapProjection, Shape, ShapeIndex
 from ..core.hexgrid import HexGrid
-from ..core.paths import WEB_DATA
 from ..core.store import load_interim, load_interim_payload, write_web
 
-REQUIRES = ["_world", "natural_earth_infra", "ourairports", "eurostat_airports", "natural_earth", "gisco_lau", "cities.json"]
+REQUIRES = ["_world", "natural_earth_infra", "ourairports", "eurostat_airports", "natural_earth", "gisco_lau", "_cities"]
 PRODUCES = ["infrastructure.json"]
 
 SAMPLE_KM = 4.0
@@ -429,7 +428,7 @@ def build() -> None:
 
     roads = build_roads(grid, proj, owner, infra["roads"])
     rail = build_rail(grid, proj, owner, infra["rail"], foreign_idx)
-    cities = json.loads((WEB_DATA / "cities.json").read_text())
+    cities = load_interim("_cities")["cities"]
     loc = Locator(world, grid, proj, lau["municipalities"], cities)
     ports = build_ports(loc, infra["ports"], accent_lookup(lau["municipalities"], cities))
     sites = load_interim("ourairports")["airports"]

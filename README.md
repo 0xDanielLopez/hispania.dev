@@ -227,7 +227,7 @@ El mapa muestra la atribución de cada capa activa: "Trenes: Renfe (CC BY 4.0)" 
 - `GET /flights`: `{"updated", "source", "stale", "flights": [{"id", "type", "lat", "lon", "alt_ft", "gs_kt", "track"}]}`
 - `GET /weather`: `{"updated", "source", "stale", "cities": {"<id de ciudad>": {"ine", "name", "elaborado", "days": [{"date", "sky", "sky_text", "tmax", "tmin", "rain_prob", "wind_dir", "wind_kmh"}]}}, "warnings": [{"title", "level", "area", "link"}], "warnings_total"}`
 
-La conversión está en `live/worker/src/transform.js` y `live/worker/src/weather.js` (funciones puras; la lista de ciudades `live/worker/src/cities.js` la genera `tools/gen_live_cities.py` desde `web/data/cities.json`) y se prueba con datos reales recortados:
+La conversión está en `live/worker/src/transform.js` y `live/worker/src/weather.js` (funciones puras; la lista de ciudades `live/worker/src/cities.js` la genera `tools/gen_live_cities.py` desde `data/reference/cities.json`) y se prueba con datos reales recortados:
 
 ```
 cd live/worker && node --test test/*.test.mjs
