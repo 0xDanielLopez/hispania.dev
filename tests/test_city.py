@@ -211,15 +211,6 @@ class Margin(unittest.TestCase):
         self.assertLessEqual((250 + 2 * m * 1.2) ** 2 / (1.5 * 3 ** 0.5 * 1.2 ** 2), city.MAX_CELLS)
 
 
-class IndexFile(unittest.TestCase):
-    def test_index_is_sorted_by_population(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            for sid, pop in (("b", 10), ("a", 500), ("c", 10)):
-                city.update_index({"id": sid, "name": sid, "kind": "municipality", "city": "ES001F", "hex_km": 0.2, "title": sid}, pop, Path(tmp))
-            ids = [e["id"] for e in json.loads((Path(tmp) / "index.json").read_text(encoding="utf-8"))["scopes"]]
-            self.assertEqual(ids, ["a", "b", "c"])
-
-
 class Allocation(unittest.TestCase):
     def test_built_up_points_decide(self):
         out = city.allocation({(0, 1): [8, 10], (0, 2): [2, 30]}, 1)
@@ -291,20 +282,12 @@ class BuildScope(unittest.TestCase):
         self.assertEqual([s["name"] for s in w["states"]], ["Centro", "Arganzuela"])
         self.assertAlmostEqual(sum(p for p in w["pop"] if p is not None), 3000, delta=3)
         self.assertTrue(all(o in (-2, -1, 0, 1) for o in w["owner"]))
-        index = json.loads((out / "index.json").read_text(encoding="utf-8"))
-        self.assertEqual(index["scopes"][0]["id"], "t")
+        # only the grid and its projection are written: the strategy map's scope files and index.json are gone (13-12)
+        self.assertEqual(sorted(p.name for p in (out / "t").iterdir()), ["projection.json", "world.json"])
+        self.assertFalse((out / "index.json").exists())
         r = check.Report(quiet=True)
         check.check_city_scope(r, out / "t")
         self.assertEqual([m for lv, m in r.lines if lv == "FAIL"], [])
-        lenses = json.loads((out / "t" / "lenses.json").read_text(encoding="utf-8"))["lenses"]
-        income = next(l for l in lenses if l["id"] == "income")
-        self.assertEqual({v for v in income["values"] if v is not None}, {20000})
-        ts = next(l for l in lenses if l["id"] == "tourist_share")
-        self.assertEqual({v for v in ts["values"] if v is not None}, {0.02})
-        tp = next(l for l in lenses if l["id"] == "tourist_places")
-        self.assertEqual({v for v in tp["values"] if v is not None}, {5.0})  # 50 places per 1000 people = 5 per 100
-        src = json.loads((out / "t" / "sources.json").read_text(encoding="utf-8"))
-        self.assertIn("ine_tourist", [x["id"] for x in src])
 
     def test_surroundings_are_sea_or_foreign_land_and_county_stays_in_owner(self):
         class SeaEast(FakeCover):
@@ -364,9 +347,9 @@ class BuildScope(unittest.TestCase):
     def test_check_flags_a_broken_scope(self):
         out = Path(self.tmp.name)
         city.build_scope(self.scope, out)
-        p = out / "t" / "nation.json"
+        p = out / "t" / "world.json"
         doc = json.loads(p.read_text(encoding="utf-8"))
-        doc["nation"]["population"] = 2500
+        doc["scope"]["population"] = 2500
         p.write_text(json.dumps(doc), encoding="utf-8")
         r = check.Report(quiet=True)
         check.check_city_scope(r, out / "t")
@@ -406,6 +389,18 @@ class BuildScope(unittest.TestCase):
         r = check.Report(quiet=True)
         check.check_city_scopes(r, Path(self.tmp.name))
         self.assertEqual(r.lines, [])
+
+    def test_check_scopes_are_the_folders_and_a_stray_file_fails(self):
+        web = Path(self.tmp.name) / "web"
+        city.build_scope(self.scope, web / "city")
+        r = check.Report(quiet=True)
+        check.check_city_scopes(r, web)
+        self.assertEqual([m for lv, m in r.lines if lv == "FAIL"], [])
+        self.assertTrue(any(lv == "PASS" and "city/: 1 scopes" in m for lv, m in r.lines))
+        (web / "city" / "index.json").write_text('{"scopes": []}', encoding="utf-8")
+        r = check.Report(quiet=True)
+        check.check_city_scopes(r, web)
+        self.assertTrue(any(lv == "FAIL" and "index.json" in m for lv, m in r.lines))
 
 
 if __name__ == "__main__":
