@@ -87,9 +87,9 @@ class BuildTest(unittest.TestCase):
 
 class WiringTest(unittest.TestCase):
     def test_state_keys_defs_and_dispatch(self):
-        for needle in ("gauges: false", "'bano', 'edar', 'gauges', 'quakes'", "gauges: ['📏', 'Estaciones de aforo', '']",
+        for needle in ("gauges: false", "'bano', 'edar', 'gauges', 'reservoirs', 'quakes'", "gauges: ['📏', 'Estaciones de aforo', '']",
                        "else if (k === 'gauges') { if (on !== st.layers.gauges) setGauges(on); }", "else if (k === 'gauges') setGauges(on);",
-                       "drawGauges();", "gaugesAttr(), quakesAttr()", "st.layers.gauges ? gaugesAttr() : ''",
+                       "drawGauges();", "gaugesAttr(), reservoirsAttr(), quakesAttr()", "st.layers.gauges ? gaugesAttr() : ''",
                        "const gg = gaugeAt(px, py); if (gg) return gaugeTip(gg);", "areaLoad(GA, 'aforos.json'", "layerFailed('gauges')", "k === 'gauges' ? hasTrains() : k === 'fuel'"):
             self.assertIn(needle, JS)
         self.assertNotIn("\u2014", JS)
@@ -99,7 +99,7 @@ class WiringTest(unittest.TestCase):
         self.assertIsNotNone(re.search(r"function gaugesAttr\(\) \{\n  if \(!st\.layers\.gauges \|\| SC\.on\) return '';", JS))
 
     def test_group_icon_and_unique_symbol(self):
-        self.assertIn("['Agua', ['bano', 'edar', 'gauges']]", JS)
+        self.assertIn("['Agua', ['bano', 'edar', 'gauges', 'reservoirs']]", JS)
         self.assertIn("gauges: ['radio', '#9b6a3c']", JS)
         self.assertIn('<symbol id="i-radio"', SPRITE)
         icons = re.search(r"const LAYER_ICON = \{(.*?)\};", JS).group(1)
@@ -129,7 +129,7 @@ class WiringTest(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr[:500])
 
     def test_versions(self):
-        self.assertIn("home/home.js?v=97&d=62", HTML)
+        self.assertIn("home/home.js?v=98&d=62", HTML)
         self.assertIn("home/home.css?v=63", HTML)
 
 

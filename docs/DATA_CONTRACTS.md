@@ -1795,6 +1795,33 @@ Names are title-cased when the source writes them in capitals. Owner, photograph
 - `check`: 1,300-1,700 stations, each named, with a position in the box and a valid kind, year and basin; the count equals the rows the interim kept; no duplicate rows; the four kinds; `counts` equal to the items;
   file under 260 kB; MITECO credit, Anuario de aforos, Ley 37/2007 licence and an https source in `meta`; no em dash.
 
+### embalses.json (embalses y agua embalsada, Boletín Hidrológico del MITECO)
+
+Source `miteco_embalses` (`pipeline/sources/miteco_embalses.py`): the reservoirs of the weekly Boletín Hidrológico of the MITECO (provisional data, peninsular Spain:
+no Baleares, no Canarias), from the official ArcGIS feature service `Embalses_Mapa` of the MITECO organisation (`miteco`, owner `BolHidro_miteco`, the one behind the
+"Reserva hídrica" dashboard linked from the bulletin page): `https://services-eu1.arcgis.com/RvnYk1PBUJ9rrAuT/arcgis/rest/services/Embalses_Mapa/FeatureServer/0/query`
+(`where=1=1`, `outFields=*`, `outSR=4326`, `f=json`; public, no key, no captcha; a browser User-Agent is sent), cached as `data/raw/miteco_embalses/embalses_mapa.json`
+(gitignored). Builder `pipeline/build/embalses.py`. Bulletin of 8-12-2026: 375 reservoirs, 56,049 hm³ of capacity and 31,984 hm³ stored (57.1 %), the same figures as the
+bulletin's own BD-Embalses.mdb and the MITECO press note of 9-12 (checked 13-12). Only these fields are read: `EMBALSE_ID`, `embalse_nombre` (the article written after a comma
+goes first: "Grado, El" -> "El Grado", "Loteta (La)" -> "La Loteta"), the point, `ambito_nombre` (16 bulletin areas), `Uso` (`Consuntivo` / `Hidroeléctrico`), `agua_total`, `agua_actual`,
+`Variacion_Reserva` (hm³ against the previous week) and `fecha` (one bulletin week for every row, or the source fails). Energy, percentages and every other field are not kept.
+It is a weekly snapshot: `fetch miteco_embalses --force` downloads the new week (a plain fetch keeps the cached file). Licence as for the gauging stations (MITECO legal notice, Ley 37/2007, not CC BY).
+
+```jsonc
+{ "meta": {"week": "2026-12-08", "attribution": "Origen de los datos: MITECO, Boletín Hidrológico semanal (datos provisionales). Datos reutilizados según el aviso legal del MITECO (Ley 37/2007), citando la fuente; no es CC BY.",
+           "license": "Aviso legal del MITECO (Ley 37/2007 y RD 1495/2011)", "source": "https://www.miteco.gob.es/es/agua/temas/evaluacion-de-los-recursos-hidricos/boletin-hidrologico.html", "terms": "...", "note": "...",
+           "totals": {"count": 375, "capacity": 56049, "stored": 31984, "pct": 57.1, "source_rows": 375, "left_out": 0}},
+  "areas": [{"name": "Cantábrico Occidental", "count": 9, "capacity": ..., "stored": ..., "pct": 51.5}, "..."],
+  "uses": ["consuntivo", "hidroelectrico"],
+  "items": [[93, "Celemín", -5.777, 36.2999, 8, 0, 45, 33, 0]] }
+```
+
+- `items[]`: `[id, name, lon, lat, area, use, capacity_hm3, stored_hm3, change_hm3]` sorted by id; `area` indexes `areas`; `use` indexes `uses`; `change_hm3` is the change against the
+  previous week or `null`. The front page projects `lon`, `lat` with `projection.json` and colours each dot by stored / capacity in four bands (under 25 %, 25-50 %, 50-75 %, 75 % or more);
+  the legend block gives the total of the whole bulletin. `totals` and `areas` are sums over ALL the reservoirs, not over the drawn points.
+- `check`: 340-420 reservoirs, each named, in the peninsula box, with an area, a use, a capacity over 0 and stored water up to 120 % of it; the count equals the rows the interim kept;
+  no duplicate id; the two uses; `totals` and `areas` equal to the sums of the items; the week is a date; file under 60 kB; MITECO credit, Boletín Hidrológico, Ley 37/2007 licence and an https source; no em dash.
+
 ### canales.json (canales de TV y radio con señal directa)
 
 Source `tdtchannels` (`pipeline/sources/tdtchannels.py`): the two public lists of TDTChannels (`https://github.com/LaQuay/TDTChannels`, licence Apache-2.0),
@@ -1832,16 +1859,16 @@ institutional channels; the label means "the rest"). Navarra Televisión and Ceu
 ### capas.json (counts of the layers of the map)
 
 Builder `pipeline/build/capas.py` (`uv run python -m pipeline build capas`; reads `simple.json`, `resources.json`, `nucleares.json`, `hospitales.json`,
-`estaciones.json`, `radares.json`, `recarga.json`, `aguas_bano.json`, `depuradoras.json` and `aforos.json`, so it needs no download). The "Capas" panel of `mapa.html` prints the number of elements of each layer from this file. Deterministic, under 2 kB.
+`estaciones.json`, `radares.json`, `recarga.json`, `aguas_bano.json`, `depuradoras.json`, `aforos.json` and `embalses.json`, so it needs no download). The "Capas" panel of `mapa.html` prints the number of elements of each layer from this file. Deterministic, under 2 kB.
 
 ```jsonc
 { "meta": {"note": "..."},
   "layers": {"airports": {"count": 42}, "ports": {"count": 30}, "heritage": {"count": 48}, "trains": {"live": true}, "planes": {"live": true},
-             "weather": {}, "energy": {"count": 185}, "nuclear": {"count": 8}, "hospitals": {"count": 848}, "fuel": {}, "chargers": {"count": 12178}, "stations": {"count": 1487}, "radars": {"count": 737}, "quakes": {"live": true}, "gdacs": {"live": true}, "aire": {}, "bano": {"count": 2296}, "edar": {"count": 2139}, "gauges": {"count": 1478}} }
+             "weather": {}, "energy": {"count": 185}, "nuclear": {"count": 8}, "hospitals": {"count": 848}, "fuel": {}, "chargers": {"count": 12178}, "stations": {"count": 1487}, "radars": {"count": 737}, "quakes": {"live": true}, "gdacs": {"live": true}, "aire": {}, "bano": {"count": 2296}, "edar": {"count": 2139}, "gauges": {"count": 1478}, "reservoirs": {"count": 375}} }
 ```
 
 - Always the layers of the page (`LAYER_KEYS` of `home.js`), in that order. `count` = the elements the page draws for the layer (energy: plants with a position and a known type;
-  nuclear, hospitals: items with a position; airports, ports, heritage: `simple.json` `points`; stations: `estaciones.json` items; radars: `radares.json` items; chargers: `recarga.json` items; bano: `aguas_bano.json` items; edar: `depuradoras.json` items; gauges: `aforos.json` items). `live: true` = trains and planes
+  nuclear, hospitals: items with a position; airports, ports, heritage: `simple.json` `points`; stations: `estaciones.json` items; radars: `radares.json` items; chargers: `recarga.json` items; bano: `aguas_bano.json` items; edar: `depuradoras.json` items; gauges: `aforos.json` items; reservoirs: `embalses.json` items). `live: true` = trains and planes
   in the air and the quakes of the relay, no number. `{}` = the layer is fetched from a service on the day (petrol stations, weather, air quality): the page prints nothing. A number is never invented.
 - `check` (FAIL level): all the layers in order; each is `{}`, `{live}` or `{count}` with a positive integer; the counts equal what the layer files hold now; under 2 kB.
 - The page fetches it on its own, after the map has painted; if it is missing the panel shows the layers without numbers.
