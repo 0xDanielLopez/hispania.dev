@@ -124,7 +124,7 @@ class IneJobs(Source):
         description="Personas ocupadas residentes en cada municipio, por sección de actividad económica (CNAE) en los "
         "municipios de 500 habitantes o más y por cuatro grandes sectores en los de 50 a 500, más los totales oficiales "
         "de España, las comunidades y las provincias.",
-        used_for=["Mapa: capas de empleo por sector", "Ficha de cada ciudad: a qué se dedica su gente"],
+        used_for=["Sin uso en la web desde el 13-12-2026 (solo cálculos internos del pipeline)"],
     )
     tables = [BIG_TABLE, SMALL_TABLE, REGION_TABLE]
 
