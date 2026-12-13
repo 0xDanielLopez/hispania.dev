@@ -119,7 +119,7 @@ class Auf(Source):
         "sitio web del INE: www.ine.es. El INE no participa, patrocina ni apoya esta reutilización.",
         description="Las 68 áreas urbanas funcionales que define el INE y los municipios que forman cada una. "
         "Son las ciudades del juego: cada área agrupa la ciudad central y los municipios de su alrededor.",
-        used_for=["Mapa: ciudades y su área de influencia", "Ficha de cada ciudad"],
+        used_for=["Portada: capa del tiempo (una previsión por área urbana)", "Enlaces antiguos a una ciudad (?scope=)"],
     )
 
     def fetch(self, force=False):

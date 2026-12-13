@@ -89,7 +89,7 @@ class IneGdp(Source):
         "sitio web del INE: www.ine.es. El INE no participa, patrocina ni apoya esta reutilización.",
         description="Producto interior bruto a precios corrientes de España, de las 19 comunidades y ciudades autónomas y de "
         "las 52 provincias, en el último año con datos de todas las provincias.",
-        used_for=["Mapa: riqueza de cada ciudad y región", "Ficha de cada ciudad"],
+        used_for=["Sin uso en la web desde el 13-12-2026 (solo cálculos internos del pipeline)"],
     )
 
     def fetch(self, force=False):
