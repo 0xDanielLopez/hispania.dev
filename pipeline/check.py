@@ -31,16 +31,11 @@ from .core.geo import Albers, MapProjection
 from .core.paths import INTERIM, WEB_DATA
 
 REQUIRED = ["world.json", "cities.json", "nation.json", "sources.json"]
-OPTIONAL = ["states.json", "lenses.json", "resources.json", "infrastructure.json", "wonders.json", "counties.json",
+OPTIONAL = ["states.json", "resources.json", "infrastructure.json", "wonders.json", "counties.json",
             "safety.json", "boja.json", "contracts_junta.json"]
 N_CCAA = 19
-LENS_FORMATS = {"int", "eur", "pct", "float", "minutes", "years", "category"}
-LENS_SCALES = {"linear", "log"}
-HIGHER_IS = {"good", "bad", "neutral"}
-NATION_TOLERANCE = 0.005  # people on the hexes vs the municipal total
 # Per-CCAA is only a sanity bound: a hex belongs to its majority CCAA but a border municipality's people are split by
 # area across hexes of several CCAA, so small CCAA drift by design (measured worst 16 % for Navarra).
-CCAA_TOLERANCE = 0.25
 
 WATER_IDS = range(0, 4)
 RELIEF_IDS = range(0, 4)
@@ -49,10 +44,6 @@ COVER_KEYS = [
     "none", "forest_deciduous", "forest_evergreen", "forest_mixed", "scrub", "grassland",
     "pasture", "cropland", "wetland", "urban", "barren", "ice",
 ]
-CHANGE_LENSES = {"growth", "foreign_change"}  # fractions that can be below 0 and above 1
-PROCUREMENT_LENS_IDS = {"contracts_awarded_pc", "contracts_single_bid", "contracts_negotiated"}
-NEW_LENS_IDS = {"non_primary_homes", "tourist_homes", "housing_density", "tourist_beds", "immigration", "foreign_change",
-                "born_abroad", "crime", "burglary", "unemployment", "hospital_beds", "hospital_distance"} | PROCUREMENT_LENS_IDS
 PCT_KEYS = ["forest", "crop", "grass", "shrub", "wetland", "developed"]
 COLOR = re.compile(r"^#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?([0-9a-fA-F]{2})?$")
 
@@ -679,98 +670,6 @@ def check_economy_conservation(r: Report, interim_dir: Path) -> None:
         r.fail(f"city GDP total {st['cities_gdp']:,.0f} is not below the national GDP {st['national_gdp']:,.0f}")
 
 
-# ---------------------------------------------------------------- lenses
-
-
-def check_lenses(r: Report, doc, ctx: dict | None, source_ids: set | None = None) -> None:
-    if not need_keys(r, "lenses.json", doc, ["vintage", "groups", "lenses"]):
-        return
-    fails_before = r.count("FAIL")
-    groups = {g.get("id") for g in doc["groups"] if isinstance(g, dict) and "name" in g}
-    if len(groups) != len(doc["groups"]):
-        r.fail("lenses.json groups: every group needs id and name")
-    ids = Counter(l.get("id") for l in doc["lenses"] if isinstance(l, dict))
-    if any(k > 1 for k in ids.values()):
-        r.fail(f"lenses.json: duplicate lens ids {[i for i, k in ids.items() if k > 1]}")
-    keys = ["id", "group", "name", "icon", "emoji", "unit", "format", "scale", "domain", "ramp", "higher_is", "source", "description", "values"]
-    spanish = sum(1 for o in ctx["owner"] if o >= 0) if ctx and ctx["owner"] else 0
-    for lens in doc["lenses"]:
-        what = f"lenses.json {lens.get('id') if isinstance(lens, dict) else lens!r}"
-        if not need_keys(r, what, lens, keys):
-            continue
-        if lens["group"] not in groups:
-            r.fail(f"{what}: unknown group {lens['group']!r}")
-        if lens["format"] not in LENS_FORMATS or lens["scale"] not in LENS_SCALES or lens["higher_is"] not in HIGHER_IS:
-            r.fail(f"{what}: format/scale/higher_is must be one of {sorted(LENS_FORMATS)}/{sorted(LENS_SCALES)}/{sorted(HIGHER_IS)}")
-        d = lens["domain"]
-        if not (isinstance(d, list) and len(d) == 2 and all(is_num(v) for v in d) and d[0] < d[1]) or (lens["scale"] == "log" and d[0] <= 0):
-            r.fail(f"{what}: domain must be [lo, hi] with lo < hi (lo > 0 for log): {d!r}")
-        if not (isinstance(lens["ramp"], list) and len(lens["ramp"]) >= 2 and all(COLOR.match(str(c)) for c in lens["ramp"])):
-            r.fail(f"{what}: ramp must be at least 2 #hex colours")
-        if source_ids is not None and lens["source"] not in source_ids:
-            r.warn(f"{what}: source {lens['source']!r} is not in sources.json")
-        if "note" in lens and not (lens["note"] is None or isinstance(lens["note"], str)):
-            r.fail(f"{what}: note must be a string or null")
-        vals = lens["values"]
-        if ctx is None:
-            continue
-        if not isinstance(vals, list) or len(vals) != ctx["n"]:
-            r.fail(f"{what}: values must have {ctx['n']} entries, got {len(vals) if isinstance(vals, list) else type(vals).__name__}")
-            continue
-        bad = [i for i, v in enumerate(vals) if v is not None and not is_num(v)]
-        if bad:
-            r.fail(f"{what}: {len(bad)} values are neither number nor null (cells {_sample(bad)})")
-        if ctx["owner"]:
-            off = [i for i, v in enumerate(vals) if v is not None and ctx["owner"][i] < 0]
-            if off:
-                r.fail(f"{what}: {len(off)} values on non-Spanish cells (must be null)")
-        if lens["format"] == "pct" and lens["id"] not in CHANGE_LENSES and any(is_num(v) and not -1e-9 <= v <= 1 + 1e-9 for v in vals):
-            r.fail(f"{what}: format pct but some values are outside 0..1 (pct lenses are fractions)")
-        if lens["id"] in CHANGE_LENSES and any(is_num(v) and v < -1 for v in vals):
-            r.fail(f"{what}: change below -100 %")
-        if lens["id"] in PROCUREMENT_LENS_IDS:
-            bad = procurement_lens_violations(lens)
-            (r.fail if bad else r.ok)(f"{what}: procurement privacy " + (f"violations {_sample(bad)}" if bad else "clean (numbers per hex and fixed texts only)"))
-        if lens["id"] in NEW_LENS_IDS:
-            if any(is_num(v) and not math.isfinite(v) for v in vals):
-                r.fail(f"{what}: non-finite value")
-            if any(is_num(v) and v < 0 for v in vals) and lens["id"] not in CHANGE_LENSES:
-                r.fail(f"{what}: negative value")
-            k = sum(1 for v in vals if v is not None)
-            r.note(f"new lens {lens['id']}: coverage {k} hexes" + (f" ({k / spanish:.1%} of {spanish})" if spanish else ""))
-        filled = sum(1 for v in vals if v is not None)
-        r.note(f"lens {lens['id']}: {filled} non-null hexes ({filled / spanish:.1%} of {spanish} Spanish land hexes)" if spanish else f"lens {lens['id']}: {filled} non-null hexes")
-    if r.count("FAIL") == fails_before:
-        r.ok(f"lenses.json: {len(doc['lenses'])} lenses in {len(groups)} groups ({doc['vintage']})")
-
-
-def check_conservation(r: Report, interim_dir: Path, nation=None) -> None:
-    """People on the hexes (written by the lenses builder as _lens_stats) against the municipal totals."""
-    p = Path(interim_dir) / "_lens_stats.json"
-    if not p.exists():
-        r.note("_lens_stats: missing (lenses not built), population conservation not checked")
-        return
-    st = json.loads(p.read_text())["data"]
-    total, hexes = st["muni_pop"], st["hex_pop"]
-    dev = abs(hexes - total) / total if total else 1.0
-    (r.ok if dev <= NATION_TOLERANCE else r.fail)(f"population conservation: hexes {hexes:,.0f} vs municipalities {total:,.0f} ({dev:.3%}, limit {NATION_TOLERANCE:.1%})")
-    bad, worst = [], ("", 0.0)
-    for code, c in sorted(st["per_ccaa"].items()):
-        d = abs(c["hex_pop"] - c["muni_pop"]) / c["muni_pop"] if c["muni_pop"] else (0.0 if not c["hex_pop"] else 1.0)
-        if d > worst[1]:
-            worst = (code, d)
-        if d > CCAA_TOLERANCE:
-            bad.append(f"{code} {d:.2%}")
-    (r.fail if bad else r.ok)(f"population per CCAA within {CCAA_TOLERANCE:.0%}" + (f": {', '.join(bad)}" if bad else f" ({len(st['per_ccaa'])} CCAA)"))
-    r.note(f"worst CCAA population drift: {worst[0]} {worst[1]:.2%} (border municipalities split by area)")
-    npop = (nation or {}).get("nation", {}).get("population") if isinstance(nation, dict) else None
-    if npop is not None and abs(npop - total) > 0.5:
-        r.fail(f"nation.json population {npop:,} differs from the municipal total {total:,.0f}")
-
-
-# ---------------------------------------------------------------- data quality
-
-
 def quality_map(r: Report, ctx: dict) -> None:
     owner, water = ctx["owner"], ctx["water"]
     if owner is None:
@@ -934,29 +833,6 @@ def privacy_violations(doc, path: str = "") -> list[str]:
     return out
 
 
-# Procurement lenses (town-hall contracts): the published entry may hold ONLY these keys; the strings are fixed texts written
-# in the builder, `values` are numbers or null, `ramp` colours. Nothing about who won a contract can fit in it.
-PROCUREMENT_LENS_TEXT_KEYS = {"id", "group", "name", "icon", "emoji", "unit", "format", "scale", "higher_is", "source", "description", "note", "level"}
-PROCUREMENT_LENS_KEYS = PROCUREMENT_LENS_TEXT_KEYS | {"domain", "ramp", "values"}
-
-
-def procurement_lens_violations(lens) -> list[str]:
-    """Anything in a procurement lens entry other than fixed text fields, a colour ramp, a numeric domain and numeric-or-null values."""
-    if not isinstance(lens, dict):
-        return ["not an object"]
-    out = [f"/{k}: key not allowed" for k in lens if k not in PROCUREMENT_LENS_KEYS]
-    for k in PROCUREMENT_LENS_TEXT_KEYS:
-        if k in lens and lens[k] is not None and not isinstance(lens[k], str):
-            out.append(f"/{k}: must be text")
-    if not (isinstance(lens.get("ramp"), list) and all(isinstance(c, str) and COLOR.match(c) for c in lens["ramp"])):
-        out.append("/ramp: colours only")
-    if not (isinstance(lens.get("domain"), list) and all(is_num(v) for v in lens["domain"])):
-        out.append("/domain: numbers only")
-    if not (isinstance(lens.get("values"), list) and all(v is None or is_num(v) for v in lens["values"])):
-        out.append("/values: numbers or null only")
-    return out + privacy_violations({k: v for k, v in lens.items() if k != "values"})
-
-
 def _attrs_ok(doc) -> bool:
     return _attr_ok(doc.get("attribution"))
 
@@ -1005,8 +881,8 @@ def check_transparency_files(r: Report, safety, boja, junta, counties=None, citi
                 r.fail(f"boja.json {y}: bodies add up to more than the year total")
 
 
-def check_foreign_consistency(r: Report, lenses, counties, interim_dir: Path) -> None:
-    """The foreign lens and counties.json must read the same table (65032, 2026)."""
+def check_foreign_consistency(r: Report, counties, interim_dir: Path) -> None:
+    """counties.json must read the national table 65032 (2026)."""
     p = Path(interim_dir) / "ine_migration.json"
     if not p.exists() or counties is None:
         r.note("foreign consistency: ine_migration interim or counties.json missing, skipped")
@@ -1020,9 +896,6 @@ def check_foreign_consistency(r: Report, lenses, counties, interim_dir: Path) ->
     share = num / den if den else 0
     dev = abs(share - foreign / total)
     (r.ok if dev < 0.002 else r.fail)(f"foreign consistency: counties.json {share:.4%} vs national table {foreign / total:.4%}")
-    lens = next((l for l in (lenses or {}).get("lenses", []) if l.get("id") == "foreign"), None)
-    if lens is not None and "65032" not in lens.get("description", ""):
-        r.fail("foreign consistency: the foreign lens does not cite table 65032")
 
 
 def _load(r: Report, web_dir: Path, name: str, required: bool):
@@ -1089,9 +962,9 @@ UNEMPLOYMENT_MUNI_MAX = 0.60  # no municipality can be above this
 UNEMPLOYMENT_MIN_COVERAGE = 0.60  # share of municipalities with a value (the SEPE hides 1 to 4 people: "<5")
 
 
-def check_unemployment(r: Report, lenses, counties, interim_dir: Path) -> None:
+def check_unemployment(r: Report, counties, interim_dir: Path) -> None:
     """Registered unemployment (SEPE / residents 15-64): national rate in 5-15 %, no municipality above 60 %, coverage
-    of municipalities with a value, and the lens citing its two sources. Reads the sepe_paro and ine_age interims."""
+    of municipalities with a value. Reads the sepe_paro and ine_age interims."""
     interim = Path(interim_dir)
     paths = [interim / "sepe_paro.json", interim / "ine_age.json"]
     if counties is None or not all(p.exists() for p in paths):
@@ -1116,9 +989,6 @@ def check_unemployment(r: Report, lenses, counties, interim_dir: Path) -> None:
     share = len(vals) / len(counties["rows"]) if counties["rows"] else 0
     (r.ok if share >= UNEMPLOYMENT_MIN_COVERAGE else r.warn)(
         f"unemployment: {len(vals)} of {len(counties['rows'])} municipalities have a value ({share:.1%}); the rest are secret (<5) or lack the 15-64 population, never 0")
-    lens = next((l for l in (lenses or {}).get("lenses", []) if l.get("id") == "unemployment"), None)
-    if lens is not None and not ("68535" in lens.get("description", "") and "Servicio Público de Empleo Estatal" in lens.get("description", "")):
-        r.fail("unemployment: the lens description must cite the SEPE and INE table 68535")
 
 
 def check_silueta(r: Report, web_dir: Path) -> None:
@@ -1634,13 +1504,10 @@ def run(web_dir: Path = WEB_DATA, interim_dir: Path = INTERIM, quiet: bool = Fal
     if docs["nation.json"] is not None and not _is_f0(docs["nation.json"]):
         check_economy_conservation(r, interim_dir)
 
-    if docs.get("lenses.json") is not None:
-        check_lenses(r, docs["lenses.json"], ctx, source_ids)
-        check_conservation(r, interim_dir, docs.get("nation.json"))
 
     check_transparency_files(r, docs.get("safety.json"), docs.get("boja.json"), docs.get("contracts_junta.json"), docs.get("counties.json"), docs["cities.json"])
-    check_foreign_consistency(r, docs.get("lenses.json"), docs.get("counties.json"), interim_dir)
-    check_unemployment(r, docs.get("lenses.json"), docs.get("counties.json"), interim_dir)
+    check_foreign_consistency(r, docs.get("counties.json"), interim_dir)
+    check_unemployment(r, docs.get("counties.json"), interim_dir)
 
     check_map_layers(r, docs, docs["world.json"])
 
