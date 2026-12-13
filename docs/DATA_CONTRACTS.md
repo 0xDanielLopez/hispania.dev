@@ -15,7 +15,7 @@ Per-cell arrays have length `grid.cols * grid.rows`, with index `row * cols + co
   `process()` returns a dict. It may include `"vintage"` (str) and `"_files"` (list of raw-file paths relative to
   `data/raw/<id>/` that this processing actually used; the Almanac cites only those).
 * **Builders** (`pipeline/build/*.py`) are discovered automatically: a module with `REQUIRES`, `PRODUCES` and `build()`.
-  They run in dependency order. Interims made by builders start with `_`. Helpers without `build()` (e.g. `yields.py`) are fine.
+  They run in dependency order. Interims made by builders start with `_`. Helpers without `build()` (e.g. `lenses.py`) are fine.
 * The **`_world` interim** (made by `world`) holds: `grid`, `projection` (`MapProjection` kwargs), `owner`, `county`,
   `county_samples` (7 county indices per US cell, `[]` for other cells; sample 0 = centre), `states` (fips list, same order as
   world.json states), `counties` (geoid list), `water`, `cover`, `pct` (same as world.json). Builders that need to know whether a
@@ -123,39 +123,26 @@ urban areas (AUF), sorted by population, descending:
   "employed": 3100000,            // sum of the members' occupied residents (ine_jobs); absent members count 0
   "employed_members": [40, 41],   // [members present in ine_jobs, members of the AUF]
   "jobs_coverage": 0.998,         // share of employed that comes from members with CNAE sections (0..1)
-  "yields": {"food": 1, "production": 2, "gold": 3.1e11, "science": 4, "culture": 5},
   "jobs": {"a": 123, "...": 0, "u": 0},   // CNAE section a..u; only members with sections (not the 4-sector ones)
   "income_per_person": 17500, "median_income": null,   // ADRH 2024, population-weighted over members with a value
   "home_value": null, "median_rent": null, "rent_burden": null, "unemployment": null,
   "gdp": 3.1e11, "gdp_year": 2023, "gdp_estimated": true, "gdp_by_industry": null,
   "growth": 0.0412, "growth_years": [2021, 2026],
   "pop_series": null,
-  "counties": ["28079", "28005", "..."],   // member municipality codes (INE, 5 digits), sorted
-  "footprint": [2310, 2311, "..."],        // land cells of the city, sorted (see below)
-  "ranks": {"population": 1, "gdp": 1, "gdp_per_capita": null, "growth": 7,
-            "food": 1, "production": 1, "gold": 1, "science": 1, "culture": 1},
-  "peers": ["ES002F", "..."]               // ids of the 5 cities closest in population
+  "counties": ["28079", "28005", "..."]    // member municipality codes (INE, 5 digits), sorted
 }
 ```
 
-* **Yields**: workers where they live (Censo anual de población 2024, INE), by CNAE section: `food` = A,
-  `production` = B+C+D+E+F (includes energy, water and waste), `science` = J+M, `culture` = R, `gold` = imputed GDP.
-  Members of 50-500 inhabitants only have a 4-sector split: they add `agricultura` to food and
-  `industria` + `construccion` to production, and nothing to science or culture (so those two are a floor).
+* The strategy map's fields (`yields`, `footprint`, `ranks`, `peers`, and `yields` in `_nation`) were removed on
+  13-12-2026; `check` fails if any of them comes back.
 * **`gdp` is imputed** (`gdp_estimated: true`): INE publishes GDP for provinces, not municipalities. The GDP of each
   province is split among ALL its municipalities by occupied residents (`E_m`; for a municipality absent from
   ine_jobs, `pop_m` times the province's known employed/population ratio), and a city adds up its members. Per
   province the parts add up to the published figure (1e-6); `check` verifies it from the `_economy_stats` interim.
-  Because the split follows employment, imputed GDP per head is almost a provincial constant, so
-  `ranks.gdp_per_capita` is `null` for every city.
-* **`footprint`**: land cell `h` belongs to a city when `sum(pop_m * f_mh over its members) / sum(pop_m * f_mh over
-  all municipalities) >= 0.5`, with `f_mh` from the `_world` interim `muni_weights` (each municipality's fractions
-  sum to 1). The city's own `cell` is always included, so it is never empty.
+  Because the split follows employment, imputed GDP per head is almost a provincial constant: do not compare
+  cities by it.
 * **`growth`**: sum of Censo 2026 population / sum of 2021 population - 1 over the members that have both, over
   `growth_years = [2021, 2026]` (the end equals the census year).
-* **`ranks`**: 1 = highest among all cities, `null` where the value is null; non-null ranks are a permutation of
-  1..N, ties broken by population. **`peers`**: the 5 other cities closest in population by ratio
-  (|log(p / q)|), nearest first.
 * Null by design: `median_income`, `home_value`, `median_rent`, `rent_burden`, `unemployment`, `gdp_by_industry`,
   `pop_series`.
 
@@ -174,12 +161,10 @@ A list in the order of world.json `states` (the 19 autonomous communities, CCAA)
   "population": 7000000,                // sum of its municipalities (each counted in its own CCAA, not by hexes)
   "employed": 3300000, "jobs": {"a": 1, "...": 2},   // official INE totals by section (ine_jobs.regions.ccaa)
   "jobs_source": "official",            // "municipal_sum" when the CCAA is missing there (member sums, undercount)
-  "yields": {"food": 1, "production": 2, "gold": 3.1e11, "science": 4, "culture": 5},
   "income_per_person": 18000, "median_income": null,
   "home_value": null, "median_rent": null, "rent_burden": null, "unemployment": null,
   "gdp": 3.1e11, "gdp_year": 2023, "gdp_estimated": false, "gdp_by_industry": null,   // published (ine_gdp.ccaa), not summed
   "growth": 0.03, "growth_years": [2021, 2026],
-  "ranks": {"population": 1, "gdp": 1, "gdp_per_capita": 3, "growth": 5, "food": 1, "production": 1, "gold": 1, "science": 1, "culture": 1},  // 1..19
   "label": null                         // optional anchor {x, y, angle, size}; null here, the frontend computes its own
 }
 ```

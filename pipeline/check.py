@@ -435,10 +435,9 @@ def check_sources(r: Report, doc, registry: bool = False) -> set | None:
     return ids
 
 
-CITY_KEYS = ["id", "name", "full", "states", "metro", "capital", "x", "y", "cell", "population", "employed", "yields",
-             "jobs", "gdp", "gdp_year", "growth", "growth_years", "counties", "footprint", "ranks", "peers"]
-YIELD_KEYS = ["food", "production", "gold", "science", "culture"]
-RANK_KEYS = ["population", "gdp", "gdp_per_capita", "growth", *YIELD_KEYS]
+CITY_KEYS = ["id", "name", "full", "states", "metro", "capital", "x", "y", "cell", "population", "employed",
+             "jobs", "gdp", "gdp_year", "growth", "growth_years", "counties"]
+GAME_KEYS = ("yields", "ranks", "peers", "footprint")  # the removed strategy map's fields: never written again (13-12)
 PCT_FIELDS = ["jobs_coverage", "unemployment", "rent_burden"]
 
 
@@ -509,15 +508,6 @@ def _is_f0(nat) -> bool:
     return isinstance(nat, dict) and nat.get("year") is None
 
 
-def check_ranks(r: Report, what: str, rows: list, keys=RANK_KEYS) -> None:
-    """Every row's ranks: null or a permutation of 1..N over the non-null rows, per key."""
-    for key in keys:
-        got = [row["ranks"].get(key) if isinstance(row.get("ranks"), dict) else None for row in rows]
-        have = sorted(v for v in got if v is not None)
-        if have != list(range(1, len(have) + 1)):
-            r.fail(f"{what} ranks.{key}: not a permutation of 1..{len(have)}")
-
-
 def check_pct_fields(r: Report, what: str, rows: list) -> None:
     for row in rows:
         for k in PCT_FIELDS:
@@ -556,23 +546,16 @@ def check_cities(r: Report, cities, nat=None, world=None, interim_dir: Path | No
         bad = [c["id"] for c in cities if not (isinstance(c["cell"], int) and 0 <= c["cell"] < len(owner) and owner[c["cell"]] >= 0)]
         if bad:
             r.fail(f"_cities: city cell is not a Spanish land cell: {_sample(bad)}")
-        off = [c["id"] for c in cities if any(not (isinstance(k, int) and 0 <= k < len(owner) and owner[k] >= 0) for k in c["footprint"])]
-        if off:
-            r.fail(f"_cities: footprint outside Spanish land cells: {_sample(off)}")
-    empty = [c["id"] for c in cities if not c["footprint"] or c["cell"] not in c["footprint"]]
-    if empty:
-        r.fail(f"_cities: empty footprint or footprint without the city's own cell: {_sample(empty)}")
+    game = sorted({k for c in cities for k in GAME_KEYS if k in c})
+    if game:
+        r.fail(f"_cities: fields of the removed strategy map are back: {game}")
     if any(not c["counties"] for c in cities):
         r.fail("_cities: a city without member municipalities")
-    check_ranks(r, "_cities", cities)
     check_pct_fields(r, "_cities", cities)
-    idset = set(ids)
-    if any(len(c["peers"]) != min(5, len(cities) - 1) or c["id"] in c["peers"] or not set(c["peers"]) <= idset for c in cities):
-        r.fail("_cities: peers must be 5 other city ids")
     capitals = [c for c in cities if c["capital"]]
     if len(capitals) != 1:
         r.fail(f"_cities: expected exactly one capital, got {len(capitals)}")
-    elif capitals[0]["ranks"].get("population") != 1:
+    elif capitals[0]["population"] != max(pops):
         r.fail(f"_cities: the capital ({capitals[0]['name']}) is not first by population")
     if isinstance(nat, dict) and isinstance(nat.get("nation"), dict):
         n = nat["nation"]
@@ -592,7 +575,7 @@ def check_cities(r: Report, cities, nat=None, world=None, interim_dir: Path | No
     else:
         r.note("_cities: ine interim missing, core-municipality population not checked")
     if r.count("FAIL") == fails_before:
-        r.ok(f"_cities: {len(cities)} cities, unique land cells, ranks consistent")
+        r.ok(f"_cities: {len(cities)} cities, unique land cells, capital first by population")
 
 
 def check_states(r: Report, states, nat=None) -> None:
@@ -603,11 +586,13 @@ def check_states(r: Report, states, nat=None) -> None:
     if len(states) != N_CCAA:
         r.fail(f"_states: expected {N_CCAA} autonomous communities, got {len(states)}")
     if not all(isinstance(s, dict) and need_keys(r, f"_states {s.get('abbr') if isinstance(s, dict) else '?'}", s,
-                                                 ["fips", "abbr", "name", "population", "employed", "jobs", "yields", "gdp", "growth", "ranks"]) for s in states):
+                                                 ["fips", "abbr", "name", "population", "employed", "jobs", "gdp", "growth"]) for s in states):
         return
     if len({s["fips"] for s in states}) != len(states):
         r.fail("_states: duplicate fips")
-    check_ranks(r, "_states", states, ["population", "gdp", "gdp_per_capita", "growth", *YIELD_KEYS])
+    game = sorted({k for s in states for k in GAME_KEYS if k in s})
+    if game:
+        r.fail(f"_states: fields of the removed strategy map are back: {game}")
     check_pct_fields(r, "_states", states)
     if isinstance(nat, dict) and isinstance(nat.get("nation"), dict):
         n = nat["nation"]
@@ -618,17 +603,19 @@ def check_states(r: Report, states, nat=None) -> None:
         if any(s["growth_years"] != n.get("growth_years") for s in states):
             r.fail("_states: growth_years differ from _nation")
     if r.count("FAIL") == fails_before:
-        r.ok(f"_states: {len(states)} CCAA, ranks consistent")
+        r.ok(f"_states: {len(states)} CCAA")
 
 
 def check_nation(r: Report, nat) -> None:
-    if not need_keys(r, "_nation", nat, ["vintage", "year", "gdp_vintage", "nation", "yields", "industries"]):
+    if not need_keys(r, "_nation", nat, ["vintage", "year", "gdp_vintage", "nation", "industries"]):
         return
     fails_before = r.count("FAIL")
-    if not need_keys(r, "_nation nation", nat["nation"], ["name", "population", "employed", "gdp", "yields", "jobs", "growth", "growth_years"]):
+    if not need_keys(r, "_nation nation", nat["nation"], ["name", "population", "employed", "gdp", "jobs", "growth", "growth_years"]):
         return
-    if not isinstance(nat["yields"], list) or not isinstance(nat["industries"], dict):
-        r.fail("_nation: yields must be a list and industries an object")
+    if not isinstance(nat["industries"], dict):
+        r.fail("_nation: industries must be an object")
+    if "yields" in nat or "yields" in nat["nation"]:
+        r.fail("_nation: yields of the removed strategy map are back")
     for k in ("population", "employed", "gdp", "growth"):
         v = nat["nation"][k]
         if v is not None and not is_num(v):

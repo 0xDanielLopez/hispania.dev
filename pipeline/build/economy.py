@@ -1,8 +1,8 @@
 """F2 economy: cities (INE functional urban areas, AUF), autonomous communities and the nation.
 
 Everything is counted where people LIVE (Censo anual de población, INE; occupied residents by CNAE
-section) except gold. Gold (GDP) is published by INE only for the nation, the CCAA and the provinces,
-so a city's gold is an imputation: each province's GDP is split among ALL its municipalities by
+section) except GDP. GDP is published by INE only for the nation, the CCAA and the provinces,
+so a city's GDP is an imputation: each province's GDP is split among ALL its municipalities by
 occupied residents, and a city adds up its members. It is not a measured municipal GDP.
 
 Pure helpers (no I/O) come first so the tests can feed them synthetic data; build() loads the
@@ -28,48 +28,9 @@ PRODUCES = ["_cities", "_states", "_nation", "_economy_stats", "reference/cities
 SECTIONS = "ABCDEFGHIJKLMNOPQRSTU"
 KEYS = [s.lower() for s in SECTIONS]
 CAPITAL_MUNI = "28079"  # Madrid
-PEERS = 5
 FOOTPRINT_SHARE = 0.5
 GROWTH_YEARS = [2021, 2026]
 GDP_TOLERANCE = 1e-6
-
-# Yield definitions: the _nation interim keeps them as "yields". "industries" = section keys counted.
-# The unit "usd" is the key the web switches on to format money (it prints euros).
-YIELDS = [
-    {
-        "key": "food", "icon": "y-food", "emoji": "🌾", "label": "Comida", "color": "#7fbf3f", "unit": "workers",
-        "industries": ["a"],
-        "description": "Ocupados en agricultura, ganadería, silvicultura y pesca, contados donde viven "
-        "(Censo anual de población 2024, INE).",
-    },
-    {
-        "key": "production", "icon": "y-production", "emoji": "⚙️", "label": "Producción", "color": "#d9823b",
-        "unit": "workers", "industries": ["b", "c", "d", "e", "f"],
-        "description": "Ocupados en industrias extractivas, industria manufacturera, energía, agua y residuos, y "
-        "construcción, contados donde viven (Censo anual de población 2024, INE). A diferencia del original, "
-        "incluye energía, agua y residuos.",
-    },
-    {
-        "key": "gold", "icon": "y-gold", "emoji": "💰", "label": "Oro", "color": "#f2c94c", "unit": "usd",
-        "industries": [],
-        "description": "Producto interior bruto anual en euros corrientes (INE, Contabilidad Regional de España). "
-        "Para las comunidades y el país es el dato publicado. Para las ciudades es un PIB provincial imputado: "
-        "el PIB de la provincia de cada municipio, repartido por ocupados residentes. No es un PIB municipal medido.",
-    },
-    {
-        "key": "science", "icon": "y-science", "emoji": "🔬", "label": "Ciencia", "color": "#4fa3e0",
-        "unit": "workers", "industries": ["j", "m"],
-        "description": "Ocupados en información y comunicaciones y en actividades profesionales, científicas y "
-        "técnicas, contados donde viven (Censo anual de población 2024, INE).",
-    },
-    {
-        "key": "culture", "icon": "y-culture", "emoji": "🎭", "label": "Cultura", "color": "#b07ce0",
-        "unit": "workers", "industries": ["r"],
-        "description": "Ocupados en actividades artísticas, recreativas y de entretenimiento, contados donde viven "
-        "(Censo anual de población 2024, INE).",
-    },
-]
-RANK_KEYS = ["population", "gdp", "gdp_per_capita", "growth"] + [y["key"] for y in YIELDS]
 
 ATTRIBUTION = [
     {"data": "población, ocupados, renta, PIB y áreas urbanas funcionales",
@@ -81,7 +42,7 @@ ATTRIBUTION = [
 ]
 
 
-# ---------------------------------------------------------------- yields
+# ---------------------------------------------------------------- names and jobs
 
 
 
@@ -124,36 +85,15 @@ def named_core(literal: str, by_pop: list, muni: dict) -> str:
             return m
     return by_pop[0]
 
-def _sum(sections: dict | None, keys) -> int:
-    return sum((sections or {}).get(k.upper()) or 0 for k in keys)
-
-
-def yields_of(sections: dict | None, sectors4: dict | None = None) -> dict:
-    """food/production/science/culture for one record: CNAE sections when known, else the 4-sector split.
-
-    A record with only `sectors4` (50-500 inhabitants) adds agricultura to food and industria + construccion
-    to production; it has no science or culture figure, so it adds nothing there. gold is left to the caller."""
-    s4 = sectors4 or {}
-    out = {}
-    for y in YIELDS:
-        if y["key"] != "gold":
-            out[y["key"]] = _sum(sections, y["industries"])
-    if not sections and s4:
-        out["food"] += s4.get("agricultura") or 0
-        out["production"] += (s4.get("industria") or 0) + (s4.get("construccion") or 0)
-    return out
-
-
 def aggregate(codes, jobs_muni: dict) -> dict:
-    """Employed, jobs by section, yields and coverage for a set of municipality codes.
+    """Employed, jobs by section and coverage for a set of municipality codes.
 
-    jobs[k] only sums members with CNAE sections; yields also use the sectors4 members. Members absent from
-    ine_jobs count as 0 (reported in employed_members)."""
+    jobs[k] only sums members with CNAE sections. Members absent from ine_jobs count as 0 (reported in
+    employed_members)."""
     codes = list(codes)
     total = len(codes)
     employed = with_sections = present = 0
     jobs = dict.fromkeys(KEYS, 0)
-    yields = dict.fromkeys(("food", "production", "science", "culture"), 0)
     for c in codes:
         rec = jobs_muni.get(c)
         if rec is None:
@@ -164,20 +104,17 @@ def aggregate(codes, jobs_muni: dict) -> dict:
             with_sections += rec["total"]
             for k in KEYS:
                 jobs[k] += rec["sections"].get(k.upper()) or 0
-        for k, v in yields_of(rec.get("sections"), rec.get("sectors4")).items():
-            yields[k] += v
     return {
-        "employed": employed, "jobs": jobs, "yields": yields,
+        "employed": employed, "jobs": jobs,
         "jobs_coverage": round(with_sections / employed, 4) if employed else None,
         "employed_members": [present, total],
     }
 
 
 def region_record(rec: dict) -> dict:
-    """employed, jobs (lowercase keys) and yields from an official ine_jobs.regions entry (sections by letter)."""
+    """employed and jobs (lowercase keys) from an official ine_jobs.regions entry (sections by letter)."""
     jobs = {k: (rec["sections"] or {}).get(k.upper()) or 0 for k in KEYS}
-    yields = yields_of({k.upper(): v for k, v in jobs.items()})
-    return {"employed": rec["total"], "jobs": jobs, "yields": yields}
+    return {"employed": rec["total"], "jobs": jobs}
 
 
 # ---------------------------------------------------------------- GDP
@@ -220,29 +157,7 @@ def impute_gdp(codes: list[str], pop: dict, jobs_muni: dict, gdp_prov: dict) -> 
     return gdp, stats
 
 
-# ---------------------------------------------------------------- footprints and cells
-
-
-def footprints(muni_weights: list, owner: list[int], codes: list[str], pop: dict, city_of: dict) -> dict[str, set[int]]:
-    """City id -> land cells where share = sum_members(pop_m * f_mh) / sum_all(pop_m * f_mh) >= 0.5."""
-    out: dict[str, set[int]] = {}
-    for cell, parts in enumerate(muni_weights):
-        if not parts or owner[cell] < 0:
-            continue
-        total = 0.0
-        per: dict[str, float] = defaultdict(float)
-        for k, f in parts:
-            w = (pop.get(codes[k]) or 0) * f
-            total += w
-            cid = city_of.get(codes[k])
-            if cid is not None:
-                per[cid] += w
-        if total <= 0:
-            continue
-        for cid, w in per.items():
-            if w / total >= FOOTPRINT_SHARE:
-                out.setdefault(cid, set()).add(cell)
-    return out
+# ---------------------------------------------------------------- cells
 
 
 def ring_search(grid: HexGrid, start: int, max_rings: int):
@@ -319,39 +234,6 @@ def assign_cells(grid: HexGrid, owner: list[int], cities: list[dict], states_of:
         taken.add(cell)
         c["cell"] = cell
     return rep
-
-
-# ---------------------------------------------------------------- ranks
-
-
-def rank_value(row: dict, key: str):
-    if key == "gdp_per_capita":
-        return row["gdp"] / row["population"] if row.get("gdp") is not None and row.get("population") else None
-    if key in ("population", "gdp", "growth"):
-        return row.get(key)
-    return row["yields"].get(key)
-
-
-def add_ranks(rows: list[dict], skip: tuple = ()) -> None:
-    """ranks: 1 = highest, null where the value is null; ties keep the incoming order (population order).
-    `skip` keys get a null rank for every row."""
-    for r in rows:
-        r["ranks"] = {}
-    for key in RANK_KEYS:
-        have = [] if key in skip else [r for r in rows if rank_value(r, key) is not None]
-        have.sort(key=lambda r: -rank_value(r, key))
-        for i, r in enumerate(have, 1):
-            r["ranks"][key] = i
-        for r in rows:
-            r["ranks"].setdefault(key, None)
-
-
-def add_peers(cities: list[dict]) -> None:
-    """peers: the PEERS other cities closest in population by ratio, nearest first."""
-    for i, c in enumerate(cities):
-        lp = math.log(c["population"])
-        near = sorted((abs(math.log(o["population"]) - lp), j) for j, o in enumerate(cities) if j != i)
-        c["peers"] = [cities[j]["id"] for _, j in near[:PEERS]]
 
 
 # ---------------------------------------------------------------- shared numbers
@@ -439,8 +321,6 @@ def build() -> None:
     pop = {c: (ine_m.get(c) or {}).get("pop") or 0 for c in codes}
 
     gdp_m, gdp_stats = impute_gdp(codes, pop, jobs_m, gdp_doc["provinces"])
-    city_of = {m: a["id"] for a in auf["cities"] for m in a["members"]}
-    feet = footprints(world["muni_weights"], owner, codes, pop, city_of)
 
     cities, states_of = [], {}
     missing_members = []
@@ -464,8 +344,6 @@ def build() -> None:
             "x": round(x, 1), "y": round(y, 1), "cell": muni_cell(world, index[core]),
             "population": population_of(members, ine_m), "employed": agg["employed"],
             "employed_members": agg["employed_members"], "jobs_coverage": agg["jobs_coverage"],
-            "yields": {"food": agg["yields"]["food"], "production": agg["yields"]["production"], "gold": gdp,
-                       "science": agg["yields"]["science"], "culture": agg["yields"]["culture"]},
             "jobs": agg["jobs"],
             "income_per_person": income_of(members, ine_m), "median_income": None,
             "home_value": None, "median_rent": None, "rent_burden": None, "unemployment": None,
@@ -476,11 +354,6 @@ def build() -> None:
         states_of[a["id"]] = (ccaa_index[muni[core]["ccaa"]], {ccaa_index[muni[m]["ccaa"]] for m in members})
     cities.sort(key=lambda c: -c["population"])
     rep = assign_cells(grid, owner, cities, states_of)
-    for c in cities:
-        cells = feet.get(c["id"], set()) | {c["cell"]}
-        c["footprint"] = sorted(cells)
-    add_ranks(cities, skip=("gdp_per_capita",))
-    add_peers(cities)
 
     # States: each municipality counts in its own CCAA (never summed over hexes).
     regions = jobs_doc["regions"]
@@ -495,28 +368,23 @@ def build() -> None:
             econ, source = region_record(rec), "official"
         else:
             agg = aggregate(members_of[s], jobs_m)
-            econ, source = {k: agg[k] for k in ("employed", "jobs", "yields")}, "municipal_sum"
+            econ, source = {k: agg[k] for k in ("employed", "jobs")}, "municipal_sum"
             notes.append(f"{meta['iso']}: employed from municipal sums ({agg['employed_members'][0]}/{agg['employed_members'][1]} municipalities)")
         gdp = (gdp_doc["ccaa"] or {}).get(s)
         population = population_of(members_of[s], ine_m)
         states.append({
             "fips": s, "abbr": meta["iso"], "name": meta["name"], "population": population,
             "employed": econ["employed"], "jobs": econ["jobs"], "jobs_source": source,
-            "yields": {"food": econ["yields"]["food"], "production": econ["yields"]["production"], "gold": gdp,
-                       "science": econ["yields"]["science"], "culture": econ["yields"]["culture"]},
             "income_per_person": income_of(members_of[s], ine_m), "median_income": None,
             "home_value": None, "median_rent": None, "rent_burden": None, "unemployment": None,
             "gdp": gdp, "gdp_year": year, "gdp_estimated": False, "gdp_by_industry": None,
             "growth": growth_of(members_of[s], ine_m), "growth_years": GROWTH_YEARS, "label": None,
             "land": land_of(members_of[s], index, muni_cover),
         })
-    add_ranks(states)
 
     nat = region_record(regions["national"])
     nation = {
         "name": "España", "population": population_of(codes, ine_m), "employed": nat["employed"], "jobs": nat["jobs"],
-        "yields": {"food": nat["yields"]["food"], "production": nat["yields"]["production"], "gold": gdp_doc["national"],
-                   "science": nat["yields"]["science"], "culture": nat["yields"]["culture"]},
         "income_per_person": income_of(codes, ine_m), "median_income": None,
         "gdp": gdp_doc["national"], "gdp_year": year, "growth": growth_of(codes, ine_m), "growth_years": GROWTH_YEARS,
         "land": land_of(codes, index, muni_cover),
@@ -527,7 +395,7 @@ def build() -> None:
     save_interim("_nation", {
         "vintage": "INE 2024-2026",
         "year": 2026, "gdp_vintage": gdp_doc.get("vintage") or f"INE, Contabilidad Regional de España {year}",
-        "nation": nation, "yields": YIELDS,
+        "nation": nation,
         "industries": {k: SHORT_SECTION.get(k, jobs_doc["sections"][k.upper()]) for k in KEYS},
         "industries_full": {k: jobs_doc["sections"][k.upper()] for k in KEYS},
         "attribution": ATTRIBUTION,

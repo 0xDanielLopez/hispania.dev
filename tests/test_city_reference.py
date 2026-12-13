@@ -93,5 +93,43 @@ class SevillaCentre(unittest.TestCase):
         self.assertTrue(any(lv == "FAIL" and "km from the city's position" in m for lv, m in self.lines(moved)))
 
 
+
+class GameFieldsStayOut(unittest.TestCase):
+    """The strategy map's yields, footprint, ranks and peers were removed on 13-12: check fails if they come back."""
+
+    def city(self, **extra):
+        c = {k: None for k in check.CITY_KEYS}
+        c.update(id="ES001F", name="Madrid", full="Área urbana funcional de Madrid", states=["MD"], metro=True,
+                 capital=True, core="28079", x=1.0, y=1.0, cell=0, population=10, employed=5, jobs={}, gdp=1,
+                 gdp_year=2023, growth=0.0, growth_years=[2021, 2026], counties=["28079"])
+        c.update(extra)
+        return c
+
+    def fails(self, fn, *args):
+        r = check.Report(quiet=True)
+        fn(r, *args)
+        return [m for lv, m in r.lines if lv == "FAIL"]
+
+    def test_clean_city_passes_and_each_game_field_fails(self):
+        self.assertEqual(self.fails(check.check_cities, [self.city()]), [])
+        for key in check.GAME_KEYS:
+            got = self.fails(check.check_cities, [self.city(**{key: []})])
+            self.assertTrue(any("removed strategy map" in m and key in m for m in got), (key, got))
+
+    def test_states_and_nation(self):
+        state = {"fips": "13", "abbr": "MD", "name": "Comunidad de Madrid", "population": 1, "employed": 1,
+                 "jobs": {}, "gdp": 1, "growth": 0.0, "ranks": {}}
+        self.assertTrue(any("removed strategy map" in m for m in self.fails(check.check_states, [state])))
+        nat = {"vintage": "v", "year": 2026, "gdp_vintage": "g", "industries": {}, "yields": [],
+               "nation": {"name": "España", "population": 1, "employed": 1, "gdp": 1, "jobs": {}, "growth": 0.0,
+                          "growth_years": [2021, 2026]}}
+        self.assertTrue(any("removed strategy map" in m for m in self.fails(check.check_nation, nat)))
+
+    def test_economy_writes_none_of_them(self):
+        src = Path(economy.__file__).read_text(encoding="utf-8")
+        for key in (*check.GAME_KEYS, "YIELDS", "add_ranks", "add_peers"):
+            self.assertNotIn(f'"{key}"', src, key)
+
+
 if __name__ == "__main__":
     unittest.main()
