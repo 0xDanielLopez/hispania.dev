@@ -90,6 +90,19 @@ def build_doc(code: str, interim: dict, to_box, built: str) -> dict:
     }
 
 
+def keep_built(doc: dict, path: Path) -> dict:
+    """Keep the date of the file already on disk when nothing else changed, so rebuilding the same feed writes the same
+    bytes (meta.built used to move every day and dirty the tree)."""
+    try:
+        old = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return doc
+    old_built = (old.get("meta") or {}).get("built") if isinstance(old, dict) else None
+    if old_built and dict(old, meta=dict(old["meta"], built=doc["meta"]["built"])) == doc:
+        doc["meta"]["built"] = old_built
+    return doc
+
+
 def build() -> None:
     from datetime import date
     pj = json.loads((WEB_DATA / "projection.json").read_text(encoding="utf-8"))
@@ -97,11 +110,12 @@ def build() -> None:
     to_box = make_projector(pj, fw)
     payload = load_interim_payload("nap_tussam")
     for code in BUS_CITIES:
-        doc = build_doc(code, payload["data"], to_box, date.today().isoformat())
+        path = WEB_DATA / DIR_NAME / f"{code}-bus.json"
+        doc = keep_built(build_doc(code, payload["data"], to_box, date.today().isoformat()), path)
         text = json.dumps(doc, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
         if len(text.encode()) > MAX_BYTES:
             raise RuntimeError(f"ciudad/{code}-bus.json is {len(text.encode()) / 1e3:.0f} kB, over the {MAX_BYTES / 1e3:.0f} kB limit")
-        atomic_write_text(WEB_DATA / DIR_NAME / f"{code}-bus.json", text)
+        atomic_write_text(path, text)
         print(f"    → web/data/{DIR_NAME}/{code}-bus.json ({len(text.encode()) / 1e3:.0f} kB, {len(doc['lines'])} lines, {len(doc['stops'])} stops)")
 
 
