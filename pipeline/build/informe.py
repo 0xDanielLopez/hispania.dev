@@ -28,10 +28,11 @@ import re
 from pathlib import Path
 
 from ..core.store import WEB_DATA, atomic_write_text, load_interim
+from ..sources._spain import CCAA
 from . import simple as S
 
 REQUIRES = ["simple.json", "historia_votos.json", "terrorismo.json", "hospitales.json", "nucleares.json", "personajes.json",
-            "historia.json", "counties.json", "states.json", "gisco_lau", "ine_series", "ine", "ine_balance", "ine_migration",
+            "historia.json", "counties.json", "gisco_lau", "ine_series", "ine", "ine_balance", "ine_migration",
             "ine_employment", "ine_dirce", "interior_municipales"]
 PRODUCES = ["informe.json"]
 
@@ -311,7 +312,7 @@ def build() -> None:
     simple = read("simple.json")
     ctx = load_ctx(simple["munis"]["rows"])
     doc = build_doc(simple, ctx, read("historia_votos.json"), read("terrorismo.json"), read("hospitales.json"), read("nucleares.json"),
-                    read("personajes.json"), read("historia.json"), read("states.json"))
+                    read("personajes.json"), read("historia.json"), [{"fips": c["code"], "name": c["name"]} for c in CCAA])
     text = json.dumps(doc, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
     if len(text.encode()) > MAX_BYTES:
         raise RuntimeError(f"informe.json is {len(text.encode()) / 1e3:.0f} kB, over the {MAX_BYTES / 1e3:.0f} kB limit")

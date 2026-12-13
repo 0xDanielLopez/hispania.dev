@@ -30,7 +30,7 @@ from . import wonders as WON
 from .simple import short_airport_name
 
 LAYERS = ["heritage", "airports", "ports", "stations", "energy", "nuclear"]
-REQUIRES = ["_world", "gisco_lau", "ourairports", "natural_earth_infra", "wikidata_heritage", "gppd", "cities.json", "simple.json",
+REQUIRES = ["_world", "gisco_lau", "ourairports", "natural_earth_infra", "wikidata_heritage", "gppd", "_cities", "simple.json",
             "infrastructure.json", "wonders.json", "resources.json", "estaciones.json", "nucleares.json"]
 PRODUCES = [f"satelite/{k}.json" for k in LAYERS] + ["satelite/cifras.json"]
 
@@ -191,7 +191,7 @@ def cifras(simple: dict) -> dict:
 def build() -> None:
     simple, infra, wond, resj, est, nuc = (_web(n) for n in ("simple.json", "infrastructure.json", "wonders.json", "resources.json",
                                                               "estaciones.json", "nucleares.json"))
-    cities = _web("cities.json")
+    cities = load_interim("_cities")["cities"]
     lau = load_interim("gisco_lau")
     world = load_interim("_world")
     proj = MapProjection(**world["projection"])

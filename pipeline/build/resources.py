@@ -15,11 +15,10 @@ from pathlib import Path
 
 from ..core.geo import MapProjection, Shape, ShapeIndex
 from ..core.hexgrid import HexGrid
-from ..core.paths import WEB_DATA
 from ..core.store import load_interim, load_interim_payload, write_web
 from ..sources._spain import CCAA
 
-REQUIRES = ["_world", "gisco_lau", "gppd", "cities.json"]
+REQUIRES = ["_world", "gisco_lau", "gppd", "_cities"]
 PRODUCES = ["resources.json"]
 
 RINGS = 2  # una casilla sin tierra española se ajusta a la más cercana hasta a 2 hexágonos
@@ -120,7 +119,7 @@ class Locator:
 
 
 def load_locator() -> Locator:
-    cities = json.loads((WEB_DATA / "cities.json").read_text(encoding="utf-8"))
+    cities = load_interim("_cities")["cities"]
     return Locator(load_interim("_world"), load_interim("gisco_lau")["municipalities"], cities)
 
 

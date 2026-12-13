@@ -6,9 +6,9 @@ so a city's gold is an imputation: each province's GDP is split among ALL its mu
 occupied residents, and a city adds up its members. It is not a measured municipal GDP.
 
 Pure helpers (no I/O) come first so the tests can feed them synthetic data; build() loads the
-interims and writes cities.json, states.json and the "_nation" and "_economy_stats" interims that
-pipeline/check.py reads for the cross-checks (nation.json, read only by the removed strategy map, is no longer
-published: 13-12). Formats: docs/DATA_CONTRACTS.md.
+interims and writes the "_cities", "_states", "_nation" and "_economy_stats" interims (other builders and
+pipeline/check.py read them) and data/reference/cities.json (id, name, core, x, y: the offline readers, in git).
+None of it is published since the strategy map was removed (13-12). Formats: docs/DATA_CONTRACTS.md.
 """
 
 from __future__ import annotations
@@ -19,11 +19,11 @@ from collections import defaultdict
 
 from ..core.geo import MapProjection
 from ..core.hexgrid import HexGrid
-from ..core.store import load_interim, load_interim_payload, save_interim, write_web
+from ..core.store import load_interim, load_interim_payload, save_interim, write_reference
 from .world import ring_area_centroid
 
 REQUIRES = ["_world", "gisco_lau", "ine", "auf", "ine_jobs", "ine_gdp"]
-PRODUCES = ["cities.json", "states.json", "_nation", "_economy_stats"]
+PRODUCES = ["_cities", "_states", "_nation", "_economy_stats", "reference/cities.json"]
 
 SECTIONS = "ABCDEFGHIJKLMNOPQRSTU"
 KEYS = [s.lower() for s in SECTIONS]
@@ -408,6 +408,14 @@ def core_xy(rings: list, proj: MapProjection) -> tuple[float, float]:
     return x, y
 
 
+REFERENCE_KEYS = ("id", "name", "core", "x", "y")
+
+
+def city_reference(cities: list[dict]) -> list[dict]:
+    """The few city fields read without the interims (pipeline/scopes.py, tools/gen_live_cities.py, check.py), same order."""
+    return [{k: c[k] for k in REFERENCE_KEYS} for c in cities]
+
+
 def build() -> None:
     world = load_interim("_world")
     lau = load_interim("gisco_lau")
@@ -513,8 +521,9 @@ def build() -> None:
         "gdp": gdp_doc["national"], "gdp_year": year, "growth": growth_of(codes, ine_m), "growth_years": GROWTH_YEARS,
         "land": land_of(codes, index, muni_cover),
     }
-    write_web("cities.json", cities)
-    write_web("states.json", states)
+    save_interim("_cities", {"cities": cities})
+    save_interim("_states", {"states": states})
+    write_reference("cities.json", city_reference(cities))
     save_interim("_nation", {
         "vintage": "INE 2024-2026",
         "year": 2026, "gdp_vintage": gdp_doc.get("vintage") or f"INE, Contabilidad Regional de España {year}",

@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from .paths import INTERIM, WEB_DATA
+from .paths import INTERIM, REFERENCE, WEB_DATA
 
 
 def atomic_write_text(path: Path, text: str) -> None:
@@ -51,6 +51,17 @@ def load_interim_payload(name: str) -> dict:
 
 def load_interim(name: str) -> Any:
     return load_interim_payload(name)["data"]
+
+
+def write_reference(name: str, data: Any) -> None:
+    """data/reference/<name>: a small generated file kept in git for offline readers, never served by the site."""
+    text = json.dumps(data, separators=(",", ":"), ensure_ascii=False, allow_nan=False) + "\n"
+    atomic_write_text(REFERENCE / name, text)
+    print(f"    → data/reference/{name} ({len(text.encode('utf-8')) / 1e3:.1f} kB)")
+
+
+def load_reference(name: str) -> Any:
+    return json.loads((REFERENCE / name).read_text(encoding="utf-8"))
 
 
 def write_web(name: str, data: Any) -> None:

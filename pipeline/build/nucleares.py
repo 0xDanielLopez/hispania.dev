@@ -20,7 +20,7 @@ from ..sources.nucleares import haversine_km
 from .hospitales import muni_lonlat
 from .resources import load_locator
 
-REQUIRES = ["_world", "gisco_lau", "nucleares", "cities.json", "simple.json"]
+REQUIRES = ["_world", "gisco_lau", "nucleares", "_cities", "simple.json"]
 PRODUCES = ["nucleares.json"]
 
 OPERATING = "en funcionamiento"

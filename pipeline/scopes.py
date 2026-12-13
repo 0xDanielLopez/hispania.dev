@@ -13,7 +13,7 @@ urban area). A scope is plain data:
   municipalities  list of INE codes, or {"auf": <city id>} to take the members of that urban area
   state_level "district" (states = census districts, CUDIS) | "municipality" (states = municipalities, CUMUN)
   districts   {CUDIS suffix "NN": official name} for state_level "district"; others fall back to "Distrito NN"
-  min_banner  banners (cities.json): urban areas only list municipalities with at least this many inhabitants
+  min_banner  banners (the _cities interim): urban areas only list municipalities with at least this many inhabitants
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ import math
 import re
 import unicodedata
 
-from .core.paths import INTERIM, WEB_DATA
+from .core.paths import INTERIM, REFERENCE
 
 MADRID_DISTRICTS = {
     "01": "Centro", "02": "Arganzuela", "03": "Retiro", "04": "Salamanca", "05": "Chamartín", "06": "Tetuán",
@@ -141,7 +141,7 @@ def generate_scopes(cities: list[dict]) -> dict[str, dict]:
 
 def _load_cities() -> list[dict]:
     try:
-        return json.loads((WEB_DATA / "cities.json").read_text(encoding="utf-8"))
+        return json.loads((REFERENCE / "cities.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return []
 

@@ -19,7 +19,7 @@ from pathlib import Path
 from ..core.store import load_interim_payload, write_web
 from .resources import load_locator
 
-REQUIRES = ["_world", "gisco_lau", "wikidata_heritage", "cities.json"]
+REQUIRES = ["_world", "gisco_lau", "wikidata_heritage", "_cities"]
 PRODUCES = ["wonders.json"]
 
 SPAIN_BBOX = (-19.0, 27.0, 5.0, 44.5)  # lon0, lat0, lon1, lat1: Península, Baleares, Canarias, Ceuta y Melilla

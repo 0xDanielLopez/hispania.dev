@@ -155,10 +155,10 @@ class GeneratedScopes(unittest.TestCase):
             scopes.generate_scopes(FAKE_CITIES + [{"id": "ES999F", "name": "Alicante", "core": "03999"}])
 
     def test_real_scopes_are_unique_and_cover_cities_json(self):
-        cities = scopes._load_cities()
-        if cities:
-            self.assertEqual(len(SCOPES), len(cities) + 1 - len(scopes.EXCLUDED_CITIES))
-            self.assertEqual({SCOPES[i]["city"] for i in SCOPES}, {c["id"] for c in cities} - scopes.EXCLUDED_CITIES)
+        cities = scopes._load_cities()  # data/reference/cities.json is in git: never empty, even in a fresh clone
+        self.assertGreater(len(cities), 60)
+        self.assertEqual(len(SCOPES), len(cities) + 1 - len(scopes.EXCLUDED_CITIES))
+        self.assertEqual({SCOPES[i]["city"] for i in SCOPES}, {c["id"] for c in cities} - scopes.EXCLUDED_CITIES)
 
     def test_huesca_has_no_city_scope(self):
         self.assertNotIn("huesca", SCOPES)

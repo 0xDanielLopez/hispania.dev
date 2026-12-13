@@ -10,7 +10,7 @@ from __future__ import annotations
 from ..core.store import load_interim, write_web
 from .lenses import merge_records
 
-REQUIRES = ["_world", "gisco_lau", "ine", "ine_housing", "ine_migration", "interior_crime", "sepe_paro", "ine_age", "auf", "world.json", "cities.json"]
+REQUIRES = ["_world", "gisco_lau", "ine", "ine_housing", "ine_migration", "interior_crime", "sepe_paro", "ine_age", "auf", "world.json", "_cities"]
 PRODUCES = ["counties.json"]
 
 ATTRIBUTION = [
@@ -105,7 +105,7 @@ def build() -> None:
     from ..sources._spain import CCAA
 
     world = json.loads((WEB_DATA / "world.json").read_text())
-    cities = json.loads((WEB_DATA / "cities.json").read_text())
+    cities = load_interim("_cities")["cities"]
     lau = load_interim("gisco_lau")
     ine = load_interim("ine")
     codes = [c["geoid"] for c in world["counties"]]
