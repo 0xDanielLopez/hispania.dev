@@ -31,7 +31,7 @@ from .core.geo import Albers, MapProjection
 from .core.paths import INTERIM, WEB_DATA
 
 REQUIRED = ["world.json", "cities.json", "nation.json", "sources.json"]
-OPTIONAL = ["states.json", "lenses.json", "resources.json", "infrastructure.json", "wonders.json", "counties.json", "districts.json", "citizens.json",
+OPTIONAL = ["states.json", "lenses.json", "resources.json", "infrastructure.json", "wonders.json", "counties.json",
             "safety.json", "boja.json", "contracts_junta.json"]
 N_CCAA = 19
 LENS_FORMATS = {"int", "eur", "pct", "float", "minutes", "years", "category"}
@@ -665,55 +665,6 @@ def check_counties_file(r: Report, doc, world=None, cities=None) -> None:
     r.ok(f"counties.json: {len(rows)} rows x {len(cols)} columns, pct in range")
 
 
-def check_districts_file(r: Report, doc, cities=None, nation=None) -> None:
-    if not isinstance(doc, dict) or not need_keys(r, "districts.json", doc, ["version", "note", "rule", "catalog", "cities", "attribution"]):
-        return
-    ids = [c.get("id") for c in doc["catalog"]]
-    if ids != list("abcdefghijklmnopqrs"):
-        r.fail("districts.json: catalog must have one entry per CNAE section a..s")
-        return
-    min_lq = doc["rule"].get("min_lq", 1.25)
-    bad = []
-    for cid, row in doc["cities"].items():
-        ds = (row or {}).get("districts", [])
-        if len(ds) > doc["rule"].get("max_per_city", 5) or any(d["id"] not in ids or d["lq"] < min_lq for d in ds):
-            bad.append(cid)
-        elif [d["strength"] for d in ds] != sorted((d["strength"] for d in ds), reverse=True):
-            bad.append(cid)
-        elif row.get("badge") and (not ds or row["badge"]["district"] != ds[0]["id"]):
-            bad.append(cid)
-        elif not row.get("badge") and ds:
-            bad.append(cid)
-    if bad:
-        r.fail(f"districts.json: {len(bad)} cities break the rule (LQ >= {min_lq}, <= max, sorted, badge = top): {_sample(bad)}")
-    if cities is not None and set(doc["cities"]) != {c["id"] for c in cities}:
-        r.fail("districts.json: cities do not match cities.json")
-    elif not bad:
-        r.ok(f"districts.json: {len(doc['cities'])} cities, every LQ >= {min_lq}")
-
-
-def check_citizens_file(r: Report, doc, cities=None) -> None:
-    if not isinstance(doc, dict) or not need_keys(r, "citizens.json", doc, ["version", "rows", "bases", "groups", "national", "cities", "attribution"]):
-        return
-    bad = []
-    rows = [("national", doc["national"])] + list(doc["cities"].items())
-    for cid, row in rows:
-        for dist, spec in (row or {}).items():
-            if dist not in doc["groups"] or spec is None:
-                continue
-            keys = [g["key"] for g in doc["groups"][dist]]
-            if set(spec["shares"]) != set(keys) or abs(sum(spec["shares"].values()) - 1) > 1e-3 or not all(_pct01(v) for v in spec["shares"].values()) \
-                    or sum(spec["counts"].values()) != spec["total"] or sum(spec["figures"].values()) != doc["figures"][dist] \
-                    or spec["base"] != doc["bases"][dist]:
-                bad.append(f"{cid}/{dist}")
-    if bad:
-        r.fail(f"citizens.json: {len(bad)} distributions with shares not summing to 1, counts not adding up or a wrong base: {_sample(bad)}")
-    if cities is not None and set(doc["cities"]) != {c["id"] for c in cities}:
-        r.fail("citizens.json: cities do not match cities.json")
-    elif not bad:
-        r.ok(f"citizens.json: {len(doc['cities'])} cities, 3 distributions each, shares sum to 1")
-
-
 def check_economy_conservation(r: Report, interim_dir: Path) -> None:
     """Imputed GDP adds up, per province, to the published provincial GDP (from the _economy_stats interim)."""
     p = Path(interim_dir) / "_economy_stats.json"
@@ -1054,8 +1005,8 @@ def check_transparency_files(r: Report, safety, boja, junta, counties=None, citi
                 r.fail(f"boja.json {y}: bodies add up to more than the year total")
 
 
-def check_foreign_consistency(r: Report, lenses, counties, citizens, interim_dir: Path) -> None:
-    """The foreign lens, counties.json and citizens.json must read the same table (65032, 2026)."""
+def check_foreign_consistency(r: Report, lenses, counties, interim_dir: Path) -> None:
+    """The foreign lens and counties.json must read the same table (65032, 2026)."""
     p = Path(interim_dir) / "ine_migration.json"
     if not p.exists() or counties is None:
         r.note("foreign consistency: ine_migration interim or counties.json missing, skipped")
@@ -1072,12 +1023,6 @@ def check_foreign_consistency(r: Report, lenses, counties, citizens, interim_dir
     lens = next((l for l in (lenses or {}).get("lenses", []) if l.get("id") == "foreign"), None)
     if lens is not None and "65032" not in lens.get("description", ""):
         r.fail("foreign consistency: the foreign lens does not cite table 65032")
-    if citizens is not None:
-        cz = (citizens.get("national") or {}).get("nationality")
-        if cz and cz["counts"]["foreign"] != foreign:
-            r.fail(f"foreign consistency: citizens.json national foreign {cz['counts']['foreign']:,} != table 65032 {foreign:,}")
-        elif cz:
-            r.ok(f"foreign consistency: citizens.json national foreign {foreign:,} equals table 65032 (2026)")
 
 
 def _load(r: Report, web_dir: Path, name: str, required: bool):
@@ -1686,10 +1631,6 @@ def run(web_dir: Path = WEB_DATA, interim_dir: Path = INTERIM, quiet: bool = Fal
         check_land(r, "states.json", docs["states.json"])
     if docs.get("counties.json") is not None:
         check_counties_file(r, docs["counties.json"], docs["world.json"], docs["cities.json"])
-    if docs.get("districts.json") is not None:
-        check_districts_file(r, docs["districts.json"], docs["cities.json"], docs["nation.json"])
-    if docs.get("citizens.json") is not None:
-        check_citizens_file(r, docs["citizens.json"], docs["cities.json"])
     if docs["nation.json"] is not None and not _is_f0(docs["nation.json"]):
         check_economy_conservation(r, interim_dir)
 
@@ -1698,7 +1639,7 @@ def run(web_dir: Path = WEB_DATA, interim_dir: Path = INTERIM, quiet: bool = Fal
         check_conservation(r, interim_dir, docs.get("nation.json"))
 
     check_transparency_files(r, docs.get("safety.json"), docs.get("boja.json"), docs.get("contracts_junta.json"), docs.get("counties.json"), docs["cities.json"])
-    check_foreign_consistency(r, docs.get("lenses.json"), docs.get("counties.json"), docs.get("citizens.json"), interim_dir)
+    check_foreign_consistency(r, docs.get("lenses.json"), docs.get("counties.json"), interim_dir)
     check_unemployment(r, docs.get("lenses.json"), docs.get("counties.json"), interim_dir)
 
     check_map_layers(r, docs, docs["world.json"])

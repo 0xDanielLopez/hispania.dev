@@ -717,67 +717,6 @@ so the years are the Atlas years (2015-2024).
   Atlas 2024 today, but a Census value of 2026 may replace it), so the UI shows the series years and, at the right end, the
   snapshot with its own source, and names the source per year in the caption.
 
-### citizens.json (lazy)
-
-Per city (and nation), three **separate** distributions of residents, built by `pipeline/build/explorer.py` from the INE
-municipal data summed over the member municipalities. Each has its own base: `age` and `nationality` over all residents,
-`education` over residents aged 15 or more. Members without data are left out of that distribution and the number of
-municipalities used is in `coverage` (education exists for about half of the municipalities: the larger ones). No
-occupations.
-
-```jsonc
-{
-  "version": 1, "vintage": "INE, Censo anual de población 2024", "year": 2024, "sources": ["ine"],
-  "figures": {"age": 10, "education": 10, "nationality": 10},        // icons per distribution (largest remainder)
-  "rows": {"age": "Habitantes por edad", "education": "...", "nationality": "..."},
-  "bases": {"age": "Habitantes", "education": "Habitantes de 15 años o más", "nationality": "Habitantes"},
-  "groups": {"age": [{"key": "under65", "label": "Menores de 65 años", "icon": "c-midlife"}, {"key": "elder", ...}],
-             "education": [{"key": "other"}, {"key": "higher"}], "nationality": [{"key": "spanish"}, {"key": "foreign"}]},
-  "rule": {"text": "..."}, "attribution": [...],
-  "national": { /* a row */ },
-  "cities": {"ES001F": { /* a row */ }}
-}
-// a row: each distribution is null when no member has data
-{"age": {"base": "Habitantes", "total": 3500000, "counts": {"under65": 2800000, "elder": 700000},
-         "shares": {"under65": 0.8, "elder": 0.2}, "figures": {"under65": 8, "elder": 2},
-         "coverage": [240, 240], "mean": 43.9},      // coverage = [municipalities with data, members]; mean = mean age weighted by population
- "education": {...}, "nationality": {...}, "specialists": [], "reliable": true}
-```
-
-`counts` add up to `total` and `shares` to 1 exactly (the second share is 1 minus the first). `age.under65` / `elder` come
-from the 65+ share times population; `nationality` from the Spanish-nationality share times population (foreign
-nationality, not foreign birth); `education.higher` from residents 15+ with higher education. `specialists` is always empty.
-
-### districts.json (lazy)
-
-Sector specialisations of each city, as strategy-game districts named by CNAE section (no game's district names), built
-by `pipeline/build/explorer.py`. The jobs are **residents' jobs by place of residence** (Censo anual de población 2024),
-not where the firms are. Location quotient LQ = (city jobs in the section / city jobs in all sections) / (the same
-for Spain).
-
-```jsonc
-{
-  "version": 1, "vintage": "INE, Censo anual de población 2024", "year": 2024, "sources": ["ine_jobs", "auf"],
-  "note": "Especialización de la población ocupada según dónde vive (...): cociente de localización frente a España. No mide dónde están las empresas.",
-  "rule": {"min_lq": 1.25, "min_jobs": 1000, "min_share": 0.01, "max_per_city": 5, "excluded": ["T", "U"], "text": "..."},
-  "catalog": [{"id": "a", "name": "Agricultura, ganadería y pesca", "icon": "i-agriculture", "color": "#7fbf3f",
-               "sections": ["A"], "sub": {}, "badge": {"id": "a", "label": "Ciudad agraria", "labels": {}},
-               "description": "...", "caveat": null}],        // one entry per section id "a".."s" (not t, u); icon = "i-" + web/js/industry.js iconKey
-  "industries": {"a": {"title": "Agricultura, ganadería y pesca", "us_emp": null, "emp": 829713}},
-  "national": {"emp": 21000000, "avg_pay": null},
-  "cities": {"ES001F": {"emp": 3387488,                       // city jobs over all sections
-                        "districts": [{"id": "j", "lq": 2.08, "emp": 242273, "share": 0.0715, "strength": 125000,
-                                       "via": "broad", "sub": null, "lower_bound": false, "suppressed": 0}],
-                        "badge": {"id": "j", "label": "Ciudad digital", "district": "j", "basis": "census", "text": "..."} | null}},
-  "attribution": [...]
-}
-```
-
-* **Rule**: a section (not T or U) appears when LQ >= 1.25 and it has at least 1,000 jobs or 1 % of the city's jobs;
-  `strength` = jobs - jobs / LQ; sorted by strength, up to 5; an empty `districts` list is allowed.
-* **Badge** = the top specialisation (its id is also `district`), or `null` when the city has none. `basis` is always
-  `census`. `sub`, `lower_bound` and `suppressed` are kept for the web code but are always `null` / `false` / `0`.
-
 ### infrastructure.json (eager)
 
 Tile improvements: roads and rail rasterised onto hex links (no polylines), plus ports and airports as sites. Built by
