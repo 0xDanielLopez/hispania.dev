@@ -68,7 +68,7 @@ class CheckTest(unittest.TestCase):
     def test_missing_optional_is_a_note(self):
         rep = self.run_check(*dataset())
         self.assertFalse(rep.failed)
-        self.assertIn("lenses.json", " | ".join(self.levels(rep, "NOTE")))
+        self.assertIn("states.json", " | ".join(self.levels(rep, "NOTE")))
 
     def test_missing_required_fails(self):
         web, interim = dataset()

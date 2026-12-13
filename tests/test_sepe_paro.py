@@ -289,15 +289,14 @@ class FrontPage(unittest.TestCase):
 
 
 class CheckLines(unittest.TestCase):
-    def run_check(self, rows, paro_total=600, pop=6000, lens_desc="SEPE Servicio Público de Empleo Estatal, tabla 68535"):
+    def run_check(self, rows, paro_total=600, pop=6000):
         with tempfile.TemporaryDirectory() as tmp:
             tmp = Path(tmp)
             (tmp / "sepe_paro.json").write_text(json.dumps({"data": {"latest": "202510", "municipalities": {"99001": {"months": {"202510": paro_total}}}}}))
             (tmp / "ine_age.json").write_text(json.dumps({"data": {"municipalities": {"99001": {"pop_15_64": pop}}}}))
             counties = {"columns": ["geoid", "unemployment"], "rows": rows}
-            lens = {"lenses": [{"id": "unemployment", "description": lens_desc}]}
             r = check.Report(quiet=True)
-            check.check_unemployment(r, lens, counties, tmp)
+            check.check_unemployment(r, counties, tmp)
             return r
 
     def test_plausible_data_passes(self):
@@ -312,13 +311,12 @@ class CheckLines(unittest.TestCase):
     def test_a_municipality_above_60_percent_fails(self):
         self.assertEqual(self.run_check([["99001", 0.61]]).count("FAIL"), 1)
 
-    def test_low_coverage_warns_and_lens_must_cite_sources(self):
+    def test_low_coverage_warns(self):
         self.assertEqual(self.run_check([["99001", 0.1]] + [[f"9900{i}", None] for i in range(2, 9)]).count("WARN"), 1)
-        self.assertEqual(self.run_check([["99001", 0.1]], lens_desc="sin fuentes").count("FAIL"), 1)
 
     def test_missing_interims_are_skipped(self):
         r = check.Report(quiet=True)
-        check.check_unemployment(r, None, {"columns": ["unemployment"], "rows": []}, Path("/nonexistent"))
+        check.check_unemployment(r, {"columns": ["unemployment"], "rows": []}, Path("/nonexistent"))
         self.assertEqual((r.count("FAIL"), r.count("PASS")), (0, 0))
 
 
