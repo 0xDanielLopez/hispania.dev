@@ -33,9 +33,9 @@ def dataset():
     }
     assert len(world["owner"]) == n
     nation = {"vintage": "Base map (no statistics yet)", "year": None, "gdp_vintage": None,
-              "nation": {"name": "Spain", "population": None, "employed": None, "gdp": None, "yields": {}, "jobs": {},
+              "nation": {"name": "Spain", "population": None, "employed": None, "gdp": None, "jobs": {},
                          "growth": None, "growth_years": None},
-              "yields": [], "industries": {}}
+              "industries": {}}
     sources = [{"id": "etopo", "title": "t", "publisher": "p", "homepage": "h", "license": "l", "description": "d",
                 "used_for": "u", "vintage": None,
                 "files": [{"file": "f", "url": "u", "retrieved": "2026-01-01", "sha256": "ab", "bytes": 1}]}]
