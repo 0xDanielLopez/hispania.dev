@@ -35,7 +35,7 @@ DNI, NIE o NIF. Los tests usan solo datos inventados.
 - Cloudflare Turnstile comprueba que quien envía no es un robot. Recibe lo que recibe cualquier petición web (también tu dirección IP) y el sitio no la guarda.
 - Nada se publica sin revisión: las sugerencias solo las lee quien mantiene el proyecto.
 - Cada sugerencia se borra a los 90 días: un proceso diario del Worker del buzón borra las más antiguas. Las copias de seguridad de la base de datos (Cloudflare D1) guardan hasta 30 días más.
-- Las páginas del juego (`estrategia.html`, `ciudad.html`) y `terrorismo.html` no tienen buzón.
+- Las páginas `ciudad.html` y `terrorismo.html` no tienen buzón.
 
 ## Cómo pedir una retirada
 

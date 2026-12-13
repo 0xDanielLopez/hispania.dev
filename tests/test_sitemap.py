@@ -6,7 +6,7 @@ from pathlib import Path
 WEB = Path(__file__).resolve().parent.parent / "web"
 BASE = "https://0xdaniellopez.github.io/spain-strategy-map/"
 NS = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
-EXCLUDED = {"estrategia.html", "municipio.html"}
+EXCLUDED = {"municipio.html"}
 
 
 def _locs():

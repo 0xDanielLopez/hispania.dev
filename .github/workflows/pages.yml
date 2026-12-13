@@ -23,7 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       # Minify the page scripts and styles (web/<page>/*.js|css) in the runner copy only: the repo keeps the readable
-      # source and the tests read it. The game (web/js, web/css) and the data (web/data) are never touched. Each file is
+      # source and the tests read it. web/js (shared modules), web/css and the data (web/data) are never touched. Each file is
       # replaced only when its minified copy passes node --check; if the step fails, the readable files ship as before.
       - name: Minify page assets
         continue-on-error: true
