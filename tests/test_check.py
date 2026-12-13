@@ -39,12 +39,13 @@ def dataset():
     sources = [{"id": "etopo", "title": "t", "publisher": "p", "homepage": "h", "license": "l", "description": "d",
                 "used_for": "u", "vintage": None,
                 "files": [{"file": "f", "url": "u", "retrieved": "2026-01-01", "sha256": "ab", "bytes": 1}]}]
-    web = {"world.json": world, "cities.json": [], "nation.json": nation, "sources.json": sources}
-    return web, {}
+    web = {"world.json": world, "cities.json": [], "sources.json": sources}
+    return web, {"_nation": nation}
 
 
 class CheckTest(unittest.TestCase):
     def run_check(self, web, interim=None):
+        interim = dataset()[1] if interim is None else interim
         with tempfile.TemporaryDirectory() as tmp:
             wd, idir = Path(tmp) / "web", Path(tmp) / "interim"
             wd.mkdir()
@@ -52,6 +53,8 @@ class CheckTest(unittest.TestCase):
             for name, doc in web.items():
                 if doc is not None:
                     (wd / name).write_text(json.dumps(doc))
+            for name, doc in interim.items():
+                (idir / f"{name}.json").write_text(json.dumps({"name": name, "data": doc}))
             return check.run(wd, idir, quiet=True, builder_checks_=[])
 
     def levels(self, rep, level):
@@ -72,8 +75,10 @@ class CheckTest(unittest.TestCase):
 
     def test_missing_required_fails(self):
         web, interim = dataset()
-        web["nation.json"] = None
+        web["cities.json"] = None
         self.assertTrue(self.run_check(web, interim).failed)
+        web, _ = dataset()
+        self.assertTrue(self.run_check(web, {}).failed)  # no _nation interim: the national anchor of the checks
 
     def test_v1_world_fails(self):
         web, _ = dataset()
@@ -103,11 +108,11 @@ class CheckTest(unittest.TestCase):
                 self.assertTrue(self.mutate(fn).failed)
 
     def test_empty_cities_and_null_nation_are_fine(self):
-        web, _ = dataset()
+        web, interim = dataset()
         self.assertEqual(web["cities.json"], [])
-        self.assertFalse(self.run_check(web).failed)
-        web["nation.json"]["nation"]["population"] = "many"
-        self.assertTrue(self.run_check(web).failed)
+        self.assertFalse(self.run_check(web, interim).failed)
+        interim["_nation"]["nation"]["population"] = "many"
+        self.assertTrue(self.run_check(web, interim).failed)
 
     def test_ccaa_without_hexes_fails(self):
         web, _ = dataset()
