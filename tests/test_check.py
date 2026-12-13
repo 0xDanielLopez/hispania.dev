@@ -32,15 +32,11 @@ def dataset():
         "rivers": [{"name": "Big", "rank": 1, "pts": [1.0, 1.0, 20.0, 12.0]}],
     }
     assert len(world["owner"]) == n
-    nation = {"vintage": "Base map (no statistics yet)", "year": None, "gdp_vintage": None,
-              "nation": {"name": "Spain", "population": None, "employed": None, "gdp": None, "jobs": {},
-                         "growth": None, "growth_years": None},
-              "industries": {}}
     sources = [{"id": "etopo", "title": "t", "publisher": "p", "homepage": "h", "license": "l", "description": "d",
                 "used_for": "u", "vintage": None,
                 "files": [{"file": "f", "url": "u", "retrieved": "2026-01-01", "sha256": "ab", "bytes": 1}]}]
     web = {"world.json": world, "sources.json": sources}
-    return web, {"_nation": nation, "_cities": {"cities": []}}
+    return web, {"_cities": {"cities": []}}
 
 
 class CheckTest(unittest.TestCase):
@@ -80,9 +76,9 @@ class CheckTest(unittest.TestCase):
         web["world.json"] = None
         self.assertTrue(self.run_check(web, interim).failed)
         web, _ = dataset()
-        rep = self.run_check(web, {})  # no _nation interim (data/interim is not in git): a note, not a failure of its own
-        self.assertIn("_nation: missing", " | ".join(self.levels(rep, "NOTE")))
-        self.assertFalse([m for m in self.levels(rep, "FAIL") if m.startswith("_nation")])
+        rep = self.run_check(web, {})  # no _cities interim (data/interim is not in git): a note, not a failure of its own
+        self.assertIn("_cities: missing", " | ".join(self.levels(rep, "NOTE")))
+        self.assertFalse([m for m in self.levels(rep, "FAIL") if m.startswith("_cities")])
 
     def test_v1_world_fails(self):
         web, _ = dataset()
@@ -111,12 +107,12 @@ class CheckTest(unittest.TestCase):
             with self.subTest(name):
                 self.assertTrue(self.mutate(fn).failed)
 
-    def test_empty_cities_and_null_nation_are_fine(self):
+    def test_empty_cities_need_an_empty_reference(self):
         web, interim = dataset()
         self.assertEqual(interim["_cities"]["cities"], [])
-        self.assertFalse(self.run_check(web, interim).failed)
-        interim["_nation"]["nation"]["population"] = "many"
-        self.assertTrue(self.run_check(web, interim).failed)
+        self.assertFalse(self.run_check(web, interim).failed)  # run_check writes an empty reference by default
+        ref = [{"id": "ES001F", "name": "Madrid", "core": "28079", "x": 1.0, "y": 2.0}]
+        self.assertTrue(any("empty although" in m for m in self.levels(self.run_check(web, interim, ref), "FAIL")))
 
     def test_ccaa_without_hexes_fails(self):
         web, _ = dataset()

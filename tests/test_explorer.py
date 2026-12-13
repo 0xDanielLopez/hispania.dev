@@ -1,9 +1,9 @@
-"""pipeline.build.explorer (counties.json), economy.land_of and their pipeline.check functions on synthetic data."""
+"""pipeline.build.explorer (counties.json) and its pipeline.check functions on synthetic data."""
 
 import unittest
 
 from pipeline import check
-from pipeline.build import economy, explorer
+from pipeline.build import explorer
 
 class Counties(unittest.TestCase):
     def test_row_nulls_and_values(self):
@@ -26,15 +26,6 @@ class Counties(unittest.TestCase):
         self.assertTrue(all(empty[k] is None for k in ("population", "density", "growth", "foreign", "income", "cell")))
 
 
-class Land(unittest.TestCase):
-    def test_sums_over_members_and_null(self):
-        cover = [[10, 20, 0, 40], [0, 0, 30, 60], [0, 0, 0, 0]]
-        index = {"m0": 0, "m1": 1, "m2": 2}
-        self.assertEqual(economy.land_of(["m0", "m1"], index, cover), {"forest": 0.1, "crop": 0.2, "developed": 0.3})
-        self.assertIsNone(economy.land_of(["m2"], index, cover))
-        self.assertIsNone(economy.land_of(["m0"], index, None))
-
-
 class Checks(unittest.TestCase):
     def report(self):
         return check.Report(quiet=True)
@@ -49,11 +40,6 @@ class Checks(unittest.TestCase):
         world["counties"].append({"geoid": "01002"})
         r = self.report()
         check.check_counties_file(r, doc, world, [])
-        self.assertTrue(r.failed)
-
-    def test_land_check(self):
-        r = self.report()
-        check.check_land(r, "t", [{"land": {"forest": 0.5, "crop": 0.6, "developed": 0.1}}])
         self.assertTrue(r.failed)
 
 

@@ -20,8 +20,8 @@ class NotPublished(unittest.TestCase):
         for name in ("cities.json", "states.json", "nation.json"):
             self.assertFalse((WEB_DATA / name).exists(), f"web/data/{name} is published again")
 
-    def test_economy_writes_interims_and_the_reference(self):
-        self.assertEqual(set(economy.PRODUCES), {"_cities", "_states", "_nation", "_economy_stats", "reference/cities.json"})
+    def test_economy_writes_the_interim_and_the_reference(self):
+        self.assertEqual(set(economy.PRODUCES), {"_cities", "reference/cities.json"})
         self.assertEqual(output_path("reference/cities.json"), DATA / "reference" / "cities.json")
         self.assertEqual(output_path("_cities").parent.name, "interim")
 
@@ -94,41 +94,38 @@ class SevillaCentre(unittest.TestCase):
 
 
 
-class GameFieldsStayOut(unittest.TestCase):
-    """The strategy map's yields, footprint, ranks and peers were removed on 13-12: check fails if they come back."""
+class CityList(unittest.TestCase):
+    """_cities holds exactly id, name, core, x, y, population, counties since 13-12: anything of the strategy map's
+    economy (yields, ranks, GDP, jobs, cells...) that comes back fails check."""
 
-    def city(self, **extra):
-        c = {k: None for k in check.CITY_KEYS}
-        c.update(id="ES001F", name="Madrid", full="Área urbana funcional de Madrid", states=["MD"], metro=True,
-                 capital=True, core="28079", x=1.0, y=1.0, cell=0, population=10, employed=5, jobs={}, gdp=1,
-                 gdp_year=2023, growth=0.0, growth_years=[2021, 2026], counties=["28079"])
+    def city(self, cid="ES001F", core="28079", population=10, counties=("28079",), **extra):
+        c = {"id": cid, "name": cid, "core": core, "x": 1.0, "y": 1.0, "population": population, "counties": list(counties)}
         c.update(extra)
         return c
 
-    def fails(self, fn, *args):
+    def fails(self, cities):
         r = check.Report(quiet=True)
-        fn(r, *args)
+        check.check_cities(r, cities)
         return [m for lv, m in r.lines if lv == "FAIL"]
 
-    def test_clean_city_passes_and_each_game_field_fails(self):
-        self.assertEqual(self.fails(check.check_cities, [self.city()]), [])
-        for key in check.GAME_KEYS:
-            got = self.fails(check.check_cities, [self.city(**{key: []})])
-            self.assertTrue(any("removed strategy map" in m and key in m for m in got), (key, got))
+    def test_clean_list_passes(self):
+        self.assertEqual(self.fails([self.city(), self.city("ES002F", "08019", 5, ["08019"])]), [])
 
-    def test_states_and_nation(self):
-        state = {"fips": "13", "abbr": "MD", "name": "Comunidad de Madrid", "population": 1, "employed": 1,
-                 "jobs": {}, "gdp": 1, "growth": 0.0, "ranks": {}}
-        self.assertTrue(any("removed strategy map" in m for m in self.fails(check.check_states, [state])))
-        nat = {"vintage": "v", "year": 2026, "gdp_vintage": "g", "industries": {}, "yields": [],
-               "nation": {"name": "España", "population": 1, "employed": 1, "gdp": 1, "jobs": {}, "growth": 0.0,
-                          "growth_years": [2021, 2026]}}
-        self.assertTrue(any("removed strategy map" in m for m in self.fails(check.check_nation, nat)))
+    def test_any_extra_field_fails(self):
+        for key in ("yields", "ranks", "peers", "footprint", "gdp", "jobs", "cell", "land", "growth"):
+            got = self.fails([self.city(**{key: None})])
+            self.assertTrue(any("do not have exactly" in m for m in got), (key, got))
 
-    def test_economy_writes_none_of_them(self):
+    def test_order_members_and_core(self):
+        self.assertTrue(self.fails([self.city(population=1), self.city("ES002F", "08019", 5, ["08019"])]))
+        self.assertTrue(any("more than one city" in m for m in self.fails([self.city(), self.city("ES002F", "08019", 5, ["08019", "28079"])])))
+        self.assertTrue(any("core is not" in m for m in self.fails([self.city(counties=["28005"])])))
+
+    def test_economy_writes_none_of_the_removed_interims(self):
+        self.assertFalse(set(economy.PRODUCES) & {"_states", "_nation", "_economy_stats"})
         src = Path(economy.__file__).read_text(encoding="utf-8")
-        for key in (*check.GAME_KEYS, "YIELDS", "add_ranks", "add_peers"):
-            self.assertNotIn(f'"{key}"', src, key)
+        for name in ("ine_jobs", "ine_gdp", "_states", "_nation", "_economy_stats", "yields", "ranks", "peers", "footprint"):
+            self.assertNotIn(f'"{name}"', src, name)
 
 
 if __name__ == "__main__":

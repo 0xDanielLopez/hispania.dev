@@ -122,7 +122,7 @@ Los ficheros salen en `web/data/city/<id>/` y no tocan los del mapa de España. 
 | [ETOPO1](https://www.ncei.noaa.gov/products/etopo-global-relief-model) vía NOAA ERDDAP | NOAA NCEI | Dominio público | Relieve, profundidad del mar |
 | [Natural Earth 1:50m](https://www.naturalearthdata.com/) | Natural Earth | Dominio público | Países vecinos, lagos, ríos, contorno del mapa de la Flota (`web/data/flota_mapa.json`) |
 | [INE](https://www.ine.es): Censo anual de población (tabla 73027), Atlas de distribución de renta de los hogares (30824, 30829, 30832), nivel de estudios (66620) | Instituto Nacional de Estadística | Reutilización permitida citando la fuente | Lentes por municipio; en la portada, hogares de una sola persona y menores de 18 años (30832) y, en el panel de pobreza, renta alta y pobreza severa (30829) |
-| INE: áreas urbanas funcionales 2026, ocupados por sector (69992, 70002, 69968), Contabilidad Regional (80109) | Instituto Nacional de Estadística | Reutilización permitida citando la fuente | Ciudades, rendimientos y PIB |
+| INE: áreas urbanas funcionales 2026 | Instituto Nacional de Estadística | Reutilización permitida citando la fuente | Capa del tiempo de la portada (una previsión por área urbana) y enlaces antiguos `?scope=` a una ciudad |
 | [Natural Earth 1:10m](https://www.naturalearthdata.com/) carreteras, ferrocarril y puertos | Natural Earth | Dominio público | Red principal esquemática, puertos |
 | [OurAirports](https://ourairports.com/data/) | OurAirports | Dominio público | Aeropuertos |
 | [Eurostat avia_paoa](https://ec.europa.eu/eurostat/databrowser/view/avia_paoa/default/table) | Eurostat (datos de Aena) | Reutilización citando la fuente | Pasajeros por aeropuerto |
