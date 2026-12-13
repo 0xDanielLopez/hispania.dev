@@ -5,7 +5,7 @@ from pathlib import Path
 
 WEB = Path(__file__).resolve().parent.parent / "web"
 BASE = "https://0xdaniellopez.github.io/spain-strategy-map/"
-EXCLUDED = {"estrategia.html", "municipio.html"}  # the game; a redirect page
+EXCLUDED = {"municipio.html"}  # a redirect page
 PAGES = sorted(p for p in WEB.glob("*.html") if p.name not in EXCLUDED)
 
 

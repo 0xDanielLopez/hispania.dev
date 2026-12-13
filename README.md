@@ -43,9 +43,8 @@ El sitio tiene quince páginas sobre los mismos datos (más la de la ciudad y el
   El mismo botón ofrece tres **mapas temáticos** oficiales, de uno en uno (usos del suelo, zonas inundables de los ríos con escenarios de 10, 100 y 500 años, altitud), con su leyenda y un control de opacidad; el servicio se pide solo al elegir el mapa y tampoco se guarda en la URL.
 - **Ficha de municipio** ([municipio.html](https://0xdaniellopez.github.io/spain-strategy-map/municipio.html#m=41091)):
   todos los indicadores de un municipio con su referencia, la evolución de la renta desde 2015 y municipios parecidos.
-- **Mapa de estrategia** ([estrategia.html](https://0xdaniellopez.github.io/spain-strategy-map/estrategia.html)): una
-  versión secundaria, en forma de juego, del mismo mapa (ver la sección "Mapa de estrategia" más abajo). Los enlaces
-  antiguos a la raíz (`?scope=sevilla`, `#lens=...`) se abren en el mapa completo.
+- Los enlaces antiguos a la raíz (`?scope=sevilla`, `#lens=...`) se abren en el mapa completo. El mapa de estrategia
+  (`estrategia.html`, la versión en forma de juego) se retiró el 13-12-2026.
 
 El informe, el mapa y la ficha leen `web/data/simple.json`, que genera `uv run python -m pipeline build simple`.
 
@@ -53,66 +52,11 @@ Este proyecto es un fork de [usaciv](https://karpathy.ai/usaciv/), de Andrej Kar
 Estados Unidos de la misma forma. Mantengo su pipeline, su rejilla hexagonal y el arte del mapa, y cambio los datos de
 EE. UU. por datos abiertos de España y de Europa.
 
-## Mapa de estrategia (secundario)
+## La rejilla de hexágonos
 
-España dibujada como un mapa de estrategia 4X: terreno en hexágonos, relieve, cobertura del suelo, lentes con datos del INE por municipio y las 68 áreas urbanas funcionales como ciudades. Vive en `estrategia.html`.
-
-### Estado
-
-Fases F0 (mapa base), F1 (lentes del INE), F2 (ciudades), F3 (capas del mapa) y F4 (Consejeros y vista de ciudad).
-
-- Hexágonos de 10 km de radio (unos 260 km2 cada uno, unos 1.950 de tierra en España).
-- Tierra y agua, relieve (llano, colinas, montañas, picos) y cobertura del suelo en cada hexágono.
-- Las 19 comunidades y ciudades autónomas como primer nivel y los 8.132 municipios como segundo.
-- Canarias en un recuadro, como en los mapas impresos de España.
-- Ceuta, Melilla y las islas pequeñas tienen al menos un hexágono cada una. Es una excepción cartográfica: un
-  hexágono es mucho más grande que Ceuta o Melilla.
-
-- 12 lentes: densidad, crecimiento 2021-2026, edad media, mayores de 65 años, nacionalidad extranjera, tamaño del
-  hogar, renta neta por persona, población bajo el 60 % de la mediana, estudios superiores, arbolado, cultivos y
-  construido.
-- Buscador de ciudades, comunidades y de los 8.132 municipios.
-- 68 ciudades: las áreas urbanas funcionales del INE, con población, crecimiento, renta media por persona, ocupados
-  por sector y cinco rendimientos (comida, producción, ciencia, cultura y oro). Las 19 comunidades tienen los mismos
-  datos.
-
-- Vista de ciudad: el área urbana en el mapa, sus habitantes (edad, estudios, nacionalidad), especializaciones
-  (sectores con más peso que en España entre los ocupados que viven allí), economía, empleo y áreas comparables.
-- Cinco Consejeros: economía, población, formación y perfil profesional, territorio y un explorador de ciudades,
-  comunidades y municipios.
-
-- Capas del mapa: red principal esquemática de carreteras y ferrocarril, puertos y aeropuertos (con pasajeros
-  por aeropuerto, sin toneladas en los puertos), centrales nucleares, hidroeléctricas y de gas del inventario de 2021, estaciones de tren de Renfe (Cercanías y Larga y Media Distancia), radares fijos y de tramo de la DGT (sin Cataluña ni País Vasco), puntos de recarga eléctrica del MITERD, zonas de baño y depuradoras del MITECO, y patrimonio mundial y parques
-  nacionales. Tres Consejeros más: energía, infraestructuras y patrimonio y parques.
-
-- Nuevas lentes: vivienda (viviendas no principales y turísticas del Censo 2021 y de la estadística experimental del INE, plazas turísticas, viviendas por km2), población (llegadas desde el extranjero, variación de extranjeros 2021-2026, nacidos en el extranjero) y seguridad (infracciones penales y robos con fuerza en domicilios por 1.000 habitantes). La seguridad solo cubre los 427 municipios que publica Interior, así que muchos hexágonos salen sin dato, nunca con 0. Son hechos registrados por la policía, no miden la seguridad real ni cuentan a la población flotante.
-- Tres lentes de contratación pública en Prosperidad (año 2025, ayuntamientos y sus organismos autónomos, sin contratos menores): importe adjudicado por habitante (importe adjudicado, no gasto; un acuerdo marco y los contratos basados en él se suman los dos), lotes con una sola oferta (solo procedimientos con competencia, sin acuerdos marco ni sistemas dinámicos) y negociado sin publicidad. Solo agregados: no se guarda ni se publica quién ganó. Sin dato en Cataluña, País Vasco, Navarra y parte de Galicia y donde el municipio contrata fuera de las plataformas; los porcentajes piden al menos 10 lotes por hexágono.
-- Paro registrado (SEPE): lente en Prosperidad e indicador de la portada, personas apuntadas como demandantes de empleo sobre la población de 15 a 64 años del último mes publicado. Es paro registrado, no la tasa de la EPA. El SEPE oculta las cifras de 1 a 4 personas: esos municipios salen sin dato, nunca con 0.
-- Consejero de Transparencia (Escribano Mayor): seguridad por territorio y municipio, disposiciones del BOJA y contratación menor de la Junta de Andalucía. Solo agregados: no publico nombres de personas ni de adjudicatarios, ni textos de anuncios. Ver [PRIVACY.md](PRIVACY.md).
-- Deslizador de años en cinco lentes: renta, edad media, mayores de 65 y tamaño del hogar de 2015 a 2024, y densidad de 2021 a 2026. Todos los años usan la misma escala de color, para poder compararlos. La renta va en euros de cada año, sin ajustar por inflación. El año queda en el enlace (`#lens=income&y=2019`).
-- Consejero Comparar: los 8 municipios más parecidos a uno (distancia entre indicadores del INE estandarizados; es un parecido estadístico, no una valoración) y dos municipios cara a cara, indicador a indicador, con la mediana de España.
-- Mapas de ciudad con hexágonos de 150 a 300 m y secciones censales (ver "Mapas de ciudad").
-
-Los Consejeros de defensa y prosperidad siguen ocultos: no tengo datos abiertos para ellos. Los pasajeros de los aeropuertos vienen de Eurostat (a partir de datos de Aena); no uso toneladas de los puertos, porque vienen de Puertos del Estado.
-
-### Qué no cuentan las capas
-
-- La red de carreteras y ferrocarril es arte de mapa de Natural Earth, no estadística.
-- Los pasajeros de cada aeropuerto cuentan llegadas más salidas (Eurostat, a partir de datos de Aena). Los puertos siguen sin toneladas.
-- Las centrales vienen del inventario de WRI de 2021, que ya no se actualiza. Dejo fuera el carbón y el petróleo,
-  porque la mayoría de esas centrales ha cerrado desde entonces, y la eólica y la solar, porque el inventario de 2021
-  está muy incompleto. Las sumas son de las centrales representadas, no la potencia instalada de España.
-- Un bien del patrimonio mundial formado por muchos lugares (como el Camino de Santiago) sale con un punto
-  representativo. Dos bienes compartidos con otros países no tienen punto en España.
-
-### Rendimientos de las ciudades
-
-- Comida, producción, ciencia y cultura cuentan ocupados por sector (CNAE) según dónde viven, del Censo anual de
-  población 2024: comida = agricultura; producción = industria, energía, agua y construcción; ciencia = información y
-  comunicaciones y actividades profesionales y científicas; cultura = actividades artísticas y recreativas.
-- El oro es el PIB. Para las comunidades y España es el PIB publicado por el INE. Para las ciudades es un PIB
-  provincial imputado: reparto el PIB de cada provincia entre sus municipios según sus ocupados y sumo los municipios
-  del área. No es un PIB municipal medido, así que no comparo ciudades por PIB por habitante.
+El pipeline reparte los datos municipales en hexágonos de 10 km de radio (unos 1.950 de tierra en España): los usan
+la Vista 3D y varios ficheros de `web/data/`. El mapa de estrategia (`estrategia.html`), que los dibujaba en forma de
+juego, se retiró el 13-12-2026; su código sigue en el historial de Git.
 
 ### Cómo se reparten los datos municipales
 

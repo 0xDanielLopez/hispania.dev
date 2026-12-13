@@ -1,8 +1,6 @@
 """pipeline.build.explorer, economy.land_of and the new pipeline.check functions on synthetic data."""
 
-import re
 import unittest
-from pathlib import Path
 
 from pipeline import check
 from pipeline.build import economy, explorer
@@ -48,13 +46,6 @@ class Specialisations(unittest.TestCase):
         self.assertEqual(b["district"], spec[0]["id"])
         self.assertIn("veces", b["text"])
         self.assertIsNone(explorer.badge_of(None, NAMES))
-
-    def test_icon_table_matches_web(self):
-        js = (Path(__file__).resolve().parent.parent / "web/js/industry.js").read_text()
-        body = re.search(r"CNAE_ICON_KEY = \{(.*?)\};", js, re.S).group(1)
-        web = dict(re.findall(r"(\w): \"(\w+)\"", body))
-        for k, v in explorer.ICON_KEY.items():
-            self.assertEqual(web[k], v)
 
 
 class Counties(unittest.TestCase):
