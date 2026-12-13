@@ -48,7 +48,7 @@ LANES_INFO = SourceInfo(
     homepage="https://www.arcgis.com/home/item.html?id=07194227d220444a95b18f1bdd4cbb43",
     license="CC BY 4.0 (Reconocimiento 4.0 Internacional). Fuente: Ayuntamiento de Sevilla, ide.SEVILLA",
     description="Ejes de la red de carril bici de Sevilla (capa CarrilBici_Eje): un tramo por línea, con tipo, ubicación y sentido. Se mide la longitud dentro de cada hexágono.",
-    used_for=["Lente de carril bici del mapa de ciudad de Sevilla"],
+    used_for=["Página de la ciudad de Sevilla: carril bici, recorrido y km por distrito"],
 )
 PARKING_INFO = SourceInfo(
     id="ide_sevilla_aparcabicis",
@@ -57,7 +57,7 @@ PARKING_INFO = SourceInfo(
     homepage="https://www.arcgis.com/home/item.html?id=213158e256994ad8813846f032358058",
     license="CC BY (Reconocimiento). La ficha dice 4.0 pero enlaza la versión 3.0. Fuente: Ayuntamiento de Sevilla, ide.SEVILLA",
     description="Puntos de aparcabicicletas instalados en la vía pública de Sevilla, con su número de aros. Dato de 2014, actualización anual según la ficha.",
-    used_for=["Lente de aparcabicicletas del mapa de ciudad de Sevilla"],
+    used_for=["Página de la ciudad de Sevilla: aparcabicis por distrito"],
 )
 BARRIOS_INFO = SourceInfo(
     id="ide_sevilla_barrios",

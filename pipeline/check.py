@@ -443,8 +443,8 @@ PCT_FIELDS = ["jobs_coverage", "unemployment", "rent_burden"]
 def _load_nation(r: Report, interim_dir: Path):
     """National totals of the economy builder (data/interim/_nation.json), the anchor of the cities and states checks."""
     p = Path(interim_dir) / "_nation.json"
-    if not p.exists():
-        r.fail("_nation: missing (run `pipeline build economy`): cities.json and states.json cannot be checked")
+    if not p.exists():  # data/interim is not in git: a fresh clone has no economy build, like _economy_stats
+        r.note("_nation: missing (economy not built here), cities.json and states.json not checked against the national totals")
         return None
     try:
         return json.loads(p.read_text(encoding="utf-8"))["data"]
@@ -481,6 +481,8 @@ def check_cities(r: Report, cities, nat=None, world=None, interim_dir: Path | No
     if not cities:
         if _is_f0(nat):
             r.ok("cities.json: 0 cities (F0: none yet)")
+        elif nat is None:
+            r.fail("cities.json: empty, and without the _nation interim nothing says this is F0")
         else:
             r.fail("cities.json: empty although _nation has statistics")
         return

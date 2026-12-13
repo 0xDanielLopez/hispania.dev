@@ -138,7 +138,7 @@ class SanidadCnh(Source):
         description="Hospitales de España con su municipio, camas, tipo de centro y dependencia (pública, privada u otra). "
         "Solo se guardan el nombre del centro, el municipio, las camas, el tipo y la dependencia: sin direcciones, teléfonos "
         "ni correos. Sin coordenadas: el mapa sitúa cada hospital en el centro de su municipio.",
-        used_for=["Capa de hospitales", "Mapa: lentes de camas por 1.000 habitantes y distancia al hospital más cercano"],
+        used_for=["Capa de hospitales"],
     )
 
     def fetch(self, force: bool = False):

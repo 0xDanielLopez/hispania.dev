@@ -183,7 +183,7 @@ class SepeParo(Source):
         description="Personas demandantes de empleo en paro registrado en cada municipio y mes, y para el último mes el "
         "reparto por sexo y por sector. El SEPE oculta con \"<5\" las cifras de 1 a 4 personas: esos municipios salen "
         "sin dato, nunca con 0. Sin datos personales.",
-        used_for=["Mapa: lente de paro registrado", "Portada: indicador de paro", "Ficha de cada municipio"],
+        used_for=["Portada: indicador de paro", "Ficha de cada municipio"],
     )
 
     def _cached_years(self) -> list[int]:
