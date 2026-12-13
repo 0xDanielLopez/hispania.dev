@@ -78,7 +78,9 @@ class CheckTest(unittest.TestCase):
         web["cities.json"] = None
         self.assertTrue(self.run_check(web, interim).failed)
         web, _ = dataset()
-        self.assertTrue(self.run_check(web, {}).failed)  # no _nation interim: the national anchor of the checks
+        rep = self.run_check(web, {})  # no _nation interim (data/interim is not in git): a note, not a failure of its own
+        self.assertIn("_nation: missing", " | ".join(self.levels(rep, "NOTE")))
+        self.assertFalse([m for m in self.levels(rep, "FAIL") if m.startswith("_nation")])
 
     def test_v1_world_fails(self):
         web, _ = dataset()
