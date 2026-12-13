@@ -1,14 +1,13 @@
 # Data contracts (v2)
 
-> **Phase F0 note.** The Spain Strategy Map currently produces only `world.json` (the base map), `cities.json` (`[]`),
-> `nation.json` (minimal: a "Spain" nation with null statistics) and `sources.json`. The other files described below
-> (states, lenses, resources, counties, city views and so on) are inherited from the original US map and are not built
-> yet. In the contracts below, "state" means an autonomous community (CCAA) and "county" a municipality.
+> **Note.** The old hex strategy-map web app was removed on 13-12-2026, together with the files only it read. The files
+> described below are the ones the pipeline still writes. In the contracts below, "state" means an autonomous community
+> (CCAA) and "county" a municipality.
 
 The pipeline (Python) and the browser (web/js) agree on these files in `web/data/`. Change a contract here first, then on
 both sides. All coordinates are **map km**: Albers equal-area, origin top-left, y **down** (see `pipeline/core/geo.py`).
 Per-cell arrays have length `grid.cols * grid.rows`, with index `row * cols + col` (pointy-top, odd-r layout, see
-`pipeline/core/hexgrid.py` ⇄ `web/js/hex.js`). `null` always means "no data". Never write `0` as a stand-in for "unknown".
+`pipeline/core/hexgrid.py`). `null` always means "no data". Never write `0` as a stand-in for "unknown".
 
 ## Pipeline conventions
 
@@ -141,14 +140,14 @@ urban areas (AUF), sorted by population, descending:
   all municipalities) >= 0.5`, with `f_mh` from the `_world` interim `muni_weights` (each municipality's fractions
   sum to 1). The city's own `cell` is always included, so it is never empty.
 * **`growth`**: sum of Censo 2026 population / sum of 2021 population - 1 over the members that have both, over
-  `growth_years = [2021, 2026]` (the end equals nation.json `year`).
+  `growth_years = [2021, 2026]` (the end equals the census year).
 * **`ranks`**: 1 = highest among all cities, `null` where the value is null; non-null ranks are a permutation of
   1..N, ties broken by population. **`peers`**: the 5 other cities closest in population by ratio
   (|log(p / q)|), nearest first.
 * Null by design: `median_income`, `home_value`, `median_rent`, `rent_burden`, `unemployment`, `gdp_by_industry`,
   `pop_series`.
 
-* **`land`** (cities.json, states.json and nation.json): `{"forest", "crop", "developed"}` shares 0..1 of the land
+* **`land`** (cities.json and states.json): `{"forest", "crop", "developed"}` shares 0..1 of the land
   (ESA WorldCover 2021, same groupings as world.json `pct`), summed over the member municipalities' own lattice points
   (not over whole hexes). The points come from world.json's allocation loop (`_world` `muni_cover` = per municipality
   `[forest, crop, developed, sampled land]` point counts). `null` when no member has a sampled point.
@@ -173,115 +172,7 @@ A list in the order of world.json `states` (the 19 autonomous communities, CCAA)
 }
 ```
 
-## nation.json
-
-```jsonc
-{
-  "vintage": "INE: Censo anual de población 2026 y 2024 (ocupados), Contabilidad Regional 2023", "year": 2026,
-  "gdp_vintage": "INE, Contabilidad Regional de España",
-  "nation": {"name": "España", "population": 49000000, "employed": 21000000, "jobs": {"a": 1, "...": 2},
-             "yields": {"food": 1, "production": 2, "gold": 1.5e12, "science": 4, "culture": 5},
-             "income_per_person": 15000, "median_income": null,
-             "gdp": 1.5e12, "gdp_year": 2023, "growth": 0.04, "growth_years": [2021, 2026]},
-  "yields": [{"key": "food", "icon": "y-food", "emoji": "🌾", "label": "Comida", "color": "#7fbf3f",
-              "unit": "workers|usd", "industries": ["a"], "description": "..."}],   // unit "usd" = money (shown in euros)
-  "industries": {"a": "Agricultura, ganadería, silvicultura y pesca", "...": "...", "u": "..."},   // CNAE A..U, keys "a".."u"
-  "attribution": [{"data": "...", "source": "...", "license": "..."}]
-}
-```
-
-`jobs`, `employed` and `gdp` of the nation are the published INE totals. In F0 (no statistics) `year` is `null`,
-`yields` and `industries` are empty and `cities.json` is `[]`. `check` requires, once `year` is set: `growth_years`
-ending at `year`, population, gdp and growth present, and `industries` keys equal to `nation.jobs` keys.
-
-## lenses.json
-
-**Spain (F1, current).** Produced by `pipeline/build/lenses.py` (REQUIRES `_world`, `ine`, `gisco_lau`; also writes the
-interim `_lens_stats` with the population totals that `check` uses for the conservation test). Top level:
-`{"vintage", "attribution": [{data, source, license}], "groups", "lenses"}`; all texts are Spanish. Groups: `people`
-(Población), `prosperity` (Prosperidad), `knowledge` (Conocimiento), `land` (Territorio). Lens `format` is one of
-`int|eur|pct|float|minutes|years|category`; `eur` = euros (es-ES). `pct` values are 0..1 fractions (`growth` may be
-negative). Lens ids: `density` (hab./km², log), `growth` (2021-2026), `age`, `elderly`, `foreign`, `household`,
-`income` (eur), `poverty` (higher_is bad), `higher_education`, and the land lenses `forest`, `farmland`, `developed`
-(world.json `pct`). There is no Gini lens: a mean of Ginis is not a Gini. (The `gini` indicator of `simple.json` is a different thing: the INE Gini index per municipality, from table 37677, never aggregated to hexagons and never summed; see "Atlas de renta: Gini and sources of income".) `values[i]` is null on non-Spanish cells.
-
-*Allocation by area.* world.py samples every Spanish land hex on the 1 km lattice used for land cover and locates each
-point in a municipality (points under an inset frame only see the municipalities drawn in an inset). Interim `_world`
-gets `muni_weights` (per cell: `[[municipality index, fraction]]`, fraction = its points in the cell / its points in all
-Spanish land hexes, so each municipality sums to 1), `muni_fallback` (municipalities with no lattice point in a land hex:
-all of it goes to the nearest land hex to an interior point) and `land_km2` (per cell, lattice points on Spanish
-municipalities x 1 km2; fallback municipalities add no area). world.json gets `muni_cell` (aligned with `counties`: the
-hex whose `county` is the municipality, else the hex holding most of it, never -1) for the search box.
-
-*Hex values.* `hex_pop = sum f*P` (P = Censo anual 2026). `density = hex_pop / land_km2`. The other INE lenses are a
-ratio of weighted sums over the municipalities with a value: `age`, `elderly`, `foreign` (1 - Spanish share), `income`,
-`poverty` weighted by people; `household` by households (people / size); `higher_education` = higher_ed / pop15; `growth`
-= sum f*P2026 / sum f*P2021 - 1 over municipalities with both. A hex is null unless those municipalities hold at least
-`COVERAGE_MIN` = 90 % of its `hex_pop`. `domain` = [p2, p98] of the non-null hex values.
-
-*Inherited from the US map* (kept below for reference; the sections that name US data do not apply to Spain).
-
-
-```jsonc
-{
-  "vintage": "ACS 2024 5-year",
-  "groups": [{"id": "people", "name": "People"}, {"id": "prosperity", "name": "Prosperity"}, {"id": "knowledge", "name": "Knowledge"},
-             {"id": "life", "name": "Daily life"}, {"id": "land", "name": "Land"}],
-  "lenses": [{
-    "id": "density", "group": "people", "name": "Population", "icon": "l-people", "emoji": "👥",
-    "unit": "people / km²", "format": "int|usd|pct|float|minutes|years",   // pct values are 0..1 fractions
-    "scale": "log|linear", "domain": [1, 2000],   // 2nd-98th percentile of the hex values, computed at build time "ramp": ["#..", "..."], "higher_is": "good|bad|neutral",
-    "source": "acs_5yr", "description": "...",
-    "values": [number|null],       // per cell; null on non-US cells
-    "note": "..."                  // optional: a short caveat the legend always shows (e.g. what a count does not measure)
-  }]
-}
-```
-
-**Categorical lenses** (`"format": "category"`): each value is an integer index into `categories` (or null);
-`"categories": [{"id": "catholic", "name": "Catholic", "color": "#…", "description"?: "…"}]` (≥ 2), `ramp` = the
-categories' colours in the same order, `"scale": "linear"`, `"domain": [0, n - 1]` (so the ramp stops land exactly on the
-colours). The legend shows swatches (click one to show only it) and tooltips show the category name. `check` enforces all
-of this.
-
-**County lenses from the Religion Census, CDC PLACES, FEMA and ACS veterans** (ids are a contract with the frontend, which may link to them):
-
-| id | group | format | values | note (legend caveat) |
-|---|---|---|---|---|
-| `faith` | `faith` (group "Faith") | `float`, unit `adherents per 100 residents`, domain clamped to `[0, 100]` | 2020 U.S. Religion Census adherents ÷ 2020 population × 100 (compute it; do not trust the RATE columns), per county spread to hexes like the other county lenses. Can exceed 100 (adherents are counted where the congregation is) | required: counts congregations' adherents where they worship, not residents' beliefs; about half of Americans are counted; some traditions (notably historically Black churches) are under-reported; 2020 data |
-| `faith_tradition` | `faith` | `category`: `evangelical`, `mainline`, `black_protestant`, `catholic`, `orthodox`, `lds`, `other` (Latter-day Saints split out of ARDA's "Other") | the county's largest tradition by adherents; null where no adherents were reported | same caveat |
-| `amenities` | `life` | `float`, unit `index`, `higher_is: good` | 100 − 10 × mean z-score of the CDC PLACES age-adjusted shares of frequent mental distress, depression, fair/poor health and no leisure-time activity (state the exact recipe in `description`); null where PLACES has no BRFSS core data (all of KY and PA in the 2025 release): never imputed | required: model-based estimates, not a happiness survey |
-| `disasters` | `hazards` (group "Hazards") | `int`, unit `declarations` | distinct FEMA major-disaster (DR) declarations naming the county since 2000 (Biological/COVID excluded; deduplicated by disaster number) | required: a declaration is an administrative act, not a measure of damage |
-| `veterans` | `people` | `pct` (0..1) | ACS 5-year `B21001_002 / B21001_001` (veterans among civilian adults 18+) | |
-
-Connecticut: the map's counties are the 2022 planning regions (`09110`…`09190`). Sources on the 8 legacy counties (USRC,
-FEMA) need an overlap crosswalk, or CT stays null and the lens `note`/`description` says so.
-
-**As built** (`pipeline/build/lenses.py` `community_lenses`, appended after the land lenses so the
-existing lenses keep their array positions; every county value is spread to hexes with the same population weights as
-the other county lenses, and the county formulas are shared with counties.json):
-
-* `faith` (source `usrc_2020`): county `adherents / POP2020 × 100` (1 decimal); hex = population-weighted mean;
-  `domain` fixed `[0, 100]` (no percentile note); counties can exceed 100 (max ≈ 450). **CT is null** (USRC's 8 old
-  counties are not apportioned: no town-level adherent counts exist), as are the two counties with a blank total.
-* `faith_tradition` (`usrc_2020`): categories in this order `evangelical, mainline, black_protestant, catholic, orthodox,
-  lds, other` (each `{id, name, color, description}`; `other` = ARDA "Other" minus Latter-day Saints). Hex value = the
-  tradition with the most adherents after summing each county's adherents × the share of the county in the hex; null
-  where none were reported. Icon `l-faith-tradition`, name "Largest tradition".
-* `amenities` (`cdc_places`), **named "Wellbeing"** (the id stays `amenities` for URLs and icons; the description says
-  it stands in for the strategy-game Amenities): `100 − 10 × mean(z)` over `mhlth, depression, ghlth, lpa` (`_adjprev`), z against the
-  unweighted mean ± SD of all mapped counties that have all four (the values are printed in `description`); unit
-  `index (100 = average county)`, 1 decimal. Null for KY, PA (and Loving County, TX). PLACES already uses CT planning
-  regions.
-* `disasters` (`fema_declarations`): hex = population-weighted mean of the county counts **rounded to a whole number**
-  (`format: int`); no nulls (0 = no declaration, a real zero). CT regions count a disaster declared for any old county
-  they overlap (Census town crosswalk `ct_cou_to_cousub_crosswalk.xlsx`).
-* `veterans` (`acs_5yr`): pct, 4 decimals; no `note`.
-* Icons (fall back to the emoji until `web/js/icons.js` has them): `l-faith` 🕍, `l-faith-tradition` ⛪, `l-amenities` 🎭,
-  `l-disasters` 🌪️, `l-veterans` 🎖️. Groups `faith` and `hazards` sit between `life` and `land`.
-* `lenses.py` defines `check(web_dir)` (presence, required notes, faith domain, a short coverage summary).
-
-### simple.json
+## simple.json
 
 Data of the simple interface (`web/simple/`): a map of municipal boundaries and a card per municipality. Produced by
 `pipeline/build/simple.py` (REQUIRES `gisco_lau`, `ine_series`, `ispa`, `sepe_paro`, `interior_municipales`, `ine_ipva`, `ine`, `ine_balance`, `ine_migration`, `ine_employment`, `ine_dirce`, `ine_gini`, `ine_income_sources`, `counties.json`, `projection.json`, `states.json`, `infrastructure.json`, `wonders.json`); run
@@ -379,7 +270,7 @@ additive: oil and gas items each carry their whole play's area, so summing them 
 ## counties.json
 
 The municipality explorer: one row per municipality (8,132; world.json `counties` order), **column-oriented**, built by
-`pipeline/build/explorer.py`. Municipal values come from the INE interim, never from hex lenses; `null` = no data, never 0.
+`pipeline/build/explorer.py`. Municipal values come from the INE interim, never from hex values; `null` = no data, never 0.
 
 ```jsonc
 {
@@ -417,8 +308,7 @@ a `check(web_dir)` (see Pipeline conventions). Shared rules:
   or a `suppressed` count).
 * Rules that pick things (districts, wonders, routes) are published inside the file as text (`rule` / `rules`) so the UI
   and the Almanac can quote them.
-* **Loading** (browser): `infrastructure`, `military`, `wonders`, `trade` load eagerly right after the first frame (keep
-  each **under ~300 kB**); `citizens`, `districts`, `disasters` load on demand with `app.loadData(name)`.
+* **Size**: keep `infrastructure` and `wonders` **under ~300 kB** each.
 - `shapes.from_world`: `{"s", "dx", "dy"}`; `X = s*x + dx`, `Y = s*y + dy` turns the world coordinates used across `web/data` into the
   box of `shapes.munis`. One affine covers every municipality, Canarias included (the inset is part of the world
   coordinates), so there is no `from_world_canarias`. `check` verifies six municipalities land within 3 units of `munis_centroid`.
@@ -651,8 +541,8 @@ salario, pensiones, prestaciones por desempleo, otras prestaciones, otros ingres
 `https://www.ine.es/jaxiT3/files/t/es/csv_bdsc/<table>.csv`, read line by line; only municipal rows (no district or section) of 2024. Interims:
 `{"year", "tables", "municipalities": {ine: {"gini", "p80p20"} | {"salary", "pensions", "unemployment", "benefits", "other"}}, "coverage"}`;
 a secret or blank value is `null`. In 2024 6,724 municipalities have a Gini and a P80/P20, 6,461 have all five sources (6,713 have salary and
-other only). `process` fails below 6,000 municipalities. This Gini is the INE's own per-municipality figure: it is NOT a hexagon Gini lens
-(see "lenses.json": a mean of Ginis is not a Gini), so province and nation values of `gini` are medians of the municipalities and say so.
+other only). `process` fails below 6,000 municipalities. This Gini is the INE's own per-municipality figure: it is NOT a hexagon Gini
+(a mean of Ginis is not a Gini), so province and nation values of `gini` are medians of the municipalities and say so.
 Licence: INE reuse allowed, also commercial, citing the source. `check` verifies at least 6,000 municipalities for each indicator, plausible
 ranges, that `gini_more` and `income_mix_more` (in `simple_more.json`) line up with the columns, and that the five sources add up to 100 %. The year slider
 (`simple_series.json`) carries neither.
@@ -760,126 +650,6 @@ and `faa_airports` (both in `pipeline/sources/transport_hubs.py`). About 200 kB.
   port's may be on water). `county`/`cbsa` come from that cell's centre county (OMB delineation, cities.json ids only).
   Tons and pounds are as published (short tons, landed lbs).
 
-### trade.json (eager)
-
-Freight "trade routes" between FAF5 zones (`faf5`), domestic flows only (`trade_type` 1), newest FAF year. Built by
-`pipeline/build/trade.py` (after infrastructure, whose road links the drawn paths follow). About 70 kB.
-
-```jsonc
-{
-  "version": 1, "vintage": "FAF5.7.1, 2024", "year": 2024, "sources": ["faf5"],
-  "rule": "The 40 largest domestic freight flows by value between FAF zones in different states …",   // quote in the UI
-  "path_note": "FAF gives a shipment's start and end zones, not its route: …",                          // quote in the UI
-  "units": {"value_musd": "million current US dollars", "tons_k": "thousand short tons", "tmiles_m": "million ton-miles"},
-  "modes": [{"id": "truck", "name": "Truck"}, {"id": "rail", …}, {"id": "water"}, {"id": "air"}, {"id": "multiple"},
-            {"id": "pipeline"}, {"id": "other"}],                  // FAF dms_mode 1..7, in this order
-  "commodities": {"43": "Mixed freight"},                          // SCTG2 code → FAF's short name (codes used below)
-  "national_musd": {"domestic": 19788731.6, "import": 3134841.1, "export": 2045950.5},   // all zones incl. AK and HI
-  "zones": [{"id": "092", "faf": ["092", "341", "363", "423"], "name": "New York-Newark, NY-NJ-CT-PA", "short": "New York",
-             "kind": "metro|rest_of_state", "states": ["CT", "NJ", "NY", "PA"], "cities": ["35620", "…"],   // population order
-             "counties": 30,                                          // member counties on the map
-             "anchor": {"cell": 3845, "x": …, "y": …, "city": "35620" | null} | null,
-             "partners": [["251", 61923.5, "truck"]],                // top 5 partner zones, any state: [zone, value_musd, top mode]
-             "totals_musd": {"within": …, "other_zones": …, "import": …, "export": …}}],   // sorted by id
-  "routes": [{"a": "092", "b": "251", "rank": 1, "value_musd": 61923.5, "tons_k": 15089.1, "tmiles_m": 3471.2,
-              "modes": {"truck": 0.7268, "rail": 0.01, "...": 0}, "top_mode": "truck", "top_commodity": "43",
-              "dist_km": 306, "path": [3845, 3846, "…"]}]           // rank order (value, desc)
-}
-```
-
-* **Zones**: Alaska and Hawaii are dropped (115 zones remain). The parts of one CFS area split by a state line
-  (same CSA/CBSA code) are **merged** into one zone: `id` = its lowest FAF code, `faf` lists the parts. Member counties
-  come from the 2023 OMB delineation (CSA or CBSA code within the part's state; Knoxville's 2017 CSA 314 is today's 315);
-  a rest-of-state zone holds the state's other counties. Each cities.json city joins the zone holding most of its
-  member counties. `anchor` = the biggest city's banner cell, or (no city) the land cell nearest the middle of the
-  zone's cells; `null` only if neither exists.
-* **Routes**: only flows between FAF parts in **different states** count, the two zones may share no state, and their
-  anchors must be ≥ 250 km apart; both directions are summed; the 40 largest by value are kept. `modes` are value
-  shares (sum to 1). `top_commodity` is the largest SCTG2 by value among each part pair's top 5. `path` is a chain of
-  neighbouring cells from `a`'s anchor to `b`'s along the cheapest road links (Interstate < major < rail < cross-country
-  < water steps): a drawing aid, not data (FAF assigns no route).
-* Values are FAF model estimates in **million current dollars** (`value_musd`) and **thousand short tons** (`tons_k`), as
-  FAF publishes them; say so in the UI. Pipeline-dominated routes (crude, gas) are real and should get their own style.
-
-### military.json (eager)
-
-Built by `pipeline/build/military.py` from `mirta` (`sources/mirta.py`), `dmdc_personnel` (`sources/dmdc.py`),
-`oldcc_spending` (`sources/oldcc.py`) and `acs_5yr`. About 280 kB (mostly installations).
-
-```jsonc
-{
-  "version": 1,
-  "vintage": {"installations": "DoD MIRTA FY2025 (layer edited …)", "personnel": "DMDC, as of September 30, 2026",
-              "spending": "OLDCC FY2024", "acs": "ACS 2024 5-year"},
-  "sources": ["mirta", "dmdc_personnel", "oldcc_spending", "acs_5yr"],
-  "rule": "A metro gets an Encampment when …",           // the Encampment rule, quotable as is
-  "rules": {"tier": "…", "ranges": "…", "encampment": "…", "installations": "…",   // every selection rule as text
-            "names": "…"},                       // the 2025 Army renames applied to MIRTA names, with the source URL
-  "flagships": ["Naval Station Norfolk", …],             // the curated flagship list (names as in MIRTA)
-  "caveats": "…",                                         // show where installation/personnel numbers appear
-  "components": [{"id": "army", "name": "Army", "codes": ["usa"]}, {"id": "navy"}, {"id": "air_force"}, {"id": "marines"},
-                 {"id": "army_reserve"}, {"id": "navy_reserve"}, {"id": "air_force_reserve"}, {"id": "marine_reserve"},
-                 {"id": "army_guard"}, {"id": "air_guard"}, {"id": "other"}],   // Space Force sites are filed as air_force
-  "installations": [{"id": "fort-bragg-usa", "name": "Fort Bragg", "component": "army", "joint": false,
-                     "name_mirta": "Fort Cavazos",          // optional: only when `name` differs (see rules.names);
-                                                           // ids keep the MIRTA spelling (fort-cavazos-usa = Fort Hood)
-                     "status": "act|semi|care",           // closed (clsd) and excess (excs) sites are left out
-                     "tier": "major|base|site",            // rules.tier: by boundary area / component, never headcount
-                     "curated": false,                     // true: a flagship base made 'major' by the published list
-                     "area_km2": 628.4 | null,             // null: MIRTA has no boundary for the site (incl. folded parts)
-                     "parts": ["NNSY St Helena", …],       // optional: small parcels folded into this installation
-                     "components": ["air_force", "marines"],   // optional: when the folded parts span components
-                     "cells": [..] | null,                 // hexes whose centre the boundary covers (boundaries >= 200 km²)
-                     "x": …, "y": …, "cell": …, "county": "37051" | null, "cbsa": "22180" | null,
-                     "state": "NC",                        // where the point lies (county, else hex owner)
-                     "state_filed": "NC"}],                // the state MIRTA files it under (UTTR: NV)
-                                                           // sorted major → base → site, then by area
-  "ranges": [{"id": "nevada-test-and-training-range-usaf", "name": "Nevada Test and Training Range",
-              "component": "air_force", "area_km2": 11702.8, "cells": [..],   // never empty (see rules.ranges)
-              "state": "NV",                  // its installation's point state when mapped (Fort Bliss: TX), else hex_state
-              "hex_state": "NV",              // the state holding most of its hexes (Fort Bliss: NM)
-              "installation": "…" | null, "name_mirta": "…",   // name_mirta optional, as for installations
-              "components": ["air_force", "marines"]}],   // optional; the 30 largest boundaries: restricted ground
-  "states": {"NC": {                                       // postal abbr; 50 states, DC and PR (no data → null)
-    "personnel": {"active": {"army": …, "navy": …, "marines": …, "air_force": …, "space_force": …, "coast_guard": …, "total": …},
-                  "guard_reserve": {"army_guard": …, "army_reserve": …, "navy_reserve": …, "marine_reserve": …,
-                                    "air_guard": …, "air_force_reserve": …, "coast_guard_reserve": …, "total": …},
-                  "civilian": {"army": …, "navy": …, "marines": …, "air_force": …, "defense_wide": …, "total": …},
-                  "total": …} | null,                     // DMDC, by duty state
-    "spending": {"total": 1.2e10, "contracts": …, "grants": …, "payroll": …,          // OLDCC, US dollars
-                 "payroll_parts": {"civilian": …, "active_duty": …, "guard_reserve": …},
-                 "pct_gdp": 0.021, "per_resident": 1150, "personnel": …,              // OLDCC's own personnel count
-                 "top_counties": [{"name": "Onslow", "county": "37133" | null, "contracts": …}],   // top 10, OLDCC names
-                 "top_vendors": [{"name": "Austal", "contracts": …}]} | null}},       // top 5 contractors
-  "national": {"personnel": {…same shape…}, "personnel_scope": "50 states, DC and US territories …",
-               "spending": {"total": …, "contracts": …, "grants": …, "payroll": …, "pct_gdp": …, "per_resident": …,
-                            "scope": "50 states and DC"},
-               "veterans": 16900000, "armed_forces_resident": 1100000, "acs_scope": "…"},   // ACS 5-year, 50 states + DC
-  "cities": {"22180": {"tier": "garrison|fortress", "armed_forces": 36721, "share": 0.1212, "naval": false,
-                       "installations": ["fort-bragg-usa"],   // up to 8 ids, largest first
-                       "installation_count": 1}}             // only cities that pass the Encampment rule
-}
-```
-
-* Tiers: `major` = active-duty (or other DoD) boundary ≥ 100 km², or one of the curated `flagships` (large bases on
-  small land: Naval Station Norfolk, Naval Base San Diego, Wright-Patterson …; `curated: true`). Guard and Reserve
-  sites are never `major` (`base` from 10 km², else `site`). Other active-duty sites are `base` from 1 km², else `site`.
-  Parcels under 1 km² sharing a hex and component with a larger installation are folded into the nearest one
-  (`parts`); the two Barry M. Goldwater Range halves (Air Force, Marine Corps) are one installation and one range.
-* Encampment (cities): (a) an active non-Guard installation of tier `major` or `base` in one of the metro's member
-  counties, or a range covering one of its hexes, **and** (b) ACS armed forces (`B23025_006`, by residence, summed over
-  member counties) ≥ 1% of the 16+ population, or ≥ 2,000 **and** ≥ 0.3%: `fortress` at ≥ 3%, else `garrison`.
-  `naval` when the qualifying Navy and Marine installations outweigh the Army and Air Force ones, a `major` counting 4
-  and a `base` 1 (so a cluster of small Navy parcels does not make Washington naval). New York and Detroit do not
-  qualify; the smallest qualifying shares are about 0.3% (Tampa, Kansas City, Providence).
-* Installation-level headcounts are not published; never invent them. Veterans and armed forces by county live in
-  counties.json (`veterans`, `armed_forces`), not here.
-* `top_counties[].county` is null where OLDCC's county name does not match one on the map (Connecticut: OLDCC uses the
-  old counties, the map the 2022 planning regions; Alaska and Hawaii are not on the map). Contract dollars are by place
-  of performance, not where bases are.
-* Not on the map: sites outside the lower 48 and a few island sites with no US land hex within two rings (Key West,
-  San Clemente and San Nicolas Islands).
-
 ### wonders.json (eager)
 
 Built by `pipeline/build/wonders.py` from `nps_boundaries` (`sources/nps.py`), `nps_visits`, `ipeds`, `herd`
@@ -929,161 +699,11 @@ Built by `pipeline/build/wonders.py` from `nps_boundaries` (`sources/nps.py`), `
   (Hoover Dam was dropped for Golden Spike because Lake Mead NRA is a park-unit wonder). Statue of Liberty: NPS files it under NJ,
   but Liberty Island is part of New York County, so `state` "NY", `county` "36061" with a `state_note`.
 
-### disasters.json (lazy)
-
-Built by `pipeline/build/disasters.py` from the sources `fema_declarations` (`pipeline/sources/openfema.py`) and
-`noaa_billions` (`pipeline/sources/noaa_billion.py`). About 160 kB.
-
-```jsonc
-{
-  "version": 1, "sources": ["fema_declarations", "noaa_billions"],
-  "vintage": {"fema": "OpenFEMA declarations as of 2026-11-25", "noaa": "NOAA NCEI billion-dollar disasters 1980–2024 (final release)"},
-  "fema": {
-    "window": ["2000-01-01", "2026-11-25"], "as_of": "2026-11-25",     // as_of = the day the declarations were fetched
-    "rule": "Distinct major-disaster (DR) declarations naming the county …",   // full text, quote it in the UI
-    "types": [{"id": "hurricane", "name": "Hurricanes & tropical storms", "incident_types": ["Hurricane", "Tropical Storm", "Tropical Depression", "Typhoon"]},
-              {"id": "flood", …}, {"id": "fire", …}, {"id": "severe_storm", …}, {"id": "winter", …},
-              {"id": "other", "incident_types": []}],          // other = every FEMA incidentType not listed above
-    "counties": {"columns": ["geoid", "total", "hurricane", "flood", "fire", "severe_storm", "winter", "other", "last_date"],
-                 "rows": [["01001", 14, 3, 2, 0, 8, 1, 0, "2025-04-02"]]},   // world.json counties order; 0 = none declared; last_date null if none
-    "states": {"TX": {"total": 120, "statewide": 3, "by_type": {"hurricane": 30, "...": 0}}},   // every DR disaster in the state (incl. AK, HI, territories)
-    "recent_days": 365,
-    "recent": [{"disaster": 4870, "type": "hurricane", "incident_type": "Hurricane", "title": "Severe Storms And Flooding",
-                "date": "2026-10-02", "state": "FL", "counties": ["12086"], "statewide": false, "areas": 1}]
-                // declared within recent_days of as_of, newest first; counties = map GEOIDs only (CT mapped to regions),
-                // areas = FEMA's designated-county count (also counts areas off the map, e.g. Alaska or Puerto Rico)
-  },
-  "noaa": {
-    "years": [1980, 2024], "final": true, "unit": "USD, CPI-adjusted", "rule": "…",
-    "types": [{"id": "drought", "name": "Drought"}, {"id": "flooding"}, {"id": "freeze"}, {"id": "severe_storm"},
-              {"id": "tropical_cyclone"}, {"id": "wildfire"}, {"id": "winter_storm"}],
-    "states": {"TX": {"count": {"drought": 20, "...": 0}, "cost_usd": {"drought": 4.4e10, "...": 0}}},   // incl. AK, HI, PR, VI, GU
-    "national": {"events": 403, "cost_usd": 2.92e12, "deaths": 16000,
-                 "by_year": [{"year": 1980, "events": 3, "cost_usd": …}],      // from the national event list
-                 "costliest": [{"name": "Hurricane Katrina (August 2005)", "type": "Tropical Cyclone", "begin": "2005-08-25",
-                                "cost_usd": 2.0e11, "deaths": 1833}]}          // top 10 by CPI-adjusted cost
-  }
-}
-```
-
-NOAA events span many states: never add state costs together into a national figure (use `national`). The shared
-helper `disasters.county_declarations(fema_interim, geoids)` gives the per-county counts used by the `disasters` lens,
-the counties.json column and this file, so the three always agree.
-
 ## sources.json
 
 A list of `{id, title, publisher, homepage, license, description, used_for, vintage, files: [{file, url, retrieved, sha256, bytes}]}`.
 `files` lists only files the latest `process()` used (`_files`), or every manifest entry if the source didn't say. A file
 saved by `download_prefix()` has a `partial` note in the manifest, and its `sha256`/`bytes` describe the saved part.
-
-## Browser module boundaries (web/js)
-
-* `world.js`: `prepareWorld(world, cities, extras) → w` with `w.grid`, `w.raw`, `w.stateColor[]`, `w.cityByCell: Map<cell, city>`;
-  `applyLens(w, lens, band = null)` sets `w.colors`/`w.rgb`; exports `WATER = -1`, `FOREIGN = -2`.
-* `camera.js`: `Camera` with `fit()`, `toScreen()`, `toWorld()`, `zoomAt()`, `panBy()`, `centerOn()`, `flyTo(x, y, scale, ms)`,
-  `step(dt) → bool stillMoving`, `view()`.
-* `render/*`: map drawing and banners. `main.js` owns input, state and wiring. `ui/*` owns DOM panels.
-* The `state` object (owned by `main.js`, read by `render/*`): `cities`, `lens` (a lenses.json lens or null = terrain),
-  `band` (`[t0, t1]` in normalised lens units 0..1, or null: cells outside are dimmed, see `applyLens`), `hoverCell`,
-  `selectedCity` (a city object or null), `selectedState` (a state index, abbr, fips or `{index|abbr|fips}`, or null;
-  resolved with `world.js` `stateIndex(w, ref)`), `showResources`.
-* `render/snapshot.js`: `renderToCanvas(target, cam, w, state, nation, opts) → {cam, hits}` draws a full frame off-screen
-  (share images, OG cards) without touching the on-screen cache. `target` is a canvas, OffscreenCanvas or 2D context;
-  `opts`: `banners = true`, `overlay = true`, `dpr = 1`, `fit = "contain"|"cover"|"same"`, or an explicit `scale`, `x`, `y`.
-
-## Browser extension API (window.__app; main.js "extension API", app/api.js)
-
-Extensions live in `web/js/ext/<name>/index.js` and export `install(app)`; `ext/index.js` loads `cityView`, `advisors` and
-`layers` (roads, rail, forts, ports, airports, wonders and trade routes). The API:
-
-**Data.**
-* `app.data.<name>`: the core files (`world`, `cities`, `states`, `nation`, `lenses`, `resources`, `sources`) are loaded
-  before anything runs. Optional files: `undefined` until loaded, `null` when missing (404) or invalid.
-* `app.loadData(name) → Promise<data | null>`: loads `data/<name>.json` once (cached promise; later calls return the same
-  promise) and sets `app.data[name]`. Emits `"data"` `{name, data}` when it arrives. `infrastructure`, `military`,
-  `wonders`, `trade` are requested automatically right after the first frame; `citizens`, `districts`, `disasters` (and
-  `counties`) only when something calls `loadData`. `app.loadCounties()` = `app.loadData("counties")`.
-
-**Static map layers** (art that belongs in the cached map, drawn once per cache render):
-
-```js
-const off = app.registerStaticLayer({
-  id: "roads",                 // unique; registering the same id again replaces the layer
-  z: 55,                       // where it draws among the built-in steps (app.layerZ / render/map.js Z)
-  draw(ctx, vp, w, o) {},      // required. ctx starts in world km (saved/restored around the call)
-  visible() { return on; },    // optional; false = not drawn, not hit-tested (part of the cache key)
-  sig() { return "v1"; },      // optional; any string that changes when the art must re-render (cache key)
-  minRpx: 6, maxRpx: Infinity, // optional zoom range in hex radius css px (drawn when minRpx <= Rpx < maxRpx)
-  hit(xKm, yKm, Rpx) { return item | null; },   // optional hover / click test, pointer in world km
-  tooltip(item) { return "<b>html</b>" | {text: "plain"} | null; },  // optional; a string is HTML: escape data yourself
-  click(item, ev) { return true; },             // optional; true consumes the click (see below)
-  warm(ctx, vp, w, o) {},      // optional; paint sprites for vp's zoom in idle time (stamps may land anywhere)
-  snapshot: true,              // default true: drawn into share images too
-});
-off();   // or app.unregisterStaticLayer("roads" | layer)
-```
-
-* `o` = `{Rpx, s, dpr, lod, lens, selectedCity, showResources, snapshot, app, cells, range: {r0, r1, c0, c1},
-  world(), screen(), toScreen(x, y) → [css px]}`. `cells` are the visible cell indices; `o.screen()` switches ctx to
-  screen css px of the cache canvas (use `o.toScreen`), `o.world()` back. Use sprites (`render/art/sprites.js`
-  getSprite/drawSprite) for anything richer than a few paths.
-* Built-in z steps: `WATER 10`, `LAND 20` (land tiles), `GRID 30`, `GLYPHS 40` (terrain), `RIVERS_BORDERS 50`, `CITIES 60`
-  (city tiles), `FOG 70` (edge mist), `RESOURCES 80` (screen-space icons), `LABELS 90` (state names). A layer with z
-  between two steps draws after the lower one; equal to a step = right after it. Suggested slots: 45 terrain
-  improvements, **55 roads and rail**, 58 restricted ground / protected land hatching, **65 sites** (ports, airports,
-  forts, wonders, plaques), **85 trade routes** (above resources, under state names).
-* The cache key includes every layer's id, `visible()` and `sig()`, so toggling or restyling re-renders the cache and
-  nothing else does. Errors in `draw`/`hit`/`sig`/... are logged once per layer and the layer is skipped.
-* **Performance**: nothing may animate continuously (an idle map draws no frames); keep each layer under ~3 ms per cache
-  render at typical zooms (time it with `drawStatic(..., {layers: app.staticLayers(), timings: T})`: it reports
-  `layer:<id>`); precompute geometry once (not per draw); cull to `vp`.
-* `app.staticLayers()` lists the registered layers; `app.hitLayer(mx, my)` (screen css px) → `{layer: id, item} | null`.
-
-**Hover and click.** The hover tooltip asks the layers (highest z first, only those drawn at the current zoom) after the
-city banners: the first non-null `hit()` wins and its `tooltip(item)` is shown (the cell tooltip otherwise). The
-`"hover"` event payload is `{cell, city, resource, x, y, layer, item}` (`layer` = id or null). A click builds
-`ev = {cell, city, resource, state, x, y, pointerType, layer, item}`; outside a mode the layer's `click(item, ev)` goes
-first (true consumes it), then the `"mapclick"` handlers, then the default (select city/state). While a mode is active
-(City View, advisors) the `"mapclick"` handlers go first and the layer's `click` only after them.
-
-**Map toggles.** `app.ui.addMapToggle({id, label, icon, get() → bool, set(on), title?, default?}) → remove()`: a switch
-in the "Map" menu next to the Resources toggle in the lens dock (one button + a small menu, so it fits phones). `set` is
-yours (flip the state your layer's `visible()` reads); main redraws. The hash key `layers` lists the switches that are on
-(`#layers=roads,rail,military`, `layers=none`) and is written only while some switch differs from its default; switches
-added after load are set from it, and ids whose extension has not loaded yet stay in the URL. `app.ui.mapToggles()` →
-`[{id, label, on}]`. `app.ui.setMapToggle(id, on) → bool` switches one from code exactly as the menu would (redraw,
-hash), e.g. an advisor's "show roads, rail and forts" button; false if no toggle has that id (yet).
-
-**URL.** Core keys: `lens`, `city` (CBSA id), `state`, `at`, plus extension keys (`advisor`, `layers`, ...).
-* `#state=` accepts a FIPS code (`48`, `6`), a postal code (`TX`, `tx`) or a state name; a link keeps the form it
-  was opened with.
-* `at=x,y,z`: `x`, `y` = the map-km point at the centre of the screen (rounded), and `z` = **log2(camera scale ÷
-  home-fit scale)**, the zoom relative to the "whole country fits" view: `0` = home framing, `1` = twice as close,
-  negative = zoomed out past it. It is relative so a link frames the same area on any screen size; it is *not* the
-  absolute scale (css px per km) that `app.flyTo(x, y, scale)` and `camera.scale` use. Convert with
-  `scale = fitScale × 2^z`. `at` is written only once the user (or an extension) has moved the camera.
-* When the hash is written: during a fly-to the link names the **destination** right away (within one 350 ms debounce
-  of the flight starting); after a pan or wheel zoom it catches up 350 ms after the camera settles; `app.setMode`
-  writes it on the next task. Lens, selection and mode changes push a history entry (Back undoes them); camera moves
-  replace the current one. `app.hash.flush()` writes immediately (Share calls it before copying).
-
-**Optional state and debug handles** (not data contracts; don't rely on them from other extensions without asking):
-* `state.cityBadges`: an optional `Map<city id, {label, color: "#rrggbb"}>` that `render/banners.js` reads to draw a
-  city-type tab on banners that show their yield row. Filled by `ext/cityView` from districts.json; absent = no tabs.
-* `app.cityView.model`: read-only getter on the City View's current model (debugging).
-* `app.mapArt = {model, on, layers}`: added by `ext/layers` for debugging. `model` holds `installations`, `ports`,
-  `airports`, `wonders`, each item `{data (the json row), cell, x, y}`. The layers' hit items have the shape
-  `{kind: "fort"|"range"|"port"|"airport"|"wonder"|"route", data}` (route items: `data.route` with `a`/`b`); the
-  advisors rely on that shape for map-to-dashboard links, so keep it.
-
-**Who reads which fields.** The advisors read every counties.json column after `cell`, military.json `states`, districts.json
-`cities` and `counties`, and citizens.json `cities`; the City View reads citizens.json, districts.json, military.json
-`cities`, trade.json zones and infrastructure.json `cbsa`. Update `web/js/ext/advisors` and `web/js/ext/cityView`
-when renaming a field in those files.
-
-**Lenses.** Legend ticks print numbers only (plus short units: %, $, min, /km²); a longer `unit` is printed once under
-the ticks, so keep `unit` a plain phrase ("adherents per 100 residents"), not part of the number. `lens.note` is shown in the legend; `format: "category"` lenses get a swatch legend (see lenses.json).
-
 
 ## Spain: infrastructure.json, resources.json, wonders.json (F3)
 
@@ -1127,7 +747,7 @@ while the layer is on and the tab is visible, one request at a time, and keeps t
 
 ### Weather (AEMET)
 
-Optional layer "Tiempo hoy (AEMET)" (`web/js/ext/weather/`, off by default, `layers=weather` in the hash). The page
+Optional layer "Tiempo hoy (AEMET)" of the main map (`web/home/home.js`, key `weather`, off by default, `#ly=weather` in the hash). The page
 reads the same relay as the live layers (`liveUrl()`), polls `/weather` every 30 min and on enable (only while the layer is
 on and the tab is visible, one request at a time) and keeps the last data on error ("sin datos de AEMET ahora").
 
@@ -1381,21 +1001,14 @@ an inset frame and for an inset-region point outside its frame. `tests/test_proj
 
 ## Spain: housing, migration and safety lenses; transparency files
 
-**New lens ids** (`lenses.json`, groups `housing` (Vivienda), `people`, `safety` (Seguridad); built by `lenses.py`; each
-lens is a ratio of weighted municipal sums per hex, null below COVERAGE_MIN = 0.9 of the hex population, never 0):
-`non_primary_homes` (% of dwellings, Censo 2021), `tourist_homes` (% of dwellings, INE experimental, latest period
-`tourist_period`), `tourist_beds` (per 100 inhabitants), `housing_density` (dwellings/km2), `immigration` (arrivals from
-abroad per 1,000 inhabitants a year), `foreign_change` (foreign nationality 2021-2026), `born_abroad` (% of population),
-`crime` (infracciones penales per 1,000, latest Balance closing) and `burglary` (burglaries in dwellings per 1,000). The
-`foreign` lens now reads INE 65032. Crime and burglary only exist for the 427 municipalities Interior publishes, so only
-hexes where those towns hold at least 90 % of the population have a value (137 of 1,949).
+Crime and burglary only exist for the 427 municipalities Interior publishes.
 `counties.json` adds the columns `dwellings_total`, `non_primary`, `tourist`, `born_abroad`, `immigration`, `crime_rate`
 (null = no data).
 
-### Registered unemployment (SEPE): lens `unemployment`, counties column, front-page indicator
+### Registered unemployment (SEPE): counties column, front-page indicator
 
-Sources `sepe_paro` (`pipeline/sources/sepe_paro.py`) and `ine_age` (`pipeline/sources/ine_age.py`); the lens is built by
-`lenses.py`, the column by `explorer.py`, the indicator by `simple.py`.
+Sources `sepe_paro` (`pipeline/sources/sepe_paro.py`) and `ine_age` (`pipeline/sources/ine_age.py`); the column is built by
+`explorer.py`, the indicator by `simple.py`.
 
 - `sepe_paro`: the SEPE open-data CSV "Paro registrado por municipios", one file per year
   (`https://sede.sepe.gob.es/es/portaltrabaja/resources/sede/datos_abiertos/datos/Paro_por_municipios_<year>_csv.csv`,
@@ -1419,24 +1032,20 @@ Sources `sepe_paro` (`pipeline/sources/sepe_paro.py`) and `ine_age` (`pipeline/s
   {"pop", "pop_15_64"}}}` for the latest period. The current table has five-year groups (INE publishes single-year ages by municipality only up to 2022, table
   33859), so **16-64 cannot be built for the current year: the denominator is residents aged 15 to 64** (a third option
   beside the spec's 16-64 or total population; understates rates by about 1.7 % relative) (ten groups, 15-19 to 60-64; `null` if any group is missing). Population is on
-  1 January of the period, unemployment is of the SEPE month: two dates, as in the tourist lenses.
-- Lens `unemployment` ("Paro registrado", group `prosperity`, icon `l-income`, `pct`, `higher_is: bad`, source `sepe_paro`): hex value =
-  sum(f x unemployed) / sum(f x residents 15-64) over the municipalities of the hex with both numbers, null below
-  COVERAGE_MIN = 0.9 of the hex population (so hexes made of small towns under secrecy have no value). Fraction 0..1.
-  The description carries the SEPE month and the population year; `lenses.json` attribution adds the SEPE credit.
+  1 January of the period, unemployment is of the SEPE month: two dates.
 - `counties.json`: last column `unemployment` (fraction 0..1, 4 decimals; `null` = secret `<5` or no 15-64 population).
 - `simple.json`: indicator 15 (`mayor_pay` stays last), `unemployment` (`pct`, 1 decimal everywhere, `higher_is: "bad"`, icon 💼): `year` is
   the year of the SEPE month, `label` and `source` name the month ("Paro registrado (octubre de 2026)"); `meta.years.unemployment`
   is the year and `meta.unemployment_month` is `"2026-10"`. Province and nation values are population-weighted means of the
   municipal rates (as for `crime_rate`); `null` municipalities are left out.
 - `check`: the national registered rate (sum of unemployed over residents 15-64, municipalities with both) must be 5 to 15 %
-  (FAIL), no municipality above 60 % (FAIL), municipalities with a value at least 60 % (WARN), and the lens must cite the SEPE
+  (FAIL), no municipality above 60 % (FAIL), municipalities with a value at least 60 % (WARN), and the front-page indicator must cite the SEPE
   and table 68535.
 
 ### hospitales.json (Catálogo Nacional de Hospitales 2025)
 
 Source `sanidad_cnh` (`pipeline/sources/sanidad_cnh.py`, `CNH_2025.xlsx`, sheet "DIRECTORIO DE HOSPITALES"); builder
-`pipeline/build/hospitales.py` (needs `simple.json`); it also writes the interim `_hospitales` that `lenses.py` reads.
+`pipeline/build/hospitales.py` (needs `simple.json`); it also writes the interim `_hospitales`.
 Licence: aviso legal of the Ministerio de Sanidad (reuse, commercial or not; do not distort the content; cite the source; give
 the date of the last update). Attribution: "Origen de los datos: Ministerio de Sanidad, Catálogo Nacional de Hospitales 2025
 (hospitales en funcionamiento a 31 de diciembre de 2024; fichero actualizado el 2025-10-28)". Only the name of the institution,
@@ -1456,11 +1065,6 @@ centre ids are dropped when the xlsx is read.
   GENERAL hospital (class "general", C11) of at least 1 bed; `[0, i]` when it has one (`i` = its general hospital with most beds).
   Mental-health, long-stay and other specialised centres are not "the nearest hospital". A straight line: no sea, roads or
   travel time.
-- Lenses (`lenses.json`, group `people`, source `sanidad_cnh`): `hospital_beds` ("Camas de hospital por 1.000 habitantes",
-  `float`, `higher_is: good`; beds of the municipalities' hospitals over population, area-weighted like the other municipal sums,
-  a municipality without hospital is a real 0) and `hospital_distance` ("Distancia al hospital más cercano", km,
-  `higher_is: bad`; population-weighted mean of `nearest` km). Both cover every hex; both count all hospitals, private and
-  long-stay included.
 - `check`: 800 to 900 hospitals, file under 400 kB, every `m` known, `nearest` for all municipalities, beds > 0 for 95 % or
   more, no string that looks like a phone or an e-mail, `privacy_violations` clean.
 
@@ -2416,81 +2020,22 @@ Library `pipeline/sources/ine_sections.py` (not part of the national build; help
 - Only aggregates per section / district / municipality; nothing about persons.
 - The `IneSections` source class is not auto-registered (the national `sources.json` would gain an entry); register by setting `info = INFO` on the class.
 
-### PLACSP and DIR3 (town-hall procurement lenses)
-
-Two sources feed three lenses of group `prosperity` (`contracts_awarded_pc`, `contracts_single_bid`,
-`contracts_negotiated`; built by `lenses.py`, REQUIRES `placsp`). AGGREGATES ONLY: nothing about who won a contract is read,
-kept or written (no winner, no NIF of a winner, no tender title, no body name, no link).
-
-`data/interim/dir3_eell.json` (source `dir3_eell`, DIR3 "Listado Unidades EELL", Agencia Estatal de Administracion Digital,
-Ley 37/2007 with attribution): `{"by_code": {DIR3 unit code: INE}, "by_nif": {NIF: INE}, "stats"}`. Only units whose root
-unit is a town hall (`L01` + 5-digit INE + 1 check character) and whose entity type is AY (ayuntamiento and its internal
-units) or OA (organismo autonomo) and whose NIF is not a company, foundation or association one (first letter in
-`PRIVATE_FORM_LETTERS` = A B C D E F G H J N R U V W; the official table files many companies and foundations as AY/OA);
-municipal companies, foundations, consortia and entidades locales menores are left out (other legal persons). `placsp.Resolver`
-applies the same NIF-letter rule to the body of a lot on every route, so `own` and `chain` do not count companies either. A NIF that points to two municipalities is dropped. Names and contacts are discarded at read time.
-
-`data/interim/placsp.json` (source `placsp`; process after `dir3_eell`): `{"vintage": "2025", "downloaded",
-"municipalities": {ine: {tenders, lots, amount_eur, lots_with_offers, lots_single_bid_all, lots_competitive, lots_single_bid,
-lots_negotiated, amount_negotiated_eur, by_via: {own|chain|dir3|nif: {lots, amount_eur}}}}, "stats": {...}, "note"}`. Numbers
-only. The PLACSP yearly ZIPs (perfiles del contratante and aggregated regional platforms, both without minor contracts) are
-streamed without extracting. `PLACSP_SAMPLE=N` processes every k-th member (a test run; the lens builder refuses it:
-`stats.members_sampled` must be `"all"`). `files` cites both ZIPs (hashes written to `data/raw/placsp/manifest.json`).
-
-*Scope.* A body belongs to municipality X when (in this order) its own DIR3 is the town hall `L01`+X (`own`), ANY body of its
-`ParentLocatedParty` chain carries such a DIR3 (`chain`: districts and organismos autonomos), its own DIR3 is a unit of X in
-`dir3_eell` (`dir3`), or its NIF is a NIF of X or of one of its units in `dir3_eell` (`nif`: the only route for platforms that
-publish without DIR3). Never by name. Municipal companies, foundations and consortia do not count (lens wording:
-"ayuntamientos y sus organismos autonomos"). Awarded = TenderResultCode 2, 8 or 9 with AwardDate in 2025; only the latest
-version of each entry; a tender on both platforms under the same (body, ContractFolderID) once; a lot once (several
-TenderResult rows of a lot: the last row wins, except that an awarded last row with amount 0 or none takes the amount of the
-last earlier awarded row of the same year with amount > 0; rule `lot_results` in `placsp.py`). Amounts are
-`TaxExclusiveAmount`, so they are awarded amounts without VAT (a multi-year contract counts fully in the year it is awarded;
-minor contracts are not in the source): the lens says "importe adjudicado", never "gasto".
-
-*Single bid.* Denominator = lots with offers known, procedure in {1 open, 2 restricted, 4 negotiated with publicity, 5
-competitive dialogue, 8 design contest, 9 simplified open, 10 innovation partnership, 13 tender with negotiation} AND
-ContractingSystemCode not 3 or 4 (based on a framework agreement or on a dynamic purchasing system). Left out: procedures 7
-(derived from a framework agreement), 11 (derived from an innovation partnership), 12 (based on a dynamic purchasing
-system), 3 (negotiated without publicity, its own lens), 100 (own internal rules), 999 (other) and any other code; list names
-`SyndicationTenderingProcessCode-2.07` and `ContractingSystemTypeCode-2.08`, meanings in the `placsp.py` docstring.
-`lots_single_bid_all` / `lots_with_offers` keep the unfiltered figure only to show the artefact.
-
-*Aggregated platforms.* Only `AwardDate` gives the award year, and no awarded row of the aggregated regional platforms ZIP
-has one, so in 2025 it adds 0 lots (all come from the perfiles ZIP). Besides Navarra, this leaves out the Galician
-municipalities (about 60 with lots under a formalisation-date fallback) and the Catalan and Basque feeds. The formalisation
-date (`Contract/IssueDate`) is not used as a fallback: it is another date. Lens descriptions say so.
-
-*Framework agreements.* `amount_eur` sums the awarded amount of lots that establish a framework agreement or a dynamic purchasing
-system (`ContractingSystemCode` 1, 2; code 1 is about 4 % of the amount) and also of the contracts based on them (code 3, about 3.5 %).
-The framework amount is usually a ceiling the call-offs spend, so the sum can count the same money twice. Not excluded; the
-`contracts_awarded_pc` description and note say it.
-
-*Coverage of fix 3 (NIF -> municipality).* Navarra: the platform's body id (`ID_OC_PLAT`) is the body's NIF and is looked up in the DIR3 table (exact match only), but its awards carry no AwardDate, so none counts as awarded in 2025: no data. Cataluna and Pais Vasco: their platforms publish bodies with only an internal id (`ID_OC_PLAT` like `24446_25084_25090`), no NIF and no DIR3, and no official table was found that maps those ids to a municipality (DIR3 EELL, datos.gob.es and the regional catalogues were tried); they stay "sin dato" and the lens descriptions say so. Names are never matched.
-
-*Lenses.* Each municipality is spread over the hexes by area (as the INE lenses); a hex shows a value only if municipalities
-with a procurement record hold at least 90 % of its population. `contracts_awarded_pc` = sum of `amount_eur` / population
-(eur per inhabitant, format `eur`). `contracts_single_bid` = `lots_single_bid` / `lots_competitive`; `contracts_negotiated` =
-`lots_negotiated` / `lots` (share of lots, not of amount). The two shares are null in a hex whose weighted denominator is
-below `MIN_LOTS` = 10 lots. A municipality without a record is "no data", never 0. `check.procurement_lens_violations` (run by
-`check_lenses` and by the tests) allows only fixed texts, a colour ramp, a numeric domain and numeric-or-null values.
-
 ## City scopes (the same map at city scale)
 
-`python -m pipeline city <scope id>|all` (`pipeline/build/city.py`, scopes defined as data in `pipeline/scopes.py`) writes
-`web/data/city/<scope id>/{world,cities,nation,lenses,states,sources,projection}.json` and `web/data/city/index.json`. It is NOT
-part of `pipeline build` / `all` (the module has no `REQUIRES` / `PRODUCES` / `build()`), so the national files never change.
-The hex city maps were drawn by the strategy map (`estrategia.html?scope=<id>`), removed on 13-12-2026; only `city/sevilla/world.json` is still read by a page (Vista 3D). The main UI has census sections at `./#m=<code>&sec=1` for Sevilla, Madrid, Barcelona and València. Every file has the same contract as its national namesake; differences:
+`python -m pipeline city <scope id>|all` (`pipeline/build/city.py`, scopes defined as data in `pipeline/scopes.py`) writes ONLY
+`web/data/city/<scope id>/world.json` and `web/data/city/<scope id>/projection.json`. It is NOT part of `pipeline build` / `all`
+(the module has no `REQUIRES` / `PRODUCES` / `build()`), so the national files never change. Only the scope `sevilla` is published;
+`web/vista3d/vista3d.js` (Vista 3D) reads `city/sevilla/world.json`. The hex city maps of the old strategy map web app were removed on
+13-12-2026. The main UI has census sections at `./#m=<code>&sec=1` for Sevilla, Madrid, Barcelona and València.
 
-* **`index.json`**: `{"scopes": [{"id", "name", "kind": "municipality"|"urban_area", "city": "ES001F", "hex_km", "population", "title"}]}`.
 * **Scopes**: `madrid` (municipality 28079, hex radius 0.3 km, states = 21 districts, CUDIS) and `madrid-auf` (urban area ES001F,
   about 240 municipalities, hex radius 1.2 km, states = municipalities). `counties` are census sections (CUSEC, 10 digits) in both.
 * **Sea**: a scope paints sea (`water` 1/2) only when the real coastline (Natural Earth 1:50m outline of Spain, without land borders) is within
   10 km of its population centre (`city.sea_possible`); otherwise every water body is a lake (`water` 3), however the river leaves the grid.
 * **Water in Andalusian scopes** (every municipality in INE province 04, 11, 14, 18, 21, 23, 29 or 41): the lattice points inside a polygon of
   the Junta de Andalucía DERA "Hidrografía" layer 03_02_MasaAgua (CC BY 4.0, IECA) count as WorldCover class 80, so narrow water such as the
-  Sevilla dock stays water. The source (`dera_hidrografia`) and its attribution are added to that scope's `sources.json` and attribution.
-* **Excluded cities**: `pipeline.scopes.EXCLUDED_CITIES` (Huesca) have no scope: not listed in `index.json`, not built.
+  Sevilla dock stays water.
+* **Excluded cities**: `pipeline.scopes.EXCLUDED_CITIES` (Huesca) have no scope and are not built.
 * **`world.json`**: the national keys, plus `scope` = `{id, kind, name, title, hex_km, levels: {state: {one, many}, county: {one, many}},
   note, city, population (INE, sum of the sections), hex_population (sum of the hexes), sections, census_year, adrh_year}` and `pop`
   (people allocated to each hex, 2 decimals; `null` outside the scope). `insets` is `[]`, there is no Canarias frame. `owner`: index
@@ -2503,35 +2048,14 @@ The hex city maps were drawn by the strategy map (`estrategia.html?scope=<id>`),
 * **Estimates**: a section's people are spread over its hexes in proportion to its built-up lattice points (ESA WorldCover class 50;
   all its points when it has fewer than 3). Nothing here is an INE count per hexagon. Conservation: the sum of `pop` equals the sum of
   the sections' census population (check fails above 0.1 %).
-* **`lenses.json`**: ids `density`, `income`, `poverty`, `age`, `elderly`, `under18`, `household`, `single_households`, `foreign`,
-  `born_abroad`, `tourist_share`, `tourist_places`, `forest`, `developed`; sources `ine_adrh`, `ine_census`, `ine_tourist`, `worldcover`.
-  `tourist_*` come from the INE experimental tourist-dwellings table (xlsx, joined by CUSEC; census-2021 sections): a section marked
-  "no tourist dwellings" is a real 0, one under statistical secrecy or absent from the file is `null`. An INE lens is `null` on a hex when the
-  sections holding under 90 % of its allocated people lack the value, and on hexes without built-up land (no people). Hexes with no
-  people therefore have no data for INE lenses (parks, farmland); `check` measures INE lenses against the populated land hexes.
-  **Sevilla only** (scope whose municipalities are exactly `41091`) adds group `mobility` ("Movilidad") with `bike_lanes` (metres of bike lane
-  per hex) and `bike_parking` (hoops, "aros", of the installed bike stands per hex), sources `ide_sevilla_carril_bici` and
-  `ide_sevilla_aparcabicis` (ide.SEVILLA, Ayuntamiento de Sevilla; attribution "Ayuntamiento de Sevilla, ide.SEVILLA"; layers read with the
-  reusable `pipeline/core/arcgis.py` FeatureServer reader: GeoJSON in EPSG:4326, pages of the server's `maxRecordCount` ordered by object id,
-  each page and the layer description cached under `data/raw/<source>/` with their sha256 and the layer's `editingInfo` dates in the manifest;
-  the number of features read must equal the layer's count). Lane length is real metres (a segment is cut into pieces of at most 2 m, each
-  given to the hex that holds its midpoint, the same `HexGrid.cell_at` the scene uses); every land hex has a value, 0 where there is none.
-  Licences as found on each item page: carril bici CC BY 4.0; aparcabicicletas label "CC BY 4.0" with a link to the CC BY 3.0 deed (both
-  attribution-only, recorded as found). Other scopes have neither lens. The layers are a library of the city scope, not registered sources.
-* **`cities.json`** = banners: districts (scope `madrid`) or municipalities of 50,000 inhabitants or more (`madrid-auf`).
-  `id` = CUDIS / CUMUN, `states` = `[index into world.states]`, `counties` = its CUSEC codes, `footprint` = its hexes, `cell` = the
-  owned hex nearest to the population-weighted centre (unique). `ranks` = `{"population": rank}`; `peers` = `[]`. Fields of the
-  national contract without a source here (`employed`, `jobs`, `yields`, `gdp`, `growth`, `pop_series`, ...) are `null`.
-* **`nation.json`**: `nation.name` = the scope title, `population` (INE), `income_per_person`, `land`; `yields` is `[]` and `industries`
-  `{}` (as in F0); the rest `null`. **`states.json`**: one entry per state in `world.states` order with `population` and
-  `income_per_person`; the rest `null`. **`sources.json`**: only `ine_sections`, `ine_adrh`, `ine_census` and `worldcover`.
 * **`projection.json`**: the national format with `main_albers = [lat0 - 0.5, lat0 + 0.5, lat0, lon0]` centred on the scope and
   `insets: []`; `web/js/geo/projection.js` works unchanged.
 * **Land cover**: `pipeline/sources/worldcover.py` `read_window(bbox)` reads the ~74 m overview (level 3 of the COG pyramid) limited to
   the TIFF tiles that touch the bbox (HTTP Range, cached in `data/raw/worldcover/city/`). If that fails the build falls back to the
-  smallest overview (~600 m) and `sources.json` says so.
-* **Checks** (`pipeline/check.py`, only when `web/data/city/` exists): files and keys, array lengths = grid size, index ranges,
-  population conservation, lens coverage (WARN below 60 %, FAIL below 30 %), files under 3 MB, and names that are plain place names.
+  smallest overview (~600 m).
+* **Checks** (`pipeline/check.py` `check_city_scopes`, only when `web/data/city/` exists): every folder of `city/` is a scope, and a stray
+  file in `city/` fails; `world.json` and `projection.json` keys, array lengths = grid size and index ranges; the population on the hexes
+  equals `world.scope.population` within 0.1 %; files under 3 MB; privacy: names only (every state and county name is a plain place name).
 
 ## Census sections inside the front page (web/data/secciones/)
 
@@ -2558,7 +2082,7 @@ Cities drawn: `CITIES` in the builder (Sevilla 41091, Madrid 28079, Barcelona 08
     same definition as the municipal density of `simple.json`).
   - `sections`: `[{"c": CUSEC (10 digits), "d": CUDIS (7 digits), "p": path, "pop": census population, "v": [one value per key | null]}]`.
     `null` = no value (never 0). Values are computed with the section terms of `pipeline/build/city.py` (`lens_specs`), so they mean
-    what the hex city maps show: income, age and poverty are weighted by the ADRH population, household size by households, foreign
+    the same as the city-scope hex values: income, age and poverty are weighted by the ADRH population, household size by households, foreign
     by the census population; density = `pop` / polygon area in km2 (equal-area Albers).
   - `city`: one value per key for the whole municipality, taken from the municipal row of `simple.json` (`meta.city_from` lists the keys; a
     key missing there falls back to the population-weighted sections). Not the sections' mean: INE censors the section values (below), so
