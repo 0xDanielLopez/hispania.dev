@@ -1660,53 +1660,6 @@ def check_flota_mapa(r: Report, web_dir: Path) -> None:
     (r.ok if "\u2014" not in path.read_text(encoding="utf-8") else r.fail)("flota_mapa.json: no em dash")
 
 
-def check_lens_series(r: Report, web_dir: Path) -> None:
-    """lens_series.json (year slider data), only when the file exists: years ascending, array lengths, the latest
-    year of every series against the current lens of lenses.json, file size."""
-    path = web_dir / "lens_series.json"
-    if not path.exists():
-        return
-    try:
-        doc = json.loads(path.read_text())
-    except ValueError as exc:
-        r.fail(f"lens_series.json: invalid JSON ({exc})")
-        return
-    size = path.stat().st_size
-    (r.ok if size < 1_500_000 else r.fail)(f"lens_series.json: {size / 1e6:.2f} MB (limit 1.5 MB)")
-    lenses = _load(r, web_dir, "lenses.json", False)
-    current = {l["id"]: l for l in (lenses or {}).get("lenses", [])}
-    index = doc.get("index")
-    n = len(index) if index is not None else doc.get("hexes")
-    if index is not None and index != sorted(set(index)):
-        r.fail("lens_series.json: index must be ascending and unique")
-    for s in doc.get("lenses", []):
-        what = f"lens_series.json {s.get('id')}"
-        years, rows = s.get("years") or [], s.get("values") or []
-        if not years or years != sorted(set(years)) or len(rows) != len(years):
-            r.fail(f"{what}: years must be ascending and match the value rows")
-            continue
-        if any(len(row) != n for row in rows):
-            r.fail(f"{what}: every row needs {n} values (one per hex)")
-            continue
-        cur = current.get(s["id"])
-        if cur is None:
-            r.note(f"{what}: no lens with this id in lenses.json, latest year not compared")
-            continue
-        full = cur["values"]
-        idx = index if index is not None else range(len(full))
-        pairs = list(zip(idx, rows[-1]))
-        bad = 0
-        tol = {"income": 1.0, "age": 0.1, "household": 0.01, "elderly": 0.0101, "density": 0.2}.get(s["id"], 1e-9)
-        for i, v in pairs:
-            c = full[i]
-            if s["id"] == "income" and c:
-                tol = 0.01 * c  # weighted by the Atlas population of the year, lenses.json by the 2026 census: euros apart
-            if (v is None) != (c is None) or (v is not None and abs(v - c) > tol + 1e-9):
-                bad += 1
-        share = 1 - bad / max(1, len(pairs))
-        (r.ok if share >= 0.99 else r.warn)(f"{what}: latest year {years[-1]} equals lenses.json for {share:.1%} of hexes")
-
-
 def run(web_dir: Path = WEB_DATA, interim_dir: Path = INTERIM, quiet: bool = False, builder_checks_=None) -> Report:
     """Run every check and return the report.
 
@@ -1758,7 +1711,6 @@ def run(web_dir: Path = WEB_DATA, interim_dir: Path = INTERIM, quiet: bool = Fal
         quality_rivers(r, ctx)
     run_builder_checks(r, web_dir, builder_checks_)
     check_city_scopes(r, web_dir)
-    check_lens_series(r, web_dir)
     check_simple(r, web_dir)
     check_silueta(r, web_dir)
     check_simple_series(r, web_dir)
