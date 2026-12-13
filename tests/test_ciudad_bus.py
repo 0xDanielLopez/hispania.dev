@@ -280,5 +280,23 @@ class PageTest(unittest.TestCase):
             self.assertIsNone(re.search(r"\b" + forbidden + r"\b", t), p.name)
 
 
+
+class KeepBuiltTest(unittest.TestCase):
+    """A rebuild of the same feed keeps the date on disk; any other change takes today's date."""
+
+    def doc(self, built, lines=1):
+        return {"code": "41091", "lines": [{"id": str(i)} for i in range(lines)], "meta": {"built": built, "note": "n"}}
+
+    def test_same_data_keeps_the_old_date_and_new_data_takes_today(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "41091-bus.json"
+            self.assertEqual(ciudad_bus.keep_built(self.doc("2026-12-13"), path)["meta"]["built"], "2026-12-13")  # no file yet
+            path.write_text(json.dumps(self.doc("2026-11-28")), encoding="utf-8")
+            self.assertEqual(ciudad_bus.keep_built(self.doc("2026-12-13"), path)["meta"]["built"], "2026-11-28")
+            self.assertEqual(ciudad_bus.keep_built(self.doc("2026-12-13", lines=2), path)["meta"]["built"], "2026-12-13")
+            path.write_text("not json", encoding="utf-8")
+            self.assertEqual(ciudad_bus.keep_built(self.doc("2026-12-13"), path)["meta"]["built"], "2026-12-13")
+
+
 if __name__ == "__main__":
     unittest.main()
