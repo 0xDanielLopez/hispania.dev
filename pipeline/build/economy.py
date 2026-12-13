@@ -1,62 +1,28 @@
-"""F2 economy: cities (INE functional urban areas, AUF), autonomous communities and the nation.
+"""Cities: the INE functional urban areas (AUF), named and placed on the map.
 
-Everything is counted where people LIVE (Censo anual de población, INE; occupied residents by CNAE
-section) except GDP. GDP is published by INE only for the nation, the CCAA and the provinces,
-so a city's GDP is an imputation: each province's GDP is split among ALL its municipalities by
-occupied residents, and a city adds up its members. It is not a measured municipal GDP.
+build() writes the "_cities" interim (id, name, core, x, y, population, counties; sorted by population, descending),
+which the map builders read to know which city a municipality belongs to and how its name is spelt, and
+data/reference/cities.json (id, name, core, x, y), in git, for the readers that run without interims
+(pipeline/scopes.py, tools/gen_live_cities.py, pipeline/check.py). Nothing here is published. The GDP, jobs, CCAA and
+national figures of the removed strategy map went on 13-12-2026. Formats: docs/DATA_CONTRACTS.md.
 
-Pure helpers (no I/O) come first so the tests can feed them synthetic data; build() loads the
-interims and writes the "_cities", "_states", "_nation" and "_economy_stats" interims (other builders and
-pipeline/check.py read them) and data/reference/cities.json (id, name, core, x, y: the offline readers, in git).
-None of it is published since the strategy map was removed (13-12). Formats: docs/DATA_CONTRACTS.md.
+Pure helpers (no I/O) come first so the tests can feed them synthetic data.
 """
 
 from __future__ import annotations
 
-import math
 import unicodedata
-from collections import defaultdict
 
 from ..core.geo import MapProjection
-from ..core.hexgrid import HexGrid
-from ..core.store import load_interim, load_interim_payload, save_interim, write_reference
+from ..core.store import load_interim, save_interim, write_reference
 from .world import ring_area_centroid
 
-REQUIRES = ["_world", "gisco_lau", "ine", "auf", "ine_jobs", "ine_gdp"]
-PRODUCES = ["_cities", "_states", "_nation", "_economy_stats", "reference/cities.json"]
+REQUIRES = ["_world", "gisco_lau", "ine", "auf"]
+PRODUCES = ["_cities", "reference/cities.json"]
 
-SECTIONS = "ABCDEFGHIJKLMNOPQRSTU"
-KEYS = [s.lower() for s in SECTIONS]
-CAPITAL_MUNI = "28079"  # Madrid
-FOOTPRINT_SHARE = 0.5
-GROWTH_YEARS = [2021, 2026]
-GDP_TOLERANCE = 1e-6
+CITY_KEYS = ("id", "name", "core", "x", "y", "population", "counties")
+REFERENCE_KEYS = ("id", "name", "core", "x", "y")
 
-ATTRIBUTION = [
-    {"data": "población, ocupados, renta, PIB y áreas urbanas funcionales",
-     "source": "INE: Censo anual de población, Atlas de distribución de renta de los hogares, Contabilidad Regional de España y Áreas urbanas funcionales",
-     "license": "Reutilización con cita de la fuente (INE)."},
-    {"data": "límites municipales",
-     "source": "Eurostat GISCO, Unidades Administrativas Locales (LAU) 2024",
-     "license": "© EuroGeographics para los límites administrativos. Solo uso no comercial, con este aviso visible; fuera de la licencia MIT."},
-]
-
-
-# ---------------------------------------------------------------- names and jobs
-
-
-
-
-# Short CNAE section names for panels (the official names are kept in the _nation interim, "industries_full").
-SHORT_SECTION = {
-    "a": "Agricultura, ganadería y pesca", "b": "Industrias extractivas", "c": "Industria manufacturera",
-    "d": "Energía eléctrica y gas", "e": "Agua, saneamiento y residuos", "f": "Construcción",
-    "g": "Comercio y reparación de vehículos", "h": "Transporte y almacenamiento", "i": "Hostelería",
-    "j": "Información y comunicaciones", "k": "Finanzas y seguros", "l": "Actividades inmobiliarias",
-    "m": "Actividades profesionales y científicas", "n": "Actividades administrativas", "o": "Administración pública y defensa",
-    "p": "Educación", "q": "Sanidad y servicios sociales", "r": "Artes y entretenimiento", "s": "Otros servicios",
-    "t": "Hogares como empleadores", "u": "Organismos extraterritoriales",
-}
 
 def _fold(s: str) -> str:
     return "".join(ch for ch in unicodedata.normalize("NFKD", s) if not unicodedata.combining(ch)).lower()
@@ -85,202 +51,9 @@ def named_core(literal: str, by_pop: list, muni: dict) -> str:
             return m
     return by_pop[0]
 
-def aggregate(codes, jobs_muni: dict) -> dict:
-    """Employed, jobs by section and coverage for a set of municipality codes.
-
-    jobs[k] only sums members with CNAE sections. Members absent from ine_jobs count as 0 (reported in
-    employed_members)."""
-    codes = list(codes)
-    total = len(codes)
-    employed = with_sections = present = 0
-    jobs = dict.fromkeys(KEYS, 0)
-    for c in codes:
-        rec = jobs_muni.get(c)
-        if rec is None:
-            continue
-        present += 1
-        employed += rec["total"]
-        if rec.get("sections"):
-            with_sections += rec["total"]
-            for k in KEYS:
-                jobs[k] += rec["sections"].get(k.upper()) or 0
-    return {
-        "employed": employed, "jobs": jobs,
-        "jobs_coverage": round(with_sections / employed, 4) if employed else None,
-        "employed_members": [present, total],
-    }
-
-
-def region_record(rec: dict) -> dict:
-    """employed and jobs (lowercase keys) from an official ine_jobs.regions entry (sections by letter)."""
-    jobs = {k: (rec["sections"] or {}).get(k.upper()) or 0 for k in KEYS}
-    return {"employed": rec["total"], "jobs": jobs}
-
-
-# ---------------------------------------------------------------- GDP
-
-
-def impute_gdp(codes: list[str], pop: dict, jobs_muni: dict, gdp_prov: dict) -> tuple[dict, dict]:
-    """Imputed GDP per municipality, in euros, plus per-province stats.
-
-    E_m = occupied residents (ine_jobs total); for municipalities absent from ine_jobs,
-    E_m = pop_m * (province occupied known / province population known) (national ratio if the province
-    has none known). GDP_m = GDP_prov * E_m / sum of E over ALL the province's municipalities.
-    Provinces without a published GDP get no entry. Asserts conservation per province."""
-    by_prov = defaultdict(list)
-    for c in codes:
-        by_prov[c[:2]].append(c)
-    known_pop = defaultdict(float)
-    known_emp = defaultdict(float)
-    for c in codes:
-        rec = jobs_muni.get(c)
-        if rec is not None:
-            known_pop[c[:2]] += pop.get(c) or 0
-            known_emp[c[:2]] += rec["total"]
-    nat_ratio = sum(known_emp.values()) / sum(known_pop.values()) if sum(known_pop.values()) else 0.0
-    gdp: dict[str, float] = {}
-    stats = {}
-    for p, members in by_prov.items():
-        if p not in gdp_prov:
-            continue
-        ratio = known_emp[p] / known_pop[p] if known_pop[p] else nat_ratio
-        e = {c: (jobs_muni[c]["total"] if c in jobs_muni else (pop.get(c) or 0) * ratio) for c in members}
-        total_e = sum(e.values())
-        if total_e <= 0:
-            raise RuntimeError(f"province {p}: no occupied residents to split the GDP over")
-        for c in members:
-            gdp[c] = gdp_prov[p] * e[c] / total_e
-        got = sum(gdp[c] for c in members)
-        if abs(got - gdp_prov[p]) > GDP_TOLERANCE * gdp_prov[p]:
-            raise RuntimeError(f"province {p}: imputed GDP {got} differs from published {gdp_prov[p]}")
-        stats[p] = {"gdp": gdp_prov[p], "imputed": got, "municipalities": len(members)}
-    return gdp, stats
-
-
-# ---------------------------------------------------------------- cells
-
-
-def ring_search(grid: HexGrid, start: int, max_rings: int):
-    """Yield (ring, cell) for every cell within `max_rings` steps of `start`, nearest rings first."""
-    seen = {start}
-    frontier = [start]
-    yield 0, start
-    for ring in range(1, max_rings + 1):
-        nxt = []
-        for c in frontier:
-            for n in grid.neighbours(c):
-                if n not in seen:
-                    seen.add(n)
-                    nxt.append(n)
-                    yield ring, n
-        frontier = nxt
-
-
-def nearest_land(grid: HexGrid, owner: list[int], cell: int, x: float, y: float, state: int, max_rings=8):
-    """Nearest land cell to (x, y), preferring `state`: the first ring with land, plus one more."""
-    found_ring = None
-    best = None
-    for ring, c in ring_search(grid, cell, max_rings):
-        if found_ring is not None and ring > found_ring + 1:
-            break
-        if owner[c] < 0:
-            continue
-        found_ring = ring if found_ring is None else found_ring
-        cx, cy = grid.center(*grid.col_row(c))
-        score = (owner[c] != state, math.hypot(cx - x, cy - y))
-        if best is None or score < best[0]:
-            best = (score, c)
-    return best[1] if best else -1
-
-
-def free_cell(grid: HexGrid, owner, taken: set, cell: int, x: float, y: float, state: int, max_rings=2):
-    """Nearest untaken land cell within `max_rings`, preferring `state`; None if there is none."""
-    best = None
-    for ring, c in ring_search(grid, cell, max_rings):
-        if owner[c] < 0 or c in taken:
-            continue
-        cx, cy = grid.center(*grid.col_row(c))
-        score = (owner[c] != state, math.hypot(cx - x, cy - y))
-        if best is None or score < best[0]:
-            best = (score, c)
-    return best[1] if best else None
-
-
-def assign_cells(grid: HexGrid, owner: list[int], cities: list[dict], states_of: dict) -> dict[str, list]:
-    """Banner cell per city (cities sorted by population, bigger first): the core's hex, snapped to land,
-    pulled back into the core's CCAA, and nudged to a free land cell (2 rings, then 6) when taken.
-    Sets c["cell"]; states_of[id] = (core CCAA index, set of member CCAA indices). Returns report lists."""
-    taken: set[int] = set()
-    rep = {"snapped": [], "pulled": [], "moved": [], "shared": []}
-    for c in cities:
-        state, own = states_of[c["id"]]
-        cell = c["cell"]
-        if cell < 0 or owner[cell] < 0:
-            cell = nearest_land(grid, owner, max(cell, 0), c["x"], c["y"], state)
-            rep["snapped"].append(c["name"])
-        elif owner[cell] not in own:
-            alt = free_cell(grid, owner, taken, cell, c["x"], c["y"], state)
-            if alt is not None and owner[alt] == state:
-                cell = alt
-                rep["pulled"].append(c["name"])
-        if cell in taken:
-            alt = free_cell(grid, owner, taken, cell, c["x"], c["y"], state) or free_cell(
-                grid, owner, taken, cell, c["x"], c["y"], state, max_rings=6)
-            if alt is None:
-                rep["shared"].append(c["name"])
-            else:
-                cell = alt
-                rep["moved"].append(c["name"])
-        taken.add(cell)
-        c["cell"] = cell
-    return rep
-
-
-# ---------------------------------------------------------------- shared numbers
-
-
-def growth_of(codes, ine_m: dict) -> float | None:
-    """sum pop 2026 / sum pop_2021 - 1 over the members that have both numbers."""
-    a = b = 0
-    for c in codes:
-        r = ine_m.get(c)
-        if r and r.get("pop") is not None and r.get("pop_2021"):
-            a += r["pop"]
-            b += r["pop_2021"]
-    return round(a / b - 1, 4) if b else None
-
-
-def income_of(codes, ine_m: dict) -> int | None:
-    """Population-weighted ADRH income per person over the members that have a value."""
-    num = den = 0.0
-    for c in codes:
-        r = ine_m.get(c)
-        if r and r.get("income_pp") is not None and r.get("pop"):
-            num += r["income_pp"] * r["pop"]
-            den += r["pop"]
-    return round(num / den) if den else None
-
 
 def population_of(codes, ine_m: dict) -> int:
     return int(sum((ine_m.get(c) or {}).get("pop") or 0 for c in codes))
-
-
-# ---------------------------------------------------------------- build
-
-
-def land_of(codes, index: dict, muni_cover) -> dict | None:
-    """Land-cover shares of a set of municipalities from WorldCover points [forest, crop, developed, sampled land]
-    summed over the member municipalities (never over whole hexes). None when no member has a sampled point."""
-    if not muni_cover:
-        return None
-    tot = [0, 0, 0, 0]
-    for c in codes:
-        row = muni_cover[index[c]] if c in index else None
-        if row:
-            tot = [a + b for a, b in zip(tot, row)]
-    if not tot[3]:
-        return None
-    return {"forest": round(tot[0] / tot[3], 4), "crop": round(tot[1] / tot[3], 4), "developed": round(tot[2] / tot[3], 4)}
 
 
 def core_xy(rings: list, proj: MapProjection) -> tuple[float, float]:
@@ -288,9 +61,6 @@ def core_xy(rings: list, proj: MapProjection) -> tuple[float, float]:
     projected = [proj.project_ring(r) for r in rings]
     _, x, y = ring_area_centroid(max(projected, key=lambda r: ring_area_centroid(r)[0]))
     return x, y
-
-
-REFERENCE_KEYS = ("id", "name", "core", "x", "y")
 
 
 def city_reference(cities: list[dict]) -> list[dict]:
@@ -303,27 +73,13 @@ def build() -> None:
     lau = load_interim("gisco_lau")
     ine_m = load_interim("ine")["municipalities"]
     auf = load_interim("auf")
-    jobs_doc = load_interim("ine_jobs")
-    gdp_doc = load_interim("ine_gdp")
-    from ..sources._spain import CCAA
 
     proj = MapProjection(**world["projection"])
-    grid = HexGrid(**world["grid"])
-    owner = world["owner"]
-    muni_cover = world.get("muni_cover")
-    codes = world["counties"]
-    index = {c: i for i, c in enumerate(codes)}
+    index = set(world["counties"])
     muni = {m["code"]: m for m in lau["municipalities"]}
-    ccaa_index = {c: i for i, c in enumerate(world["states"])}
-    ccaa_meta = {c["code"]: c for c in CCAA}
-    jobs_m = jobs_doc["municipalities"]
-    year = gdp_doc["year"]
-    pop = {c: (ine_m.get(c) or {}).get("pop") or 0 for c in codes}
+    pop = {c: (ine_m.get(c) or {}).get("pop") or 0 for c in index}
 
-    gdp_m, gdp_stats = impute_gdp(codes, pop, jobs_m, gdp_doc["provinces"])
-
-    cities, states_of = [], {}
-    missing_members = []
+    cities, missing_members = [], []
     for a in auf["cities"]:
         members = [m for m in a["members"] if m in index]
         missing_members += [m for m in a["members"] if m not in index]
@@ -331,98 +87,11 @@ def build() -> None:
         name = display_name(a["literal"])
         core = named_core(a["literal"], by_pop, muni)
         x, y = core_xy(muni[core]["rings"], proj)
-        agg = aggregate(members, jobs_m)
-        gdp = round(sum(gdp_m.get(m, 0.0) for m in members))
-        ccaa_order = []
-        for m in by_pop:
-            ab = ccaa_meta[muni[m]["ccaa"]]["iso"]
-            if ab not in ccaa_order:
-                ccaa_order.append(ab)
-        cities.append({
-            "id": a["id"], "name": name, "full": f"Área urbana funcional de {name}",
-            "states": ccaa_order, "metro": True, "capital": CAPITAL_MUNI in members, "core": core,
-            "x": round(x, 1), "y": round(y, 1), "cell": muni_cell(world, index[core]),
-            "population": population_of(members, ine_m), "employed": agg["employed"],
-            "employed_members": agg["employed_members"], "jobs_coverage": agg["jobs_coverage"],
-            "jobs": agg["jobs"],
-            "income_per_person": income_of(members, ine_m), "median_income": None,
-            "home_value": None, "median_rent": None, "rent_burden": None, "unemployment": None,
-            "gdp": gdp, "gdp_year": year, "gdp_estimated": True, "gdp_by_industry": None,
-            "growth": growth_of(members, ine_m), "growth_years": GROWTH_YEARS,
-            "pop_series": None, "counties": sorted(members), "land": land_of(members, index, muni_cover),
-        })
-        states_of[a["id"]] = (ccaa_index[muni[core]["ccaa"]], {ccaa_index[muni[m]["ccaa"]] for m in members})
-    cities.sort(key=lambda c: -c["population"])
-    rep = assign_cells(grid, owner, cities, states_of)
-
-    # States: each municipality counts in its own CCAA (never summed over hexes).
-    regions = jobs_doc["regions"]
-    members_of = defaultdict(list)
-    for c in codes:
-        members_of[muni[c]["ccaa"]].append(c)
-    states, notes = [], []
-    for s in world["states"]:
-        meta = ccaa_meta[s]
-        rec = regions["ccaa"].get(s)
-        if rec and rec.get("sections"):
-            econ, source = region_record(rec), "official"
-        else:
-            agg = aggregate(members_of[s], jobs_m)
-            econ, source = {k: agg[k] for k in ("employed", "jobs")}, "municipal_sum"
-            notes.append(f"{meta['iso']}: employed from municipal sums ({agg['employed_members'][0]}/{agg['employed_members'][1]} municipalities)")
-        gdp = (gdp_doc["ccaa"] or {}).get(s)
-        population = population_of(members_of[s], ine_m)
-        states.append({
-            "fips": s, "abbr": meta["iso"], "name": meta["name"], "population": population,
-            "employed": econ["employed"], "jobs": econ["jobs"], "jobs_source": source,
-            "income_per_person": income_of(members_of[s], ine_m), "median_income": None,
-            "home_value": None, "median_rent": None, "rent_burden": None, "unemployment": None,
-            "gdp": gdp, "gdp_year": year, "gdp_estimated": False, "gdp_by_industry": None,
-            "growth": growth_of(members_of[s], ine_m), "growth_years": GROWTH_YEARS, "label": None,
-            "land": land_of(members_of[s], index, muni_cover),
-        })
-
-    nat = region_record(regions["national"])
-    nation = {
-        "name": "España", "population": population_of(codes, ine_m), "employed": nat["employed"], "jobs": nat["jobs"],
-        "income_per_person": income_of(codes, ine_m), "median_income": None,
-        "gdp": gdp_doc["national"], "gdp_year": year, "growth": growth_of(codes, ine_m), "growth_years": GROWTH_YEARS,
-        "land": land_of(codes, index, muni_cover),
-    }
+        cities.append({"id": a["id"], "name": name, "core": core, "x": round(x, 1), "y": round(y, 1),
+                       "population": population_of(members, ine_m), "counties": sorted(members)})
+    cities.sort(key=lambda c: -c["population"])  # stable: ties keep the AUF order
     save_interim("_cities", {"cities": cities})
-    save_interim("_states", {"states": states})
     write_reference("cities.json", city_reference(cities))
-    save_interim("_nation", {
-        "vintage": "INE 2024-2026",
-        "year": 2026, "gdp_vintage": gdp_doc.get("vintage") or f"INE, Contabilidad Regional de España {year}",
-        "nation": nation,
-        "industries": {k: SHORT_SECTION.get(k, jobs_doc["sections"][k.upper()]) for k in KEYS},
-        "industries_full": {k: jobs_doc["sections"][k.upper()] for k in KEYS},
-        "attribution": ATTRIBUTION,
-    })
-    save_interim("_economy_stats", {
-        "provinces": gdp_stats, "national_gdp": gdp_doc["national"], "cities_gdp": sum(c["gdp"] for c in cities),
-    })
-    print(f"    {len(cities)} cities, {len(states)} CCAA; {len(gdp_stats)} provinces with imputed GDP (conserved to {GDP_TOLERANCE:g})")
-    for label, items in (("cells snapped to land", rep["snapped"]), ("pulled into their CCAA", rep["pulled"]),
-                         ("moved to a free cell", rep["moved"]), ("still sharing a cell", rep["shared"]),
-                         ("AUF members not in the municipality list", missing_members), ("states", notes)):
-        if items:
-            print(f"    {len(items)} {label}: {', '.join(items[:8])}")
-    short = [c["name"] for c in cities if c["employed_members"][0] < c["employed_members"][1]]
-    if short:
-        print(f"    {len(short)} cities with members absent from ine_jobs (counted 0): {', '.join(short[:8])}")
-
-
-def muni_cell(world: dict, k: int) -> int:
-    """Representative hex of municipality index k, as world.py picks it for world.json muni_cell: the hex whose
-    county it is, else the hex holding most of it (-1 if none)."""
-    for i, c in enumerate(world["county"]):
-        if c == k:
-            return i
-    best, best_w = -1, 0.0
-    for i, parts in enumerate(world["muni_weights"]):
-        for m, f in parts:
-            if m == k and f > best_w:
-                best, best_w = i, f
-    return best
+    print(f"    {len(cities)} cities")
+    if missing_members:
+        print(f"    {len(missing_members)} AUF members not in the municipality list: {', '.join(missing_members[:8])}")

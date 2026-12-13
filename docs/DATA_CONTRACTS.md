@@ -93,81 +93,33 @@ Dominant cover per cell = the largest group among its valid WorldCover points (w
 **urban** if WorldCover class 50 (built-up) is ≥ 20% of valid points. Cover comes from the last overview of ESA WorldCover 2021
 (~600 m pixels) sampled every 1 km.
 
-## Cities and CCAA of the economy builder (`_cities`, `_states`, `data/reference/cities.json`)
+## Cities (`_cities`, `data/reference/cities.json`)
 
-Not published since 13-12-2026: no page reads them. `pipeline/build/economy.py` writes the full records below as the
-interims `data/interim/_cities.json` (`{"cities": [...]}`) and `_states.json` (`{"states": [...]}`), which the builders
-that place things on the map read (resources, wonders, nucleares, infrastructure, satelite_puntos, explorer), and
-`data/reference/cities.json`, in git and never served: per city only `id`, `name`, `core` (5-digit INE code of the main
-municipality), `x`, `y`, in the same order. The reference is for the readers that run without the interims:
-`pipeline/scopes.py` (the city scopes), `tools/gen_live_cities.py` (the relay's city list) and `pipeline/check.py` (the
-centre of a city scope against the national map, the `auf` ids of counties.json). `check` fails when the reference
-differs from the projection of `_cities`, and notes (does not fail) a missing interim. The CCAA names come from the
-committed table `pipeline/sources/_spain.py` `CCAA`.
-
-### `_cities`
-
-Phase F2. Empty list (`[]`) only in F0. The 68 cities are the INE functional
-urban areas (AUF), sorted by population, descending:
+Not published: no page reads them. `pipeline/build/economy.py` (REQUIRES `_world`, `gisco_lau`, `ine`, `auf`) writes the
+68 INE functional urban areas (AUF) as the interim `data/interim/_cities.json` (`{"cities": [...]}`), which the builders
+that place things on the map read to know which city a municipality belongs to and how a name is spelt (resources,
+wonders, nucleares, infrastructure, satelite_puntos, explorer), and as `data/reference/cities.json`, in git and never
+served: per city only `id`, `name`, `core`, `x`, `y`, in the same order. The reference is for the readers that run
+without the interims: `pipeline/scopes.py` (the city scopes), `tools/gen_live_cities.py` (the relay's city list) and
+`pipeline/check.py` (the centre of a city scope against the national map, the `auf` ids of counties.json).
 
 ```jsonc
 {
   "id": "ES001F",                 // INE AUF code
-  "name": "Madrid", "full": "Área urbana funcional de Madrid",   // name = most populous member municipality
-  "states": ["MD", "CM"],         // CCAA abbreviations of the members, ordered by member population
-  "metro": true, "capital": true, // capital: the AUF that contains Madrid (municipality 28079)
-  "core": "28079",                // INE code of the most populous member
+  "name": "Madrid",               // the AUF literal, articles moved to the front ("A Coruña", "Pamplona / Iruña")
+  "core": "28079",                // INE code of the member the AUF is named after (Oviedo, not the larger Gijón); else the most populous
   "x": 532.9, "y": 459.8,         // centroid of the core's largest ring (map km, inset-aware)
-  "cell": 2310,                   // land cell (owner >= 0), unique per city; banners anchor here
   "population": 6700000,          // sum of the members' Censo 2026 population
-  "employed": 3100000,            // sum of the members' occupied residents (ine_jobs); absent members count 0
-  "employed_members": [40, 41],   // [members present in ine_jobs, members of the AUF]
-  "jobs_coverage": 0.998,         // share of employed that comes from members with CNAE sections (0..1)
-  "jobs": {"a": 123, "...": 0, "u": 0},   // CNAE section a..u; only members with sections (not the 4-sector ones)
-  "income_per_person": 17500, "median_income": null,   // ADRH 2024, population-weighted over members with a value
-  "home_value": null, "median_rent": null, "rent_burden": null, "unemployment": null,
-  "gdp": 3.1e11, "gdp_year": 2023, "gdp_estimated": true, "gdp_by_industry": null,
-  "growth": 0.0412, "growth_years": [2021, 2026],
-  "pop_series": null,
-  "counties": ["28079", "28005", "..."]    // member municipality codes (INE, 5 digits), sorted
+  "counties": ["28079", "28005", "..."]   // member municipality codes (INE, 5 digits), sorted
 }
 ```
 
-* The strategy map's fields (`yields`, `footprint`, `ranks`, `peers`, and `yields` in `_nation`) were removed on
-  13-12-2026; `check` fails if any of them comes back.
-* **`gdp` is imputed** (`gdp_estimated: true`): INE publishes GDP for provinces, not municipalities. The GDP of each
-  province is split among ALL its municipalities by occupied residents (`E_m`; for a municipality absent from
-  ine_jobs, `pop_m` times the province's known employed/population ratio), and a city adds up its members. Per
-  province the parts add up to the published figure (1e-6); `check` verifies it from the `_economy_stats` interim.
-  Because the split follows employment, imputed GDP per head is almost a provincial constant: do not compare
-  cities by it.
-* **`growth`**: sum of Censo 2026 population / sum of 2021 population - 1 over the members that have both, over
-  `growth_years = [2021, 2026]` (the end equals the census year).
-* Null by design: `median_income`, `home_value`, `median_rent`, `rent_burden`, `unemployment`, `gdp_by_industry`,
-  `pop_series`.
-
-* **`land`** (`_cities` and `_states`): `{"forest", "crop", "developed"}` shares 0..1 of the land
-  (ESA WorldCover 2021, same groupings as world.json `pct`), summed over the member municipalities' own lattice points
-  (not over whole hexes). The points come from world.json's allocation loop (`_world` `muni_cover` = per municipality
-  `[forest, crop, developed, sampled land]` point counts). `null` when no member has a sampled point.
-
-### `_states`
-
-A list in the order of world.json `states` (the 19 autonomous communities, CCAA):
-
-```jsonc
-{
-  "fips": "13", "abbr": "MD", "name": "Comunidad de Madrid",   // INE CCAA code, ISO 3166-2 suffix
-  "population": 7000000,                // sum of its municipalities (each counted in its own CCAA, not by hexes)
-  "employed": 3300000, "jobs": {"a": 1, "...": 2},   // official INE totals by section (ine_jobs.regions.ccaa)
-  "jobs_source": "official",            // "municipal_sum" when the CCAA is missing there (member sums, undercount)
-  "income_per_person": 18000, "median_income": null,
-  "home_value": null, "median_rent": null, "rent_burden": null, "unemployment": null,
-  "gdp": 3.1e11, "gdp_year": 2023, "gdp_estimated": false, "gdp_by_industry": null,   // published (ine_gdp.ccaa), not summed
-  "growth": 0.03, "growth_years": [2021, 2026],
-  "label": null                         // optional anchor {x, y, angle, size}; null here, the frontend computes its own
-}
-```
+* Sorted by population, descending (ties keep the AUF order). The map builders give a municipality to the first city
+  that lists it, so the order matters; `check` also fails when a municipality is in two cities.
+* `check` wants exactly these keys, so nothing of the removed strategy map comes back (its yields, ranks, peers and
+  footprints went on 13-12-2026, and with them the GDP imputation, the jobs by CNAE section, the CCAA and national
+  records and the `ine_jobs` and `ine_gdp` sources). It fails when the reference differs from the projection of
+  `_cities`, and notes (does not fail) a missing interim: `data/interim` is not in git.
 
 ## simple.json
 
