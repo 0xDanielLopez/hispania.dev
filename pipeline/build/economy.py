@@ -6,8 +6,9 @@ so a city's gold is an imputation: each province's GDP is split among ALL its mu
 occupied residents, and a city adds up its members. It is not a measured municipal GDP.
 
 Pure helpers (no I/O) come first so the tests can feed them synthetic data; build() loads the
-interims and writes cities.json, states.json, nation.json and the "_economy_stats" interim that
-pipeline/check.py reads for the conservation checks. Formats: docs/DATA_CONTRACTS.md.
+interims and writes cities.json, states.json and the "_nation" and "_economy_stats" interims that
+pipeline/check.py reads for the cross-checks (nation.json, read only by the removed strategy map, is no longer
+published: 13-12). Formats: docs/DATA_CONTRACTS.md.
 """
 
 from __future__ import annotations
@@ -22,7 +23,7 @@ from ..core.store import load_interim, load_interim_payload, save_interim, write
 from .world import ring_area_centroid
 
 REQUIRES = ["_world", "gisco_lau", "ine", "auf", "ine_jobs", "ine_gdp"]
-PRODUCES = ["cities.json", "states.json", "nation.json", "_economy_stats"]
+PRODUCES = ["cities.json", "states.json", "_nation", "_economy_stats"]
 
 SECTIONS = "ABCDEFGHIJKLMNOPQRSTU"
 KEYS = [s.lower() for s in SECTIONS]
@@ -32,7 +33,7 @@ FOOTPRINT_SHARE = 0.5
 GROWTH_YEARS = [2021, 2026]
 GDP_TOLERANCE = 1e-6
 
-# Yield definitions: the web gets them as nation.json "yields". "industries" = section keys counted.
+# Yield definitions: the _nation interim keeps them as "yields". "industries" = section keys counted.
 # The unit "usd" is the key the web switches on to format money (it prints euros).
 YIELDS = [
     {
@@ -85,7 +86,7 @@ ATTRIBUTION = [
 
 
 
-# Short CNAE section names for panels (the official names are kept in nation.json "industries_full").
+# Short CNAE section names for panels (the official names are kept in the _nation interim, "industries_full").
 SHORT_SECTION = {
     "a": "Agricultura, ganadería y pesca", "b": "Industrias extractivas", "c": "Industria manufacturera",
     "d": "Energía eléctrica y gas", "e": "Agua, saneamiento y residuos", "f": "Construcción",
@@ -514,7 +515,7 @@ def build() -> None:
     }
     write_web("cities.json", cities)
     write_web("states.json", states)
-    write_web("nation.json", {
+    save_interim("_nation", {
         "vintage": "INE 2024-2026",
         "year": 2026, "gdp_vintage": gdp_doc.get("vintage") or f"INE, Contabilidad Regional de España {year}",
         "nation": nation, "yields": YIELDS,

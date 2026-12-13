@@ -4,8 +4,9 @@
 
 Part 1 checks each file's shape: required keys, types, per-cell array lengths and value
 ranges. Part 2 is a short data-quality report for the base map (Spanish land hexes, hexes
-per CCAA, forced cells, rivers inside the map). Cities, states and nation (F2) are checked against the economy builder.
-Without statistics (F0) cities.json is [] and nation.json minimal; the other files are optional.
+per CCAA, forced cells, rivers inside the map). Cities and states (F2) are checked against the national totals of the
+economy builder (the _nation interim). Without statistics (F0) cities.json is [] and _nation minimal; the other files
+are optional.
 
 Every line is PASS, WARN or FAIL (NOTE for information). The exit code is 1 if
 anything FAILed.
@@ -30,7 +31,7 @@ from pathlib import Path
 from .core.geo import Albers, MapProjection
 from .core.paths import INTERIM, WEB_DATA
 
-REQUIRED = ["world.json", "cities.json", "nation.json", "sources.json"]
+REQUIRED = ["world.json", "cities.json", "sources.json"]
 OPTIONAL = ["states.json", "resources.json", "infrastructure.json", "wonders.json", "counties.json",
             "safety.json", "boja.json", "contracts_junta.json"]
 N_CCAA = 19
@@ -439,6 +440,19 @@ RANK_KEYS = ["population", "gdp", "gdp_per_capita", "growth", *YIELD_KEYS]
 PCT_FIELDS = ["jobs_coverage", "unemployment", "rent_burden"]
 
 
+def _load_nation(r: Report, interim_dir: Path):
+    """National totals of the economy builder (data/interim/_nation.json), the anchor of the cities and states checks."""
+    p = Path(interim_dir) / "_nation.json"
+    if not p.exists():
+        r.fail("_nation: missing (run `pipeline build economy`): cities.json and states.json cannot be checked")
+        return None
+    try:
+        return json.loads(p.read_text(encoding="utf-8"))["data"]
+    except (ValueError, KeyError) as exc:
+        r.fail(f"_nation: invalid interim ({exc})")
+        return None
+
+
 def _is_f0(nat) -> bool:
     return isinstance(nat, dict) and nat.get("year") is None
 
@@ -468,7 +482,7 @@ def check_cities(r: Report, cities, nat=None, world=None, interim_dir: Path | No
         if _is_f0(nat):
             r.ok("cities.json: 0 cities (F0: none yet)")
         else:
-            r.fail("cities.json: empty although nation.json has statistics")
+            r.fail("cities.json: empty although _nation has statistics")
         return
     fails_before = r.count("FAIL")
     if not all(isinstance(c, dict) and need_keys(r, f"cities.json {c.get('id') if isinstance(c, dict) else '?'}", c, CITY_KEYS) for c in cities):
@@ -509,7 +523,7 @@ def check_cities(r: Report, cities, nat=None, world=None, interim_dir: Path | No
     if isinstance(nat, dict) and isinstance(nat.get("nation"), dict):
         n = nat["nation"]
         if len({tuple(c["growth_years"]) for c in cities}) != 1 or cities[0]["growth_years"][-1] != nat.get("year"):
-            r.fail(f"cities.json: growth_years must be identical and end at nation.json year {nat.get('year')}")
+            r.fail(f"cities.json: growth_years must be identical and end at _nation year {nat.get('year')}")
         total = sum(c["gdp"] or 0 for c in cities)
         if n.get("gdp") and total >= n["gdp"]:
             r.fail(f"cities.json: city GDP total {total:,.0f} is not below the national GDP {n['gdp']:,.0f}")
@@ -544,39 +558,39 @@ def check_states(r: Report, states, nat=None) -> None:
     if isinstance(nat, dict) and isinstance(nat.get("nation"), dict):
         n = nat["nation"]
         if n.get("population") is not None and sum(s["population"] or 0 for s in states) != n["population"]:
-            r.fail("states.json: CCAA populations do not add up to nation.json population")
+            r.fail("states.json: CCAA populations do not add up to _nation population")
         if n.get("gdp") and sum(s["gdp"] or 0 for s in states) > n["gdp"] * 1.0001:
             r.fail("states.json: CCAA GDP adds up to more than the national GDP")
         if any(s["growth_years"] != n.get("growth_years") for s in states):
-            r.fail("states.json: growth_years differ from nation.json")
+            r.fail("states.json: growth_years differ from _nation")
     if r.count("FAIL") == fails_before:
         r.ok(f"states.json: {len(states)} CCAA, ranks consistent")
 
 
 def check_nation(r: Report, nat) -> None:
-    if not need_keys(r, "nation.json", nat, ["vintage", "year", "gdp_vintage", "nation", "yields", "industries"]):
+    if not need_keys(r, "_nation", nat, ["vintage", "year", "gdp_vintage", "nation", "yields", "industries"]):
         return
     fails_before = r.count("FAIL")
-    if not need_keys(r, "nation.json nation", nat["nation"], ["name", "population", "employed", "gdp", "yields", "jobs", "growth", "growth_years"]):
+    if not need_keys(r, "_nation nation", nat["nation"], ["name", "population", "employed", "gdp", "yields", "jobs", "growth", "growth_years"]):
         return
     if not isinstance(nat["yields"], list) or not isinstance(nat["industries"], dict):
-        r.fail("nation.json: yields must be a list and industries an object")
+        r.fail("_nation: yields must be a list and industries an object")
     for k in ("population", "employed", "gdp", "growth"):
         v = nat["nation"][k]
         if v is not None and not is_num(v):
-            r.fail(f"nation.json nation.{k}: expected a number or null, got {v!r}")
+            r.fail(f"_nation nation.{k}: expected a number or null, got {v!r}")
     if not _is_f0(nat):
         gy = nat["nation"]["growth_years"]
         if not (isinstance(gy, list) and len(gy) == 2 and gy[-1] == nat["year"]):
-            r.fail(f"nation.json: growth_years {gy!r} must end at year {nat['year']}")
+            r.fail(f"_nation: growth_years {gy!r} must end at year {nat['year']}")
         if nat["nation"]["gdp"] is None or nat["nation"]["population"] is None or nat["nation"]["growth"] is None:
-            r.fail("nation.json: population, gdp and growth are required once statistics exist")
+            r.fail("_nation: population, gdp and growth are required once statistics exist")
         if isinstance(nat["industries"], dict) and isinstance(nat["nation"]["jobs"], dict) and set(nat["industries"]) != set(nat["nation"]["jobs"]):
-            r.fail("nation.json: industries and nation.jobs have different keys")
+            r.fail("_nation: industries and nation.jobs have different keys")
         if not nat.get("attribution"):
-            r.fail("nation.json: attribution missing")
+            r.fail("_nation: attribution missing")
     if r.count("FAIL") == fails_before:
-        r.ok(f"nation.json: {nat['nation']['name']} ({nat['vintage']})")
+        r.ok(f"_nation: {nat['nation']['name']} ({nat['vintage']})")
 
 
 def _pct01(v) -> bool:
@@ -1467,19 +1481,20 @@ def run(web_dir: Path = WEB_DATA, interim_dir: Path = INTERIM, quiet: bool = Fal
     source_ids = None
     if docs["sources.json"] is not None:
         source_ids = check_sources(r, docs["sources.json"], registry=Path(web_dir).resolve() == Path(WEB_DATA).resolve())
-    if docs["nation.json"] is not None:
-        check_nation(r, docs["nation.json"])
+    nation = _load_nation(r, interim_dir)
+    if nation is not None:
+        check_nation(r, nation)
     if docs["cities.json"] is not None:
-        check_cities(r, docs["cities.json"], docs["nation.json"], docs["world.json"], interim_dir)
+        check_cities(r, docs["cities.json"], nation, docs["world.json"], interim_dir)
     if docs.get("states.json") is not None:
-        check_states(r, docs["states.json"], docs["nation.json"])
+        check_states(r, docs["states.json"], nation)
     if isinstance(docs["cities.json"], list) and docs["cities.json"]:
         check_land(r, "cities.json", docs["cities.json"])
     if isinstance(docs.get("states.json"), list):
         check_land(r, "states.json", docs["states.json"])
     if docs.get("counties.json") is not None:
         check_counties_file(r, docs["counties.json"], docs["world.json"], docs["cities.json"])
-    if docs["nation.json"] is not None and not _is_f0(docs["nation.json"]):
+    if nation is not None and not _is_f0(nation):
         check_economy_conservation(r, interim_dir)
 
 
