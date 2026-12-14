@@ -55,11 +55,17 @@ class BuzonPurgarTest(unittest.TestCase):
         r = subprocess.run(["node", "--input-type=module", "-e", src], capture_output=True, text=True, timeout=60)
         if r.returncode:
             raise AssertionError(r.stderr)
-        cls.out = json.loads(r.stdout)
+        # purgar() logs one line per run (the count only); the result object is the last line.
+        lines = r.stdout.strip().splitlines()
+        cls.out = json.loads(lines[-1])
+        cls.logs = [json.loads(x) for x in lines[:-1]]
 
     def test_deletes_older_than_90_days_and_keeps_the_rest(self):
         self.assertEqual(self.out["deleted"], 3)
         self.assertEqual(self.out["left"], ["d89", "d1", "d0"])
+
+    def test_logs_only_the_count_of_each_purge(self):
+        self.assertEqual(self.logs, [{"buzon_purga": 3, "dias": 90}, {"buzon_purga": 3, "dias": 90}])
 
     def test_refuses_a_bad_number_of_days(self):
         self.assertEqual(self.out["bad"], ["throws"] * 5)

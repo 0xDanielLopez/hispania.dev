@@ -82,6 +82,8 @@ async function recibir(request, env, cfg) {
   if (env.LIMITADOR) { // la clave solo vive en el binding, no se guarda
     const { success } = await env.LIMITADOR.limit({ key: request.headers.get('CF-Connecting-IP') || 'sin-ip' });
     if (!success) return error(429, 'limite', { 'retry-after': '60' });
+  } else if (env.ENTORNO !== 'desarrollo') {
+    return error(503, 'cerrado'); // sin limitador no hay tope por IP: fuera de desarrollo se cierra, nunca sin limite
   }
 
   const crudo = await leerCuerpo(request);
@@ -130,5 +132,8 @@ export async function purgar(env, dias) {
   if (!Number.isInteger(n) || n < 1) throw new Error('dias');
   const corte = new Date(Date.now() - n * 864e5).toISOString();
   const r = await env.DB.prepare('DELETE FROM sugerencias WHERE creada < ?1').bind(corte).run();
-  return (r && r.meta && r.meta.changes) || 0;
+  if (!r || r.success === false) throw new Error('purga'); // el cron queda como fallido, no como hecho
+  const borradas = (r.meta && r.meta.changes) || 0;
+  console.log(JSON.stringify({ buzon_purga: borradas, dias: n })); // solo la cifra, nunca el contenido
+  return borradas;
 }
