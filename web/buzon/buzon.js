@@ -132,7 +132,10 @@
 
   // Un formulario. opts.alCerrar (si existe) pinta el boton Cerrar en el mensaje de recibida.
   function formulario(opts) {
-    const idem = uuid();
+    // idem: el mismo en los reintentos de LO MISMO (el Worker no guarda dos veces); si el visitante cambia el tipo, el texto
+    // o la fuente tras un envio incierto, es otra sugerencia y lleva otro idem (si no, solo quedaria la primera version).
+    let idem = uuid();
+    let enviado = null;
     const f = el('form', 'buz-form'); f.noValidate = true;
     const ctx = el('p', 'buz-ctx-linea'); ctx.append(el('span', null, L.pagina + ': '), el('b', null, titulo())); f.appendChild(ctx);
 
@@ -190,6 +193,9 @@
       if (!texto.value.trim()) { fallo(L.falta); texto.focus(); return; }
       if (!token) { fallo(L.espera); return; }
       err.hidden = true; env.disabled = true; env.textContent = L.enviando;
+      const firma = JSON.stringify([tipo, texto.value.trim(), fuente ? fuente.value.trim() : '']);
+      if (enviado !== null && enviado !== firma) idem = uuid();
+      enviado = firma;
       const cuerpo = { pagina: location.pathname.slice(0, 200), tipo, texto: texto.value.trim(), fuente: fuente ? fuente.value.trim() : '', idioma: LANG, idem, token, web: web.value };
       let msg = '';
       try {
