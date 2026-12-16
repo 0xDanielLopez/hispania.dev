@@ -3,7 +3,10 @@ Hidrológico) for the front-page layer "Embalses", from the interim `miteco_emba
 
 The front page projects `lon`, `lat` itself (as it does for the gauging stations), so the file has no map coordinates.
 The totals in `meta` are the sums of ALL the reservoirs of the bulletin (the same figure MITECO publishes as "la reserva
-hídrica"), never of the drawn points only. It is a weekly snapshot: refresh with `fetch miteco_embalses --force`.
+hídrica"), never of the drawn points only. It is a weekly snapshot: refresh with `fetch miteco_embalses --force` (the
+workflow .github/workflows/embalses.yml does it twice a week). A build never writes a week older than the one already in
+web/data, nor the same week from a download older than the one sources.json cites (a laptop whose cached bulletin is
+older than the one the workflow published, or than its correction of the same week, keeps the published file).
 
 Format: see docs/DATA_CONTRACTS.md "embalses.json".
 """
@@ -13,7 +16,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from ..core.store import load_interim_payload, write_web
+from ..core.fetch import read_manifest
+from ..core.store import WEB_DATA, load_interim_payload, write_web
 from ..sources.miteco_embalses import USE_LIST
 
 REQUIRES = ["miteco_embalses"]
@@ -54,8 +58,31 @@ def build_doc(payload: dict) -> dict:
     }
 
 
+def published_week(path: Path) -> str | None:
+    """The bulletin week of an embalses.json on disk, or None when there is no readable one."""
+    try:
+        return json.loads(Path(path).read_text(encoding="utf-8"))["meta"]["week"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def published_retrieved(path: Path) -> str:
+    """When the bulletin that web/data/sources.json cites for miteco_embalses was downloaded ("" when unknown)."""
+    try:
+        entry = next(e for e in json.loads(Path(path).read_text(encoding="utf-8")) if e.get("id") == "miteco_embalses")
+        return max((f.get("retrieved") or "" for f in entry.get("files") or []), default="")
+    except (OSError, ValueError, StopIteration, TypeError, AttributeError):
+        return ""
+
+
 def build() -> None:
     out = build_doc(load_interim_payload("miteco_embalses")["data"])
+    have, week = published_week(WEB_DATA / "embalses.json"), out["meta"]["week"]
+    local = max((m.get("retrieved") or "" for m in read_manifest("miteco_embalses").values()), default="")
+    if have and (week < have or (week == have and published_retrieved(WEB_DATA / "sources.json") > local)):
+        print(f"    embalses: kept web/data/embalses.json (week {have}); the cached bulletin ({week}, downloaded {local or '?'}) "
+              "is older than the published one: fetch miteco_embalses --force")
+        return
     write_web("embalses.json", out)
     t = out["meta"]["totals"]
     print(f"    embalses: {t['count']} reservoirs, {t['stored']:.0f} of {t['capacity']:.0f} hm3 ({t['pct']} %), week {out['meta']['week']}")
@@ -65,11 +92,14 @@ def check(web_dir) -> list[tuple[str, str]]:
     path = Path(web_dir) / "embalses.json"
     if not path.exists():
         return [("NOTE", "embalses.json not built")]
+    doc = json.loads(path.read_text(encoding="utf-8"))
     try:
-        kept = len(load_interim_payload("miteco_embalses")["data"]["items"])
+        data = load_interim_payload("miteco_embalses")["data"]
+        # a file of another week (the weekly workflow published a newer one) is not compared with this interim
+        kept = len(data["items"]) if data.get("week") == (doc.get("meta") or {}).get("week") else None
     except (FileNotFoundError, KeyError):
         kept = None
-    return check_doc(json.loads(path.read_text(encoding="utf-8")), path.stat().st_size, kept)
+    return check_doc(doc, path.stat().st_size, kept)
 
 
 def check_doc(doc: dict, size: int, kept: int | None = None) -> list[tuple[str, str]]:
@@ -91,7 +121,7 @@ def check_doc(doc: dict, size: int, kept: int | None = None) -> list[tuple[str, 
     bad = [s[0] if isinstance(s, list) and s else s for s in items if not ok_item(s)]
     line(EXPECTED_RANGE[0] <= len(items) <= EXPECTED_RANGE[1] and not bad,
          f"{len(items)} reservoirs (expected {EXPECTED_RANGE[0]}-{EXPECTED_RANGE[1]}), each named, in the peninsula, with an area, a use, a capacity and stored water up to 120 % of it" + (f" (bad: {bad[:5]})" if bad else ""))
-    line(kept is None or len(items) == kept, f"the file has the {kept} rows the interim kept" if kept is not None else "interim not present: row count not compared")
+    line(kept is None or len(items) == kept, f"the file has the {kept} rows the interim kept" if kept is not None else "interim not present or of another week: row count not compared")
     line(len({s[0] for s in items if isinstance(s, list) and s}) == len(items), "no duplicate reservoir id")
     line(doc.get("uses") == USE_LIST, "the two uses are the expected ones")
     good = [s for s in items if ok_item(s)]
