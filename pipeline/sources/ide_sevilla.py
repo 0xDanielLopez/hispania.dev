@@ -79,6 +79,9 @@ ATTRIBUTION = [
      "source": "Ayuntamiento de Sevilla, ide.SEVILLA: Barrios de Sevilla (capa Barrios_de_Sevilla)",
      "license": "CC BY 4.0 (Reconocimiento 4.0 Internacional). Fuente: Gerencia de Urbanismo, Ayuntamiento de Sevilla, ide.SEVILLA."},
 ]
+# The city grid (web/data/city/sevilla/world.json) draws only the bike lane and parking lenses: the barrios are drawn by the
+# city page from its own file, so the grid credits only these two.
+BIKE_ATTRIBUTION = [a for a in ATTRIBUTION if a["data"] in ("carril bici de Sevilla", "aparcabicicletas de Sevilla")]
 
 
 def applies(codes: list[str]) -> bool:
