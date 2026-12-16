@@ -17,8 +17,7 @@ Per-cell arrays have length `grid.cols * grid.rows`, with index `row * cols + co
 * **Builders** (`pipeline/build/*.py`) are discovered automatically: a module with `REQUIRES`, `PRODUCES` and `build()`.
   They run in dependency order. Interims made by builders start with `_`. Helpers without `build()` (e.g. `lenses.py`) are fine.
 * The **`_world` interim** (made by `world`) holds: `grid`, `projection` (`MapProjection` kwargs), `owner`, `county`,
-  `county_samples` (7 county indices per US cell, `[]` for other cells; sample 0 = centre), `states` (fips list, same order as
-  world.json states), `counties` (geoid list), `water`, `cover`, `pct` (same as world.json). Builders that need to know whether a
+  `states` (fips list, same order as world.json states), `counties` (geoid list), `water`, `cover`, `pct` (same as world.json). Builders that need to know whether a
   cell is land must use `owner[cell] >= 0`.
 * Python is **standard library only**. Downloads go through `Source.download()` (or `Source.download_prefix()` for the
   leading block of a big sorted file), which cache them and record provenance in `data/raw/<id>/manifest.json`;

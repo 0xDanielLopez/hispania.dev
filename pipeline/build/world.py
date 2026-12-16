@@ -585,7 +585,7 @@ def build() -> None:
             pct[k][i] = round(100 * sum(counts[c] for c in codes) / valid)
     print(f"    {len(lattice)} WorldCover points per hex; {no_cover} Spanish hexes without land-cover samples")
 
-    # --- municipality -> hex area allocation (for muni_cell and land_km2; the weights are not saved, no reader since 13-12) -
+    # --- municipality -> hex area allocation (for muni_cell and the log lines below; none of it is saved: no reader) ----
     # The same 1 km lattice as the land cover: each lattice point of a Spanish land hex is located in a municipality
     # polygon. Points under an inset frame only see the municipalities drawn in an inset, and the others never.
     muni_inset = [any(proj.ring_region(r) != "main" for r in m["rings"]) for m in munis]
@@ -725,13 +725,10 @@ def build() -> None:
             "projection": proj.to_dict(),
             "owner": owner,
             "county": county,
-            "county_samples": county_samples,
             "states": [c["code"] for c in ccaa],
             "counties": [m["code"] for m in munis],
             "water": water,
             "cover": cover,
             "pct": pct,
-            "muni_fallback": muni_fallback,
-            "land_km2": land_km2,
         },
     )

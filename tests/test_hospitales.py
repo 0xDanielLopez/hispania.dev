@@ -203,11 +203,7 @@ class LensTermsTest(unittest.TestCase):
         a, b, _ = self.recs()
         terms = lenses.HOSPITAL_LENSES["hospital_distance"][0]
         self.assertEqual(terms(a), (0, 1000))
-        self.assertEqual(terms(b), (60000.0, 3000))
-        parts = [(0, 1.0), (1, 1.0)]
-        recs = self.recs()
-        self.assertAlmostEqual(lenses.hex_ratio(parts, recs, terms), 15.0)  # (0*1000 + 20*3000) / 4000
-        self.assertAlmostEqual(lenses.hex_ratio(parts, recs, lenses._terms_hospital_beds), 75.0)  # 300 beds / 4000 people
+        self.assertEqual(terms(b), (60000.0, 3000))  # summed over both: (0 + 60000) / 4000 = 15 km
 
     def test_without_hospital_interim_fields_are_absent(self):
         recs = lenses.merge_records(["99001"], self.INE, self.EMPTY, self.EMPTY, self.EMPTY)

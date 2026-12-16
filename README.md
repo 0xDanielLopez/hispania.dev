@@ -54,21 +54,15 @@ EE. UU. por datos abiertos de España y de Europa.
 
 ## La rejilla de hexágonos
 
-El pipeline reparte los datos municipales en hexágonos de 10 km de radio (unos 1.950 de tierra en España): los usan
-la Vista 3D y varios ficheros de `web/data/`. El mapa de estrategia (`estrategia.html`), que los dibujaba en forma de
+La rejilla tiene hexágonos de 10 km de radio (unos 1.950 de tierra en España): la usan la Vista 3D y varios ficheros
+de `web/data/`. El mapa de estrategia (`estrategia.html`), que los dibujaba en forma de
 juego, se retiró el 13-12-2026; su código sigue en el historial de Git.
 
-### Cómo se reparten los datos municipales
+### Municipios y hexágonos
 
-Cada municipio se reparte entre los hexágonos que toca según su superficie: cuento los puntos de una retícula de 1 km
-de cada hexágono que caen en cada municipio. Así la población total de los hexágonos es igual a la de los municipios.
-Esto supone que la población está repartida por igual dentro del término municipal, así que un municipio grande con
-la ciudad en un extremo reparte su población también por el campo.
-
-Las tasas y las medias de un hexágono salen de sumar numeradores y denominadores de sus municipios: la edad media se
-pondera por habitantes, el tamaño del hogar por hogares y los estudios por la población de 15 años o más. Un hexágono
-sale sin dato si los municipios con dato tienen menos del 90 % de su población. Por eso la pobreza y los estudios
-superiores salen sin dato en muchas zonas rurales: el INE no publica esos datos en muchos municipios pequeños.
+Hasta el 16-12-2026 el pipeline repartía cada municipio entre los hexágonos por superficie y calculaba tasas y medias
+por hexágono. Desde que se retiró el mapa de estrategia ningún fichero publicado lo usaba, así que lo quité; sigue en
+el historial de Git. Cada municipio conserva un hexágono representativo (`muni_cell` de `world.json`) para la búsqueda.
 
 ## Cómo ejecutarlo
 

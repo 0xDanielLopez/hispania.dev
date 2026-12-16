@@ -254,13 +254,6 @@ class LensAndColumn(unittest.TestCase):
         self.assertIn("Origen de los datos: Servicio Público de Empleo Estatal", meta["description"])
         self.assertIn("15 a 64", meta["description"])
 
-    def test_hex_ratio_is_population_weighted_and_needs_coverage(self):
-        recs = [{"pop": 6000, "paro": 600, "pop_15_64": 3000}, {"pop": 1000, "paro": None, "pop_15_64": 500},
-                {"pop": 100, "paro": 10, "pop_15_64": 50}]
-        v = lenses.hex_ratio([(0, 1.0), (2, 1.0)], recs, lenses._terms_unemployment)
-        self.assertAlmostEqual(v, 610 / 3050)
-        self.assertIsNone(lenses.hex_ratio([(0, 1.0), (1, 1.0)], recs, lenses._terms_unemployment))  # secret town holds > 10 %
-
     def test_county_row_ends_with_the_rate_as_a_fraction(self):
         muni = {"code": "99001", "name": "Villa", "province": "99", "area_km2": 10.0}
         a, b, _, _ = self.recs()
