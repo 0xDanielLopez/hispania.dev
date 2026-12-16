@@ -71,5 +71,19 @@ class Privacy(unittest.TestCase):
         self.assertEqual(check.privacy_violations({"name": "Consejería Ficticia", "n": 3, "codes": ["41", "41091"]}), [])
 
 
+class RetrievedDayTest(unittest.TestCase):
+    """`updated` of safety.json and contracts_junta.json is the download day, not the day the interim was processed."""
+
+    def test_download_day_of_the_files_used(self):
+        from unittest import mock
+        from pipeline.build import transparency as tr
+        man = {"a.xlsx": {"retrieved": "2026-11-27T10:00:00+00:00"}, "b.xlsx": {"retrieved": "2026-11-20T10:00:00+00:00"}}
+        with mock.patch.object(tr, "read_manifest", return_value=man):
+            self.assertEqual(tr.retrieved_day("x", {"processed": "2026-11-28T14:30:49+00:00", "files": ["b.xlsx"]}), "2026-11-20")
+            self.assertEqual(tr.retrieved_day("x", {"processed": "2026-11-28T14:30:49+00:00"}), "2026-11-27")
+        with mock.patch.object(tr, "read_manifest", return_value={}):
+            self.assertEqual(tr.retrieved_day("x", {"processed": "2026-11-28T14:30:49+00:00"}), "2026-11-28")
+
+
 if __name__ == "__main__":
     unittest.main()
