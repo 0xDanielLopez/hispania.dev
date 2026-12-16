@@ -1,24 +1,15 @@
-"""Hex lens helpers: per-hex values from INE municipal data (and land cover), used by the city hex grids (city.py) and
-merge_records (explorer.py, counties.json). lenses.json (the national lenses of the removed strategy map) and the
-town-hall procurement lenses (PLACSP) are no longer built (13-12).
+"""Lens metadata and municipal records: the lens definitions the city hex grids (city.py) take their metadata from,
+and merge_records (explorer.py, counties.json). lenses.json (the national lenses of the removed strategy map) and the
+town-hall procurement lenses (PLACSP) are no longer built (13-12); the per-hex formulas hex_pop, hex_density and
+hex_ratio went on 16-12 (only tests called them; city.py computes its hexes from census sections).
 
-
-Every municipality is spread over the hexes by AREA (the `parts` the caller passes: the share of the municipality that
-falls in each hex), so each municipality's people are counted exactly once. For a hex h:
-
-    hex_pop(h) = sum over municipalities m of f[m][h] * P[m]
-
-Density = hex_pop / land km2 of the hex. Every other INE lens is a weighted mean (or a ratio of weighted sums) of the
-municipal values in the hex, weighted by the people (or households, or population 15+) the municipality puts there.
-A hex shows a value only when the municipalities that have it hold at least COVERAGE_MIN of the hex population.
-Gini is not mapped: a mean of Ginis is not a Gini.
+Each INE lens is a ratio of sums: terms(rec) gives (numerator, denominator) for one municipality, weighted by the
+people (or households, or population 15+) it holds. Gini is not mapped: a mean of Ginis is not a Gini.
 """
 
 from __future__ import annotations
 
 import math
-
-COVERAGE_MIN = 0.9
 
 GROUPS = [
     {"id": "people", "name": "Población"},
@@ -31,8 +22,8 @@ GROUPS = [
 
 DOMAIN_NOTE = " Los colores cubren del percentil 2 al 98 de los hexágonos; los valores fuera de ese rango se dibujan con los colores de los extremos."
 
-# INE lens id -> (terms(rec) -> (numerator, denominator) or None, metadata). The hex value is sum(f*num) / sum(f*den)
-# over the municipalities of the hex where terms() is not None (growth: minus 1). Population P is always rec["pop"].
+# INE lens id -> (terms(rec) -> (numerator, denominator) or None, metadata). Over several municipalities the value is
+# sum(num) / sum(den) of those where terms() is not None (growth: minus 1). Population is always rec["pop"].
 
 
 def _pw(field):
@@ -44,7 +35,7 @@ def _terms_growth(r):
 
 
 def _ratio(num_key, den_key, scale=1.0, den_min=0):
-    """Terms for sum(f*num) / sum(f*den) of two municipal fields; None when either is missing or den <= den_min."""
+    """Terms for sum(num) / sum(den) of two municipal fields; None when either is missing or den <= den_min."""
     def terms(r):
         n, d = r.get(num_key), r.get(den_key)
         return None if r.get("pop") is None or n is None or d is None or d <= den_min else (n * scale, d)
@@ -259,26 +250,11 @@ def percentile_domain(values: list, log: bool) -> list[float] | None:
     return [lo, hi] if hi > lo else [lo, nice(vals[-1], True)]
 
 
-def hex_pop(parts: list, recs: list) -> float:
-    return sum(f * recs[k]["pop"] for k, f in parts if recs[k].get("pop") is not None)
-
-
-def hex_density(parts: list, recs: list, land_km2: float, field: str = "pop") -> float | None:
-    """`field` (people or dwellings) per km2 of land; null without land area or when municipalities without the
-    field hold > 10 % of the hex (by area share)."""
-    if land_km2 <= 0:
-        return None
-    have = sum(f for k, f in parts if recs[k].get(field) is not None)
-    if not parts or have < COVERAGE_MIN * sum(f for _, f in parts):
-        return None
-    return sum(f * recs[k][field] for k, f in parts if recs[k].get(field) is not None) / land_km2
-
-
 def merge_records(codes: list, ine_m: dict, housing: dict, migration: dict, crime: dict,
                   paro: dict | None = None, age: dict | None = None, hospitals: dict | None = None) -> list[dict]:
     """One flat record per municipality code: the ine record plus the fields of the housing, migration and crime
     interims, and (when given) SEPE unemployment (`paro`: latest month,
-    `paro_year_ago`), age (`pop_15_64`) and the hospital interim `_hospitales` (`hosp_beds`, `hosp_dist` in km). A missing value stays None (never 0). Shared by the city hex grids and counties.json."""
+    `paro_year_ago`), age (`pop_15_64`) and the hospital interim `_hospitales` (`hosp_beds`, `hosp_dist` in km). A missing value stays None (never 0). Used by counties.json (explorer.py)."""
     hm, mm, cm = housing["municipalities"], migration["municipalities"], crime["municipalities"]
     out = []
     for code in codes:
@@ -306,22 +282,3 @@ def merge_records(codes: list, ine_m: dict, housing: dict, migration: dict, crim
             r.update(hosp_beds=hospitals["beds"].get(code, 0), hosp_dist=hospitals["nearest_km"].get(code))
         out.append(r)
     return out
-
-
-def hex_ratio(parts: list, recs: list, terms, min_den: float = 0.0) -> float | None:
-    """sum(f*num) / sum(f*den) over the municipalities with a value, or None when they hold < COVERAGE_MIN of hex_pop,
-    or when the weighted denominator is below `min_den`."""
-    total = hex_pop(parts, recs)
-    if total <= 0:
-        return None
-    num = den = covered = 0.0
-    for k, f in parts:
-        t = terms(recs[k])
-        if t is None:
-            continue
-        num += f * t[0]
-        den += f * t[1]
-        covered += f * recs[k]["pop"]
-    if den <= 0 or den < min_den or covered < COVERAGE_MIN * total:
-        return None
-    return num / den

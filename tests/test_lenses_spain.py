@@ -1,4 +1,4 @@
-"""Area allocation and hex formulas of the INE lenses on a synthetic 2-hex / 3-municipality case."""
+"""Area allocation (world.muni_fractions) on a synthetic 2-hex / 3-municipality case, and the terms of the INE lenses."""
 
 import unittest
 from collections import Counter
@@ -29,39 +29,25 @@ class Allocation(unittest.TestCase):
         self.assertEqual(dict(FRAC[0])[0], 0.75)
         self.assertEqual(dict(FRAC[1])[0], 0.25)
 
-    def test_hex_pop_conserves_people(self):
-        self.assertAlmostEqual(lenses.hex_pop(FRAC[0], RECS), 950.0)
-        self.assertAlmostEqual(lenses.hex_pop(FRAC[1], RECS), 350.0)
-        self.assertAlmostEqual(sum(lenses.hex_pop(FRAC[h], RECS) for h in FRAC), 1300.0)
-
 
 class Formulas(unittest.TestCase):
-    def test_density(self):
-        self.assertAlmostEqual(lenses.hex_density(FRAC[0], RECS, 50.0), 950 / 50)
-        self.assertAlmostEqual(lenses.hex_density(FRAC[1], RECS, 20.0), 350 / 20)
-        self.assertIsNone(lenses.hex_density(FRAC[0], RECS, 0.0))
-
     def test_growth_only_with_both_values(self):
-        self.assertAlmostEqual(lenses.hex_ratio(FRAC[0], RECS, lenses._terms_growth) - 1, 950 / 800 - 1)
-        # hex 1: municipality 2 has no 2021 value and holds 100 of 350 people -> 71 % covered -> null
-        self.assertIsNone(lenses.hex_ratio(FRAC[1], RECS, lenses._terms_growth))
+        self.assertEqual(lenses._terms_growth(RECS[0]), (1000, 800))
+        self.assertIsNone(lenses._terms_growth(RECS[2]))  # no 2021 value
 
     def test_household_weighted_by_households(self):
-        # hex 0: 950 people in 375 + 50 households; a mean of the sizes (2, 4) would say 3
-        self.assertAlmostEqual(lenses.hex_ratio(FRAC[0], RECS, lenses._terms_household), 950 / 425)
-        self.assertAlmostEqual(lenses.hex_ratio(FRAC[1], RECS, lenses._terms_household), 350 / 225)
+        # (people, households): summing both over municipalities weights the size by households, not by people
+        self.assertEqual(lenses._terms_household(RECS[0]), (1000, 500.0))
+        self.assertEqual(lenses._terms_household(RECS[1]), (200, 50.0))
 
-    def test_coverage_mask(self):
+    def test_age_weighted_by_people(self):
         age = lenses.INE_LENSES["age"][0]
-        self.assertAlmostEqual(lenses.hex_ratio(FRAC[0], RECS, age), (750 * 40 + 200 * 50) / 950)
-        self.assertIsNone(lenses.hex_ratio(FRAC[1], RECS, age))  # 250 of 350 people have a value: 71 % < 90 %
-        recs = [dict(r) for r in RECS]
-        recs[2]["age_mean"] = 30.0
-        self.assertAlmostEqual(lenses.hex_ratio(FRAC[1], recs, age), (250 * 40 + 100 * 30) / 350)
+        self.assertEqual(age(RECS[0]), (40000.0, 1000))
+        self.assertIsNone(age(RECS[2]))  # no value: left out, never a 0
 
     def test_higher_education_uses_population_15_plus(self):
-        self.assertAlmostEqual(lenses.hex_ratio(FRAC[0], RECS, lenses._terms_higher_ed), (60 + 10) / (600 + 100))
-        self.assertIsNone(lenses.hex_ratio(FRAC[1], RECS, lenses._terms_higher_ed))
+        self.assertEqual(lenses._terms_higher_ed(RECS[0]), (80, 800))
+        self.assertIsNone(lenses._terms_higher_ed(RECS[2]))
 
     def test_domain_log_ignores_zero(self):
         d = lenses.percentile_domain([0, 0, 5, 50, 500, None], True)
@@ -111,16 +97,6 @@ class NewLenses(unittest.TestCase):
         r = lenses.merge_records(["99001"], self.INE, self.HOUSING, mig, self.CRIME)[0]
         self.assertIsNone(r["imm_sum"])
 
-    def test_crime_hex_needs_90_percent_of_people_with_data(self):
-        recs = self.recs()
-        # hex 0: municipality 0 (330 people, crime) + municipality 1 (500, no crime): 40 % covered -> null
-        self.assertIsNone(lenses.hex_ratio([(0, 1.0), (1, 1.0)], recs, lenses._terms_crime))
-        self.assertAlmostEqual(lenses.hex_ratio([(0, 1.0)], recs, lenses._terms_crime), 100.0)
-
-    def test_housing_density_by_dwellings(self):
-        recs = self.recs()
-        self.assertAlmostEqual(lenses.hex_density([(0, 1.0), (1, 1.0)], recs, 100.0, "dw_total"), 3.0)
-        self.assertIsNone(lenses.hex_density([(0, 1.0), (2, 1.0)], recs, 100.0, "dw_total"))  # municipality 2 has none
 
 
 if __name__ == "__main__":
