@@ -1,5 +1,5 @@
 """hospitales.json: every hospital of the Catálogo Nacional de Hospitales 2025 on the front-page map, and for EVERY
-municipality the distance to the nearest hospital. Also writes the interim `_hospitales` that the lenses read.
+municipality the distance to the nearest hospital. Also writes the interim `_hospitales` (merge_records can merge it as hosp_beds and hosp_dist; no builder passes it today).
 
 The catalogue has no coordinates, so a hospital sits on the centroid of its municipality: `x`, `y` are the front-page box
 coordinates of `simple.json` `munis_centroid` (the box of `shapes`, 1000 wide). Hospitals of one municipality share a point.
