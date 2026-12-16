@@ -516,7 +516,7 @@ def build_scope(scope: dict, out_dir=None) -> dict:
     attrib = ATTRIBUTION + [dera_hidrografia.ATTRIBUTION] if dera else ATTRIBUTION
     bike = ide_sevilla.applies(codes)  # Sevilla only: the layers are the city council's own
     if bike:
-        attrib = attrib + ide_sevilla.ATTRIBUTION
+        attrib = attrib + ide_sevilla.BIKE_ATTRIBUTION
     step = r / LATTICE_DIV
     bbox = (margin - r, margin - r, width - margin + r, height - margin + r)
     lat = classify(grid, mapped, section_state, cover, to_ll, step, bbox)
@@ -662,7 +662,7 @@ def build_scope(scope: dict, out_dir=None) -> dict:
             lenses += bike_lenses(lanes, parking, ide_sevilla.metres_per_cell(lanes["lines"], to_km, grid.cell_at),
                                   ide_sevilla.hoops_per_cell(parking["points"], to_km, grid.cell_at), land, n)
     if not bike:
-        attrib = [a for a in attrib if a not in ide_sevilla.ATTRIBUTION]
+        attrib = [a for a in attrib if a not in ide_sevilla.BIKE_ATTRIBUTION]
     coverage = {}
     for lens in lenses:
         have = sum(1 for h in land if lens["values"][h] is not None)

@@ -139,5 +139,14 @@ class Readers(unittest.TestCase):
         self.assertEqual(r["not_installed"], 1)
 
 
+class GridAttributionTest(unittest.TestCase):
+    def test_the_city_grid_credits_only_the_bike_layers(self):
+        from pipeline.sources import ide_sevilla
+        self.assertEqual([a["data"] for a in ide_sevilla.BIKE_ATTRIBUTION], ["carril bici de Sevilla", "aparcabicicletas de Sevilla"])
+        self.assertIn("barrios de Sevilla", [a["data"] for a in ide_sevilla.ATTRIBUTION])  # the city page credits them
+        src = (Path(__file__).resolve().parents[1] / "pipeline" / "build" / "city.py").read_text(encoding="utf-8")
+        self.assertNotIn("ide_sevilla.ATTRIBUTION", src)  # the grid (world.json) draws no barrios
+
+
 if __name__ == "__main__":
     unittest.main()
