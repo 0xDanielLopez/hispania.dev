@@ -16,6 +16,7 @@ from __future__ import annotations
 import re
 
 from ..check import privacy_violations
+from ..core.fetch import read_manifest
 from ..core.store import load_interim, load_interim_payload, write_web
 from ..sources._spain import CCAA
 
@@ -151,16 +152,25 @@ def build_junta(j: dict) -> dict:
     }
 
 
+def retrieved_day(source_id: str, payload: dict) -> str:
+    """The day the raw files behind an interim were downloaded (the newest of the files it used, or of every file of
+    the manifest if it did not say), else the day it was processed: re-processing the same download keeps the date."""
+    manifest = read_manifest(source_id)
+    used = payload.get("files")
+    days = [manifest[f]["retrieved"][:10] for f in (manifest if used is None else used) if manifest.get(f, {}).get("retrieved")]
+    return max(days) if days else (payload.get("processed") or "")[:10]
+
+
 def build() -> None:
     abbr = {c["code"]: c["iso"] for c in CCAA}
     ine_m = load_interim("ine")["municipalities"]
     lau = load_interim("gisco_lau")
     crime_payload = load_interim_payload("interior_crime")
-    safety = build_safety(crime_payload["data"], ine_m, lau, abbr, (crime_payload.get("processed") or "")[:10])
+    safety = build_safety(crime_payload["data"], ine_m, lau, abbr, retrieved_day("interior_crime", crime_payload))
     boja = build_boja(load_interim("boja"))
     junta_payload = load_interim_payload("junta_menores")
     junta = build_junta({**junta_payload["data"], "vintage": junta_payload.get("vintage")})
-    junta["updated"] = (junta_payload.get("processed") or "")[:10]
+    junta["updated"] = retrieved_day("junta_menores", junta_payload)
     for name, doc in (("safety.json", safety), ("boja.json", boja), ("contracts_junta.json", junta)):
         bad = privacy_violations(doc)
         if bad:
