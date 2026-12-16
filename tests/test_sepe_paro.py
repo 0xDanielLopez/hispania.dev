@@ -240,15 +240,15 @@ class LensAndColumn(unittest.TestCase):
         self.assertIsNone(r["paro"])
         self.assertIsNone(r["pop_15_64"])
 
-    def test_lens_terms(self):
+    def test_merged_unemployment_fields(self):
         a, b, c, d = self.recs()
-        self.assertEqual(lenses._terms_unemployment(a), (950, 6000))
-        self.assertIsNone(lenses._terms_unemployment(b))  # secret: no data, not a 0 % town
-        self.assertEqual(lenses._terms_unemployment(c), (0, 50))  # a real 0
-        self.assertIsNone(lenses._terms_unemployment(d))
+        self.assertEqual((a["paro"], a["pop_15_64"]), (950, 6000))
+        self.assertEqual((b["paro"], b["pop_15_64"]), (None, 40))  # secret: no data, not a 0 % town
+        self.assertEqual((c["paro"], c["pop_15_64"]), (0, 50))  # a real 0
+        self.assertEqual((d["paro"], d["pop_15_64"]), (None, None))
 
     def test_lens_is_defined_for_the_map(self):
-        terms, meta = lenses.NEW_LENSES["unemployment"]
+        meta = lenses.NEW_LENSES["unemployment"]
         self.assertEqual((meta["group"], meta["higher_is"], meta["format"], meta["source"]), ("prosperity", "bad", "pct", "sepe_paro"))
         self.assertIn("{month}", meta["description"])
         self.assertIn("Origen de los datos: Servicio Público de Empleo Estatal", meta["description"])

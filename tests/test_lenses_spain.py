@@ -1,4 +1,5 @@
-"""Area allocation (world.muni_fractions) on a synthetic 2-hex / 3-municipality case, and the terms of the INE lenses."""
+"""Area allocation (world.muni_fractions) on a synthetic 2-hex / 3-municipality case, the lens metadata tables and
+merge_records on invented municipalities."""
 
 import unittest
 from collections import Counter
@@ -11,11 +12,6 @@ from pipeline.build.world import muni_fractions
 # (points that fell in water hexes are never counted).
 COUNTS = {0: Counter({0: 30, 1: 20}), 1: Counter({0: 10, 2: 10})}
 FRAC = muni_fractions(COUNTS)
-RECS = [
-    {"pop": 1000, "pop_2021": 800, "age_mean": 40.0, "hh_size": 2.0, "income_pp": 10000.0, "pop15": 800, "higher_ed": 80},
-    {"pop": 200, "pop_2021": 200, "age_mean": 50.0, "hh_size": 4.0, "income_pp": 20000.0, "pop15": 100, "higher_ed": 10},
-    {"pop": 100, "pop_2021": None, "age_mean": None, "hh_size": 1.0, "income_pp": None, "pop15": None, "higher_ed": None},
-]
 
 
 class Allocation(unittest.TestCase):
@@ -30,32 +26,33 @@ class Allocation(unittest.TestCase):
         self.assertEqual(dict(FRAC[1])[0], 0.25)
 
 
-class Formulas(unittest.TestCase):
-    def test_growth_only_with_both_values(self):
-        self.assertEqual(lenses._terms_growth(RECS[0]), (1000, 800))
-        self.assertIsNone(lenses._terms_growth(RECS[2]))  # no 2021 value
+class Metadata(unittest.TestCase):
+    """The lens tables are metadata only; city.py picks from them (lens_specs)."""
 
-    def test_household_weighted_by_households(self):
-        # (people, households): summing both over municipalities weights the size by households, not by people
-        self.assertEqual(lenses._terms_household(RECS[0]), (1000, 500.0))
-        self.assertEqual(lenses._terms_household(RECS[1]), (200, 50.0))
+    def test_tables_hold_metadata(self):
+        for table in (lenses.INE_LENSES, lenses.NEW_LENSES):
+            for lid, meta in table.items():
+                self.assertIsInstance(meta, dict, lid)
+                for key in ("group", "name", "unit", "format", "ramp", "description"):
+                    self.assertIn(key, meta, lid)
+                self.assertEqual(len(meta["ramp"]), 6, lid)
+        for lid, (key, meta) in lenses.LAND_LENSES.items():
+            self.assertIn(key, ("forest", "crop", "developed"), lid)
+            self.assertIn("name", meta)
 
-    def test_age_weighted_by_people(self):
-        age = lenses.INE_LENSES["age"][0]
-        self.assertEqual(age(RECS[0]), (40000.0, 1000))
-        self.assertIsNone(age(RECS[2]))  # no value: left out, never a 0
-
-    def test_higher_education_uses_population_15_plus(self):
-        self.assertEqual(lenses._terms_higher_ed(RECS[0]), (80, 800))
-        self.assertIsNone(lenses._terms_higher_ed(RECS[2]))
-
-    def test_domain_log_ignores_zero(self):
-        d = lenses.percentile_domain([0, 0, 5, 50, 500, None], True)
-        self.assertTrue(d[0] > 0 and d[1] > d[0])
+    def test_city_picks_its_lens_metadata(self):
+        from pipeline.build import city
+        specs = city.lens_specs({})
+        ids = [s[0] for s in specs]
+        for lid in ("income", "poverty", "age", "elderly", "household", "foreign", "tourist_share", "born_abroad"):
+            self.assertIn(lid, ids)
+        for _, _, meta in specs:
+            self.assertIsInstance(meta.get("digits"), int)  # city sets its own digits; the table's are dropped by pick
+            self.assertTrue(meta["name"] and meta["unit"] and meta["description"])
 
 
 class NewLenses(unittest.TestCase):
-    """Housing, migration and crime terms on invented municipalities (no real rows)."""
+    """merge_records with the housing, migration and crime interims on invented municipalities (no real rows)."""
 
     HOUSING = {"municipalities": {"99001": {"dwellings_total": 100, "dwellings_primary": 60, "dwellings_non_primary": 40,
                                              "tourist_homes": 10, "tourist_beds": 50},
@@ -78,19 +75,6 @@ class NewLenses(unittest.TestCase):
         self.assertIsNone(b["foreign_2026"])
         self.assertIsNone(b["crime_total"])
         self.assertIsNone(c["dw_total"])  # not in any table
-
-    def test_terms(self):
-        a, b, _ = self.recs()
-        self.assertEqual(lenses._terms_non_primary(a), (40, 100))
-        self.assertEqual(lenses._terms_tourist_homes(a), (10, 100))
-        self.assertIsNone(lenses._terms_tourist_homes(b))
-        self.assertEqual(lenses._terms_tourist_beds(a), (5000.0, 330))  # beds per 100 inhabitants
-        self.assertEqual(lenses._terms_immigration(a), (18000.0, 900))  # mean over mean = 20 per 1,000 a year
-        self.assertEqual(lenses._terms_foreign_change(a), (60, 20))
-        self.assertEqual(lenses._terms_born_abroad(a), (90, 330))
-        self.assertEqual(lenses._terms_crime(a), (33000.0, 330))
-        self.assertEqual(lenses._terms_burglary(a), (3000.0, 330))
-        self.assertIsNone(lenses._terms_crime(b))
 
     def test_immigration_needs_all_three_years(self):
         mig = {"municipalities": {"99001": {"total": {"2022": 1, "2023": 1, "2024": 1}, "immigrations_abroad": {"2022": 3, "2023": None, "2024": 9}}}}

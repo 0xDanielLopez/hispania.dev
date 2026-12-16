@@ -314,7 +314,7 @@ def bike_lenses(lanes: dict, parking: dict, cell_m: dict, cell_hoops: dict, land
 def lens_specs(vint: dict) -> list[tuple]:
     """(id, terms(section) -> (num, den) | None, meta) for the section lenses. Years come from the data."""
     adrh, cen = vint.get("30824") or "?", vint.get("65032") or "?"
-    pick = lambda d, k: {kk: vv for kk, vv in d[k][1].items() if kk != "digits"}
+    pick = lambda d, k: {kk: vv for kk, vv in d[k].items() if kk != "digits"}
 
     def meta(base, source, digits, description, **over):
         m = {**base, "source": source, "digits": digits, "description": f"{description} {ESTIMATE}"}

@@ -1,4 +1,4 @@
-"""Catálogo Nacional de Hospitales: source parsing, nearest-hospital distances, hospitales.json checks and the two lenses.
+"""Catálogo Nacional de Hospitales: source parsing, nearest-hospital distances, hospitales.json checks and the merged hosp_beds and hosp_dist fields.
 
 Synthetic rows only (invented hospitals, phone numbers and e-mails that must never reach the output)."""
 
@@ -185,7 +185,7 @@ class CheckDocTest(unittest.TestCase):
         self.assertTrue(any("phone" in m for m in self.failed(d)))
 
 
-class LensTermsTest(unittest.TestCase):
+class MergedHospitalFieldsTest(unittest.TestCase):
     INE = {"99001": {"pop": 1000}, "99002": {"pop": 3000}, "99003": {"pop": None}}
     EMPTY = {"municipalities": {}}
 
@@ -193,29 +193,15 @@ class LensTermsTest(unittest.TestCase):
         hosp = {"beds": {"99001": 300}, "nearest_km": {"99001": 0, "99002": 20.0, "99003": 5.0}}
         return lenses.merge_records(["99001", "99002", "99003"], self.INE, self.EMPTY, self.EMPTY, self.EMPTY, hospitals=hosp)
 
-    def test_beds_per_1000_and_a_municipality_without_hospital_is_a_real_zero(self):
+    def test_beds_and_distance_and_a_municipality_without_hospital_is_a_real_zero(self):
         a, b, c = self.recs()
-        self.assertEqual(lenses._terms_hospital_beds(a), (300000.0, 1000))  # 300 per 1,000
-        self.assertEqual(lenses._terms_hospital_beds(b), (0.0, 3000))
-        self.assertIsNone(lenses._terms_hospital_beds(c))  # no population: no value
-
-    def test_distance_is_the_population_weighted_mean(self):
-        a, b, _ = self.recs()
-        terms = lenses.HOSPITAL_LENSES["hospital_distance"][0]
-        self.assertEqual(terms(a), (0, 1000))
-        self.assertEqual(terms(b), (60000.0, 3000))  # summed over both: (0 + 60000) / 4000 = 15 km
+        self.assertEqual((a["hosp_beds"], a["hosp_dist"]), (300, 0))
+        self.assertEqual((b["hosp_beds"], b["hosp_dist"]), (0, 20.0))  # no hospital: 0 beds, never None
+        self.assertEqual((c["hosp_beds"], c["hosp_dist"]), (0, 5.0))
 
     def test_without_hospital_interim_fields_are_absent(self):
         recs = lenses.merge_records(["99001"], self.INE, self.EMPTY, self.EMPTY, self.EMPTY)
         self.assertNotIn("hosp_beds", recs[0])
-
-    def test_lens_metadata(self):
-        for lid in ("hospital_beds", "hospital_distance"):
-            meta = lenses.HOSPITAL_LENSES[lid][1]
-            self.assertEqual(meta["group"], "people")
-            self.assertIn("{catalogue}", meta["description"])
-            self.assertIn("coordenadas de hospitales", meta["description"])
-        self.assertIn("sanidad_cnh", lenses.INE_SOURCES)
 
 
 if __name__ == "__main__":
