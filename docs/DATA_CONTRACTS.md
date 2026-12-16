@@ -652,6 +652,9 @@ Built by `pipeline/build/wonders.py` from `nps_boundaries` (`sources/nps.py`), `
 A list of `{id, title, publisher, homepage, license, description, used_for, vintage, files: [{file, url, retrieved, sha256, bytes}]}`.
 `files` lists only files the latest `process()` used (`_files`), or every manifest entry if the source didn't say. A file
 saved by `download_prefix()` has a `partial` note in the manifest, and its `sha256`/`bytes` describe the saved part.
+`catalog` keeps the published entry of a source this machine has nothing of (no interim and no manifest), and the
+published `vintage` and `files` when they cite the same files downloaded later than the local cache (the weekly
+embalses workflow, see `embalses.json`).
 
 ## Spain: infrastructure.json, resources.json, wonders.json (F3)
 
@@ -1272,6 +1275,7 @@ bulletin's own BD-Embalses.mdb and the MITECO press note of 9-12 (checked 13-12)
 goes first: "Grado, El" -> "El Grado", "Loteta (La)" -> "La Loteta"), the point, `ambito_nombre` (16 bulletin areas), `Uso` (`Consuntivo` / `Hidroeléctrico`), `agua_total`, `agua_actual`,
 `Variacion_Reserva` (hm³ against the previous week) and `fecha` (one bulletin week for every row, or the source fails). Energy, percentages and every other field are not kept.
 It is a weekly snapshot: `fetch miteco_embalses --force` downloads the new week (a plain fetch keeps the cached file). Licence as for the gauging stations (MITECO legal notice, Ley 37/2007, not CC BY).
+The workflow `.github/workflows/embalses.yml` refreshes it on Monday and Thursday (06:17 UTC; owner OK 16-12): fetch, process, `build embalses capas catalog --force`, the guard `tools/embalses_weekly.py guard` (only `embalses.json`, `capas.json` and the `miteco_embalses` entry of `sources.json` may change; the new bulletin is compared with the committed one), the whole test suite, a commit by github-actions[bot] and a Pages deploy; every run checks that the site serves the committed file. A weekly refresh does not bump the pages' data version `d=`: the schema is the same and Pages serves data with max-age=600 (a `d=` bump is for a change of format that the code must meet). A local build never writes an older week than the one in `web/data`, nor the same week from an older download than the one `sources.json` cites, and `catalog` keeps the published citation of the same file downloaded later, so a laptop with an older cached bulletin does not undo the workflow.
 
 ```jsonc
 { "meta": {"week": "2026-12-08", "attribution": "Origen de los datos: MITECO, Boletín Hidrológico semanal (datos provisionales). Datos reutilizados según el aviso legal del MITECO (Ley 37/2007), citando la fuente; no es CC BY.",

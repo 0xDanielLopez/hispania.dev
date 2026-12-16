@@ -1,0 +1,78 @@
+name: Embalses (weekly)
+
+# Refreshes the map layer "Embalses" from the weekly MITECO bulletin (owner OK 16-12: every Monday). The bulletin is
+# dated Tuesday and was already online on Wednesday evening, so the Thursday run takes the new week and the Monday run
+# is a backstop; a run that finds the committed week and figures commits nothing. tools/embalses_weekly.py guard lets
+# only web/data/embalses.json, capas.json and the miteco_embalses entry of sources.json change and compares the new
+# bulletin with the committed one; anything wrong fails the run before the commit (GitHub mails the failure).
+# The data version d= of the pages is not bumped: same schema, and Pages serves data with max-age=600.
+# A push made with GITHUB_TOKEN starts no other workflow, so this one asks Pages to deploy, and every run (also one
+# with nothing new) checks that the site serves the committed file, so a deploy that failed is retried.
+on:
+  schedule:
+    - cron: "17 6 * * 1"  # Monday 06:17 UTC
+    - cron: "17 6 * * 4"  # Thursday 06:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: embalses
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      # Some tests run node (node:sqlite needs 22.13 or later).
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      # The pipeline is standard library only: no install step. The download retries on its own.
+      - name: Fetch, process and build
+        timeout-minutes: 10
+        run: |
+          python -m pipeline fetch miteco_embalses --force
+          python -m pipeline process miteco_embalses
+          python -m pipeline build embalses capas catalog --force
+      - name: Guard
+        id: guard
+        run: python tools/embalses_weekly.py guard >> "$GITHUB_OUTPUT"
+      - name: Tests
+        if: steps.guard.outputs.publish == 'true'
+        run: python -m unittest discover -s tests
+      - name: Commit and push
+        if: steps.guard.outputs.publish == 'true'
+        env:
+          WEEK: ${{ steps.guard.outputs.week }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add web/data/embalses.json web/data/capas.json web/data/sources.json
+          git commit -m "Embalses: bulletin of the week of $WEEK (weekly workflow)"
+          git push origin HEAD:main
+      # Every run that did not fail before: if the site does not serve the embalses.json of main, deploy and wait.
+      - name: Deploy if the site is behind
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          out=$(python tools/embalses_weekly.py deploy-check)
+          case "$out" in
+            behind=true)
+              gh workflow run pages.yml --ref main
+              python tools/embalses_weekly.py deploy-check --wait 900 ;;
+            behind=false) ;;
+            *) echo "deploy-check said: $out"; exit 1 ;;
+          esac
