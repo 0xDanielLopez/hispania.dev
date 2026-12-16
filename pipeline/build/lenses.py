@@ -3,8 +3,8 @@ merge_records (explorer.py, counties.json). lenses.json (the national lenses of 
 town-hall procurement lenses (PLACSP) are no longer built (13-12).
 
 
-Every municipality is spread over the hexes by AREA (world.py `muni_weights`: the share of its 1 km lattice points that
-fall in each Spanish land hex), so each municipality's people are counted exactly once. For a hex h:
+Every municipality is spread over the hexes by AREA (the `parts` the caller passes: the share of the municipality that
+falls in each hex), so each municipality's people are counted exactly once. For a hex h:
 
     hex_pop(h) = sum over municipalities m of f[m][h] * P[m]
 
