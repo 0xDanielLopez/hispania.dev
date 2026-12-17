@@ -5,6 +5,8 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+
+from _analytics import is_analytics
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -30,7 +32,7 @@ def _strip(url: str) -> str:
 class GastoEspanaPageTest(unittest.TestCase):
     def test_links_and_assets_resolve(self):
         for r in re.findall(r'\b(?:href|src)="([^"]+)"', HTML):
-            if r.startswith(("http:", "https:", "data:", "#", "mailto:")) or _strip(r) in ("", "./"):
+            if r.startswith(("http:", "https:", "data:", "#", "mailto:")) or _strip(r) in ("", "./") or is_analytics(r):
                 continue
             self.assertTrue((WEB / _strip(r)).is_file(), f"gasto-espana.html points to a missing file: {r}")
         for css in ("ciudad/ciudad.css", "informe/informe.css", "gasto-espana/gasto-espana.css"):

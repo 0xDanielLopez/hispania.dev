@@ -6,6 +6,8 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+
+from _analytics import is_analytics
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -73,7 +75,10 @@ class FlotaShellTest(unittest.TestCase):
                 for h in hosts:
                     self.assertTrue(h in allowed or h.startswith("https://www.w3.org"), (name, h))
             self.assertNotRegex(t, r"unpkg\.com|jsdelivr|cdnjs|googleapis|fonts\.g")
-        self.assertNotRegex(HTML, r'(src|href)="https?://(?!github\.com|hispania\.dev)')
+        for u in re.findall(r'(?:src|href)="(https?://[^"]*)"', HTML):
+            if is_analytics(u):
+                continue
+            self.assertRegex(u, r"^https?://(?:github\.com|hispania\.dev)", f"flota.html loads from outside the site: {u}")
 
     def test_attributions_when_the_page_is_built(self):
         if "flota.js" not in FILES:

@@ -5,6 +5,8 @@ import re
 import shutil
 import subprocess
 import unittest
+
+from _analytics import is_analytics
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -26,7 +28,8 @@ class TvFilesTest(unittest.TestCase):
         lic = (WEB / "vendor" / "hls" / "LICENSE").read_text(encoding="utf-8")
         self.assertIn("Apache License", lic)
         self.assertIn('<script src="vendor/hls/hls.min.js"></script>', HTML)
-        self.assertNotRegex(HTML, r'<script[^>]+src="https?:')
+        for u in re.findall(r'<script[^>]+src="(https?:[^"]*)"', HTML):
+            self.assertTrue(is_analytics(u), f"tv.html loads a script from outside the site: {u}")
         self.assertNotRegex(HTML, r'<link rel="(?:stylesheet|preload)"[^>]+href="https?:')
 
     def test_page_loads_its_assets_and_the_data(self):
