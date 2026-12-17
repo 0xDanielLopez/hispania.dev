@@ -126,7 +126,7 @@ def side_block(page: str) -> str:
     active = cfg.get("active")
     nohash = ' data-nohash=""' if cfg.get("nohash") else ""
     out = [MARK % ("side", "start"), f'<aside class="sh-side" id="sh-side" aria-label="Navegación"{nohash}>']
-    out.append('<div class="sh-top"><a class="sh-word" href="./">España, municipio a municipio</a>'
+    out.append('<div class="sh-top"><a class="sh-word" href="./">Hispania Live</a>'
                f'<button type="button" class="sh-ib" id="sh-theme" aria-label="Cambiar el tema" title="Cambiar el tema">{icon("sun", "sh-ic sh-sun")}{icon("moon", "sh-ic sh-moon")}</button>'
                f'<button type="button" class="sh-ib" id="sh-close" aria-label="Cerrar el menú">{icon("x")}</button></div>')
     q, ql, extra = ("q", "q-list", " suggest") if cfg.get("search") == "page" else ("sh-q", "sh-q-list", "")

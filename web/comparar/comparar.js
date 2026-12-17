@@ -113,7 +113,7 @@ function page() {
 
 function render() {
   const ia = info(A), ib = info(B); page.sa.show(A); page.sb.show(B);
-  document.title = `${ia.name} y ${ib.name}, comparación | España, municipio a municipio`;
+  document.title = `${ia.name} y ${ib.name}, comparación | Hispania Live`;
   const kpi = (i, l) => `<li><span class="k-l">${l}: ${esc(i.name)}</span><span class="k-v">${grp(i.pop)}</span><span class="k-s">habitantes · ${esc(i.prov)}</span></li>`;
   $('kp').innerHTML = kpi(ia, 'A') + kpi(ib, 'B');
   $('qm').textContent = A === B ? 'Has elegido el mismo municipio dos veces: las dos columnas son iguales. Cambia uno de los dos para compararlos.' : '';

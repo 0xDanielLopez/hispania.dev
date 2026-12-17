@@ -18,7 +18,7 @@ BAN = re.compile(r"\bdestino\b|\bva a\b|\bvuela a\b|\bCiv\b|pasajeros ", re.I)
 
 class FlotaShellTest(unittest.TestCase):
     def test_skeleton(self):
-        self.assertIn("<title>Flota del Estado | España, municipio a municipio</title>", HTML)
+        self.assertIn("<title>Flota del Estado | Hispania Live</title>", HTML)
         self.assertIn('<main id="app">', HTML)
         self.assertIn('id="foot"', HTML)
         self.assertIn('<script type="module" src="flota/flota.js?v=1"></script>', HTML)

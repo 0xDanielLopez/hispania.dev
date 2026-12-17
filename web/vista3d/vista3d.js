@@ -342,7 +342,7 @@ const tabFromHash = () => (new URLSearchParams(location.hash.replace(/^#/, '')).
 function showNav(t) {
   $('tnav').innerHTML = t.nav.map(([id, l]) => `<a href="#${id}" data-go="${id}">${esc(l)}</a>`).join('');
   $('app').querySelectorAll('.chip[data-t]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.t === t.id));
-  document.title = t.title + ' | España, municipio a municipio';
+  document.title = t.title + ' | Hispania Live';
 }
 async function show(id) {
   CUR = id; const t = TABS.find((x) => x.id === id), p = PANELS[id];
