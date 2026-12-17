@@ -1,11 +1,12 @@
-"""Every public page has canonical, og:url, og:image and twitter:image; mapa.html has its own title and one h1."""
+"""Every public page has canonical, og:url, og:image and twitter:image, a description Google shows whole (<= 160),
+its own title and max-image-preview:large; mapa.html has its own title and one h1."""
 import re
 import unittest
 from pathlib import Path
 
 WEB = Path(__file__).resolve().parent.parent / "web"
 BASE = "https://hispania.dev/"
-EXCLUDED = {"municipio.html"}  # a redirect page
+EXCLUDED: set[str] = set()  # municipio.html carries its own share meta since 17-12-2026
 PAGES = sorted(p for p in WEB.glob("*.html") if p.name not in EXCLUDED)
 
 
@@ -41,3 +42,18 @@ class HeadMetaTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SearchSnippetTest(unittest.TestCase):
+    def test_description_fits_and_titles_are_unique(self):
+        titles = {}
+        for p in PAGES:
+            html = p.read_text(encoding="utf-8")
+            d = re.search(r'<meta name="description" content="([^"]*)">', html)
+            t = re.search(r"<title>(.*?)</title>", html)
+            with self.subTest(page=p.name):
+                self.assertIsNotNone(d)
+                self.assertLessEqual(len(d.group(1)), 160, "Google cuts longer descriptions")
+                self.assertIn('<meta name="robots" content="max-image-preview:large">', html)
+                titles.setdefault(t.group(1), []).append(p.name)
+        self.assertEqual([v for v in titles.values() if len(v) > 1], [])
