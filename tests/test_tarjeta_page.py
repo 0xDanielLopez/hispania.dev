@@ -2,6 +2,8 @@
 import json
 import re
 import unittest
+
+from _analytics import is_analytics
 from pathlib import Path
 
 WEB = Path(__file__).resolve().parent.parent / "web"
@@ -26,7 +28,7 @@ class TarjetaPageTest(unittest.TestCase):
         refs = re.findall(r'\b(?:href|src)="([^"]+)"', HTML)
         self.assertTrue(refs)
         for r in refs:
-            if r.startswith(("http:", "https:", "data:", "#", "mailto:")) or _strip(r) in ("", "./"):
+            if r.startswith(("http:", "https:", "data:", "#", "mailto:")) or _strip(r) in ("", "./") or is_analytics(r):
                 continue
             self.assertTrue((WEB / _strip(r)).is_file(), f"tarjeta.html points to a missing file: {r}")
         for css in ("ciudad/ciudad.css", "informe/informe.css", "tarjeta/tarjeta.css"):

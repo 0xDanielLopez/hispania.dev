@@ -5,6 +5,8 @@ import re
 import shutil
 import subprocess
 import unittest
+
+from _analytics import is_analytics
 from pathlib import Path
 
 WEB = Path(__file__).resolve().parent.parent / "web"
@@ -70,7 +72,7 @@ class DirectoThemeTest(unittest.TestCase):
 class DirectoPageTest(unittest.TestCase):
     def test_files_exist_and_links_resolve(self):
         for r in re.findall(r'\b(?:href|src)="([^"]+)"', HTML):
-            if r.startswith(("http:", "https:", "data:", "#", "mailto:")) or _strip(r) in ("", "./"):
+            if r.startswith(("http:", "https:", "data:", "#", "mailto:")) or _strip(r) in ("", "./") or is_analytics(r):
                 continue
             self.assertTrue((WEB / _strip(r)).is_file(), f"directo.html points to a missing file: {r}")
         self.assertIn('href="directo/directo.css', HTML)
@@ -160,6 +162,8 @@ class DirectoPageTest(unittest.TestCase):
         self.assertEqual(urls, {RELAY}, "directo.js may name only the relay")
         # what the page LOADS (scripts, styles, images): a plain <a href> to the repo is navigation, not a load
         for u in re.findall(r"""(?:src=|<link[^>]*\bhref=)["'](https?://[^"']+)""", HTML):
+            if is_analytics(u):
+                continue
             self.assertTrue(u.startswith("https://hispania.dev/"), f"directo.html loads from outside the site: {u}")
         self.assertNotIn("@import", CSS)
         self.assertNotRegex(CSS, r"url\(\s*['\"]?https?:")

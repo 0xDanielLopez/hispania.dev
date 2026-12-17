@@ -2,6 +2,14 @@
 
 Direccion publica de la web: https://hispania.dev (la direccion anterior, https://0xdaniellopez.github.io/spain-strategy-map/, sigue funcionando).
 
+## Visitas
+
+La web cuenta las páginas vistas, sin cookies y sin guardar tu dirección IP, con tres contadores:
+
+- El contador propio de la web (ruta `/_m/` de hispania.dev): la página y el sitio del que vienes (solo su nombre). Sin identificador de visitante.
+- Umami (`s.tweetfeed.live`, alojado por el autor): página, sitio de procedencia, navegador, sistema y país aproximado.
+- Cloudflare Web Analytics: página, sitio de procedencia y tiempos de carga.
+
 ## Qué publica este repositorio
 
 - Solo agregados: códigos (INE, provincia, comunidad), nombres de organismos públicos y números.
