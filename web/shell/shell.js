@@ -55,7 +55,7 @@ function cloneOnPage() {
   const box = $('sh-onpage'), tnav = document.querySelector('.top .tnav');
   if (!box || !tnav) return;
   const links = [...tnav.querySelectorAll('a')].filter((a) => !a.hidden);
-  box.innerHTML = links.length ? '<h5>En esta página</h5>' + links.map((a, i) => `<a class="sh-a" href="${esc(a.getAttribute('href') || '#')}" data-i="${i}">${esc(a.textContent)}</a>`).join('') : '';
+  box.innerHTML = links.length ? '<h2 class="sh-h">En esta página</h2>' + links.map((a, i) => `<a class="sh-a" href="${esc(a.getAttribute('href') || '#')}" data-i="${i}">${esc(a.textContent)}</a>`).join('') : '';
 }
 function onPageClick(e) {
   const a = e.target.closest('a[data-i]'); if (!a) return;

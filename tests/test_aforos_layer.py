@@ -130,7 +130,7 @@ class WiringTest(unittest.TestCase):
 
     def test_versions(self):
         self.assertIn("home/home.js?v=98&d=62", HTML)
-        self.assertIn("home/home.css?v=63", HTML)
+        self.assertIn("home/home.css?v=64", HTML)
 
 
 if __name__ == "__main__":

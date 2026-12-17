@@ -6,7 +6,7 @@ todo a partir de datos públicos, la mayoría del INE (Instituto Nacional de Est
 
 **En vivo: https://0xdaniellopez.github.io/spain-strategy-map/**
 
-El sitio tiene quince páginas sobre los mismos datos (más la de la ciudad y el directo):
+El sitio tiene dieciséis páginas sobre los mismos datos (más la de la ciudad y el directo):
 
 - **Portada** (`web/index.html`, `web/informe/` y `web/data/informe.json`): el informe de España. Cifras clave, un
   mapa de los 8.132 municipios dibujado en canvas con 25 indicadores, la tabla de las comunidades autónomas y fichas de
@@ -41,6 +41,9 @@ El sitio tiene quince páginas sobre los mismos datos (más la de la ciudad y el
   **Capas** abre seis capas de puntos (patrimonio mundial, aeropuertos, puertos, estaciones de tren, centrales eléctricas y nucleares; `data/satelite/<capa>.json`, que se pide al encender la capa);
   un clic en un punto abre su ficha y la del municipio lleva población, densidad y renta (`data/satelite/cifras.json`). Las capas encendidas no se guardan en la URL (`#m=<ine>`).
   El mismo botón ofrece tres **mapas temáticos** oficiales, de uno en uno (usos del suelo, zonas inundables de los ríos con escenarios de 10, 100 y 500 años, altitud), con su leyenda y un control de opacidad; el servicio se pide solo al elegir el mapa y tampoco se guarda en la URL.
+- **Flota del Estado** (`web/flota.html`, `web/flota/`): los vuelos de los aviones de transporte del Estado (Ala 45) que ha visto
+  la red abierta de receptores ADS-B en los últimos 7 días, cada uno en un mapa con su hora, su duración y los kilómetros, y
+  su matrícula oficial (T.), sin el identificador del transpondedor. Solo aeronaves, nunca personas. Los datos los sirve el relé `/flota`.
 - **Ficha de municipio** ([municipio.html](https://0xdaniellopez.github.io/spain-strategy-map/municipio.html#m=41091)):
   todos los indicadores de un municipio con su referencia, la evolución de la renta desde 2015 y municipios parecidos.
 - Los enlaces antiguos a la raíz (`?scope=sevilla`, `#lens=...`) se abren en el mapa completo. El mapa de estrategia
