@@ -37,7 +37,7 @@ MAX_AGE_DAYS = 10
 MAX_ID_CHANGES = 3
 MAX_CAPACITY_CHANGE = 0.02
 MAX_STORED_CHANGE = 0.10  # of the capacity
-SITE = "https://0xdaniellopez.github.io/spain-strategy-map/"
+SITE = "https://hispania.dev/"  # public address since 17-12-2026 (github.io still serves the same files)
 
 
 def _without_reservoirs(capas: dict) -> dict:
