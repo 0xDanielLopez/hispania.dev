@@ -4,10 +4,10 @@ Direccion publica de la web: https://hispania.dev (la direccion anterior, https:
 
 ## Visitas
 
-La web cuenta las páginas vistas, sin cookies y sin guardar tu dirección IP, con tres contadores:
+La web cuenta las páginas vistas con tres contadores. Ninguno pone cookies:
 
-- El contador propio de la web (ruta `/_m/` de hispania.dev): la página y el sitio del que vienes (solo su nombre). Sin identificador de visitante.
-- Umami (`s.tweetfeed.live`, alojado por el autor): página, sitio de procedencia, navegador, sistema y país aproximado.
+- Contador propio (script `/_m/v1.js`, servido desde hispania.dev): la página, el sitio del que vienes (solo su nombre), país, sistema, navegador, tipo de dispositivo, tamaño de pantalla, idioma y red (número de sistema autónomo). No guarda tu dirección IP ni ningún identificador de visitante.
+- Umami (`s.tweetfeed.live`, alojado por el autor): página, sitio de procedencia, país, sistema, navegador, dispositivo, pantalla e idioma.
 - Cloudflare Web Analytics: página, sitio de procedencia y tiempos de carga.
 
 ## Qué publica este repositorio
