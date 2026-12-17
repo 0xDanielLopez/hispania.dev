@@ -21,7 +21,7 @@ from ..core.source import Source, SourceInfo
 
 YAML = DATA / "nucleares" / "centrales.yaml"
 ENDPOINT = "https://query.wikidata.org/sparql"
-USER_AGENT = "spain-strategy-map/1.0 (open data pipeline; https://github.com/0xDanielLopez/spain-strategy-map)"
+USER_AGENT = "spain-strategy-map/1.0 (open data pipeline; https://github.com/0xDanielLopez/hispania.dev)"
 HEADERS = {"User-Agent": USER_AGENT, "Accept": "application/sparql-results+json"}
 RAW_FILE = "wikidata.json"
 CHECK_KM = 3.0
