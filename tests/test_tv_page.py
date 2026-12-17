@@ -130,7 +130,7 @@ class TvSiteTest(unittest.TestCase):
 
     def test_sitemap_lists_the_page(self):
         sm = (WEB / "sitemap.xml").read_text(encoding="utf-8")
-        self.assertIn("<loc>https://0xdaniellopez.github.io/spain-strategy-map/tv.html</loc>", sm)
+        self.assertIn("<loc>https://hispania.dev/tv.html</loc>", sm)
 
     def test_readme_lists_the_page_and_hls(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")

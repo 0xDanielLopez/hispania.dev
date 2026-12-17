@@ -1,6 +1,7 @@
 // The web on Cloudflare Workers (static assets only, no script): the same files GitHub Pages publishes (web/).
-// Prepared 08-12-2026 on workers.dev with noindex (web/_headers) while GitHub Pages stays the public address;
-// the own domain is attached here (custom_domain) once it exists, and then the noindex rule for workers.dev stays as is.
+// Prepared 08-12-2026 on workers.dev with noindex (web/_headers). Own domain https://hispania.dev attached 17-12-2026
+// (routes, custom_domain): it is the public and canonical address; it is indexable. The noindex rule in web/_headers
+// is written for the workers.dev host only and stays as is. The github.io address still serves the same files.
 // html_handling "none" (09-12-2026): every page answers 200 at its .html address, the canonical one, as on GitHub Pages
 // (the default "auto-trailing-slash" sent mapa.html to /mapa with a 307 on every internal link); the home at / is a
 // 200 rewrite in web/_redirects. Addresses without .html (/mapa) are 404 here, as no link or sitemap entry uses them.
@@ -10,6 +11,7 @@
   "name": "spain-strategy-map-web",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
+  "routes": [{ "pattern": "hispania.dev", "custom_domain": true }],
   "preview_urls": false,
   "assets": { "directory": "../web", "html_handling": "none" }
 }

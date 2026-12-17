@@ -60,7 +60,7 @@ class TarjetaPageTest(unittest.TestCase):
         self.assertIn("const DEFAULT = '41091'", JS)
 
     def test_card_link_download_and_share(self):
-        self.assertIn("0xdaniellopez.github.io/spain-strategy-map", JS)
+        self.assertIn("const SITE = 'hispania.dev';", JS)
         self.assertIn("/municipio.html#m=", JS)
         self.assertIn("toBlob", JS)
         self.assertIn("navigator.canShare", JS)

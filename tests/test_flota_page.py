@@ -26,8 +26,8 @@ class FlotaShellTest(unittest.TestCase):
         self.assertIn('href="ciudad/ciudad.css?v=', HTML)
         self.assertIn('href="informe/informe.css?v=', HTML)
         self.assertIn("<noscript>", HTML)
-        self.assertIn('<link rel="canonical" href="https://0xdaniellopez.github.io/spain-strategy-map/flota.html">', HTML)
-        self.assertIn('property="og:url" content="https://0xdaniellopez.github.io/spain-strategy-map/flota.html"', HTML)
+        self.assertIn('<link rel="canonical" href="https://hispania.dev/flota.html">', HTML)
+        self.assertIn('property="og:url" content="https://hispania.dev/flota.html"', HTML)
         self.assertIn("twitter:image", HTML)
 
     def test_navigation(self):
@@ -73,7 +73,7 @@ class FlotaShellTest(unittest.TestCase):
                 for h in hosts:
                     self.assertTrue(h in allowed or h.startswith("https://www.w3.org"), (name, h))
             self.assertNotRegex(t, r"unpkg\.com|jsdelivr|cdnjs|googleapis|fonts\.g")
-        self.assertNotRegex(HTML, r'(src|href)="https?://(?!github\.com|0xdaniellopez)')
+        self.assertNotRegex(HTML, r'(src|href)="https?://(?!github\.com|hispania\.dev)')
 
     def test_attributions_when_the_page_is_built(self):
         if "flota.js" not in FILES:

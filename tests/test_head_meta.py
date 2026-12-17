@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 WEB = Path(__file__).resolve().parent.parent / "web"
-BASE = "https://0xdaniellopez.github.io/spain-strategy-map/"
+BASE = "https://hispania.dev/"
 EXCLUDED = {"municipio.html"}  # a redirect page
 PAGES = sorted(p for p in WEB.glob("*.html") if p.name not in EXCLUDED)
 

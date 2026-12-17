@@ -14,7 +14,7 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const grp = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 const dec = (n, d) => { const [a, b] = Math.abs(n).toFixed(d).split('.'); return (n < 0 ? '-' : '') + grp(a) + (b ? ',' + b : ''); };
-const SITE = '0xdaniellopez.github.io/spain-strategy-map';
+const SITE = 'hispania.dev';
 const SRC_CARD = 'Fuente: INE y otras; ver la web';
 const SRC_IMG = 'Fuente: INE y otras. Límites: Eurostat GISCO, © EuroGeographics (uso no comercial).';
 const SIL_V = '1'; // version of data/silueta/*.json (own, apart from the data version d= of simple.json)
