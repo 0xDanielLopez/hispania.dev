@@ -160,7 +160,7 @@ class DirectoPageTest(unittest.TestCase):
         self.assertEqual(urls, {RELAY}, "directo.js may name only the relay")
         # what the page LOADS (scripts, styles, images): a plain <a href> to the repo is navigation, not a load
         for u in re.findall(r"""(?:src=|<link[^>]*\bhref=)["'](https?://[^"']+)""", HTML):
-            self.assertTrue(u.startswith("https://0xdaniellopez.github.io/"), f"directo.html loads from outside the site: {u}")
+            self.assertTrue(u.startswith("https://hispania.dev/"), f"directo.html loads from outside the site: {u}")
         self.assertNotIn("@import", CSS)
         self.assertNotRegex(CSS, r"url\(\s*['\"]?https?:")
 

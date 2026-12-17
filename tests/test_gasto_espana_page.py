@@ -15,7 +15,7 @@ JS = JS_PATH.read_text(encoding="utf-8")
 CSS = (WEB / "gasto-espana" / "gasto-espana.css").read_text(encoding="utf-8")
 MAPA = (WEB / "mapa.html").read_text(encoding="utf-8")
 DATA = WEB / "data" / "gasto_municipios.json"
-URL = "https://0xdaniellopez.github.io/spain-strategy-map/gasto-espana.html"
+URL = "https://hispania.dev/gasto-espana.html"
 
 
 def _d(html, script):
@@ -46,7 +46,7 @@ class GastoEspanaPageTest(unittest.TestCase):
     def test_head_metas(self):
         self.assertIn(f'<link rel="canonical" href="{URL}">', HTML)
         self.assertIn(f'<meta property="og:url" content="{URL}">', HTML)
-        self.assertIn('<meta property="og:image" content="https://0xdaniellopez.github.io/spain-strategy-map/og.png">', HTML)
+        self.assertIn('<meta property="og:image" content="https://hispania.dev/og.png">', HTML)
         self.assertIn('<meta name="twitter:card" content="summary_large_image">', HTML)
         self.assertIn('<meta name="twitter:image"', HTML)
 

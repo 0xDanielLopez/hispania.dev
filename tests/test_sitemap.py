@@ -4,7 +4,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 WEB = Path(__file__).resolve().parent.parent / "web"
-BASE = "https://0xdaniellopez.github.io/spain-strategy-map/"
+BASE = "https://hispania.dev/"
 NS = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
 EXCLUDED = {"municipio.html"}
 

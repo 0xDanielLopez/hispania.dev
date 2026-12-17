@@ -7,7 +7,7 @@ from pathlib import Path
 WEB = Path(__file__).resolve().parent.parent / "web"
 INDEX = (WEB / "index.html").read_text(encoding="utf-8")
 JS = (WEB / "informe" / "informe.js").read_text(encoding="utf-8")
-SITE = "https://0xdaniellopez.github.io/spain-strategy-map/"
+SITE = "https://hispania.dev/"
 BLOCK = re.compile(r"<!-- app-redirect:start -->.*?<!-- app-redirect:end -->", re.S)
 
 

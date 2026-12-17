@@ -1,5 +1,7 @@
 # Privacidad
 
+Direccion publica de la web: https://hispania.dev (la direccion anterior, https://0xdaniellopez.github.io/spain-strategy-map/, sigue funcionando).
+
 ## Qué publica este repositorio
 
 - Solo agregados: códigos (INE, provincia, comunidad), nombres de organismos públicos y números.

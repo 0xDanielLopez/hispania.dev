@@ -4,7 +4,7 @@ Hispania Live: un mapa con los límites reales de los 8.132 municipios, una fich
 sus indicadores, buscador, comparador, secciones censales de Sevilla, Madrid, Barcelona y València y capas en directo,
 todo a partir de datos públicos, la mayoría del INE (Instituto Nacional de Estadística).
 
-**En vivo: https://0xdaniellopez.github.io/spain-strategy-map/**
+**En vivo: https://hispania.dev/** (la direccion https://0xdaniellopez.github.io/spain-strategy-map/ sigue funcionando)
 
 El sitio tiene dieciséis páginas sobre los mismos datos (más la de la ciudad y el directo):
 
@@ -44,7 +44,7 @@ El sitio tiene dieciséis páginas sobre los mismos datos (más la de la ciudad 
 - **Flota del Estado** (`web/flota.html`, `web/flota/`): los vuelos de los aviones de transporte del Estado (Ala 45) que ha visto
   la red abierta de receptores ADS-B en los últimos 7 días, cada uno en un mapa con su hora, su duración y los kilómetros, y
   su matrícula oficial (T.), sin el identificador del transpondedor. Solo aeronaves, nunca personas. Los datos los sirve el relé `/flota`.
-- **Ficha de municipio** ([municipio.html](https://0xdaniellopez.github.io/spain-strategy-map/municipio.html#m=41091)):
+- **Ficha de municipio** ([municipio.html](https://hispania.dev/municipio.html#m=41091)):
   todos los indicadores de un municipio con su referencia, la evolución de la renta desde 2015 y municipios parecidos.
 - Los enlaces antiguos a la raíz (`?scope=sevilla`, `#lens=...`) se abren en el mapa completo. El mapa de estrategia
   (`estrategia.html`, la versión en forma de juego) se retiró el 13-12-2026.

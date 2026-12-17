@@ -5,7 +5,7 @@ import { buzon, purgar, API_NO_EXISTE } from './buzon.js';
 // Suggestions are deleted after 90 days (default of the owner, 13-12): daily cron in wrangler.toml.
 const BUZON_DIAS = 90;
 
-const ORIGENES = 'https://0xdaniellopez.github.io,https://spain-strategy-map-web.daniel-l-pez.workers.dev';
+const ORIGENES = 'https://hispania.dev,https://0xdaniellopez.github.io,https://spain-strategy-map-web.daniel-l-pez.workers.dev';
 
 function lista(env) {
   const v = typeof env.ALLOWED_ORIGINS === 'string' && env.ALLOWED_ORIGINS.trim() ? env.ALLOWED_ORIGINS : ORIGENES;
