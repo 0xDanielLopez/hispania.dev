@@ -28,7 +28,7 @@ class HeadMetaTest(unittest.TestCase):
     def test_mapa_has_own_title_and_one_h1(self):
         html = (WEB / "mapa.html").read_text(encoding="utf-8")
         title = re.search(r"<title>(.*?)</title>", html).group(1)
-        self.assertEqual(title, "Mapa de municipios | España, municipio a municipio")
+        self.assertEqual(title, "Mapa de municipios | Hispania Live")
         index_title = re.search(r"<title>(.*?)</title>", (WEB / "index.html").read_text(encoding="utf-8")).group(1)
         self.assertNotEqual(title, index_title)
         self.assertEqual(len(re.findall(r"<h1[ >]", html)), 1)

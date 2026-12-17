@@ -39,18 +39,18 @@
     (function () { var t = "dark"; try { var v = localStorage.getItem("theme"); if (v === "light" || v === "dark") t = v; } catch (e) {} document.documentElement.setAttribute("data-theme", t); })();
   </script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Mapa de municipios | España, municipio a municipio</title>
+  <title>Mapa de municipios | Hispania Live</title>
   <meta name="description" content="Mapa de España con los límites reales de sus 8.132 municipios: renta, edad, población y más. Busca tu municipio y compáralo con el resto.">
   <meta name="theme-color" content="#101214" id="tcolor">
   <link rel="canonical" href="https://0xdaniellopez.github.io/spain-strategy-map/mapa.html">
   <meta property="og:type" content="website">
-  <meta property="og:site_name" content="España, municipio a municipio">
+  <meta property="og:site_name" content="Hispania Live">
   <meta property="og:url" content="https://0xdaniellopez.github.io/spain-strategy-map/mapa.html">
-  <meta property="og:title" content="Mapa de municipios | España, municipio a municipio">
+  <meta property="og:title" content="Mapa de municipios | Hispania Live">
   <meta property="og:description" content="Mapa de España con los límites reales de sus 8.132 municipios: renta, edad, población y más. Busca tu municipio y compáralo con el resto.">
   <meta property="og:image" content="https://0xdaniellopez.github.io/spain-strategy-map/og.png">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Mapa de municipios | España, municipio a municipio">
+  <meta name="twitter:title" content="Mapa de municipios | Hispania Live">
   <meta name="twitter:description" content="Mapa de España con los límites reales de sus 8.132 municipios: renta, edad, población y más. Busca tu municipio y compáralo con el resto.">
   <meta name="twitter:image" content="https://0xdaniellopez.github.io/spain-strategy-map/og.png">
   <meta name="color-scheme" content="dark light">
@@ -67,9 +67,9 @@
 <body>
 <a class="skip" href="#map">Saltar al mapa</a>
 <h1 class="sr-only">Mapa de España por municipios</h1>
-<header class="mob" id="mob"><a class="word" href="./">España, municipio a municipio</a><button type="button" class="ib" id="msearch" aria-label="Buscar municipio"><svg class="ic" aria-hidden="true"><use href="icons/lucide-sprite.svg?v=9#i-search"/></svg></button><button type="button" class="ib" id="mmenub" aria-label="Abrir el menú" aria-expanded="false" aria-controls="side"><svg class="ic" aria-hidden="true"><use href="icons/lucide-sprite.svg?v=9#i-menu"/></svg></button></header>
+<header class="mob" id="mob"><a class="word" href="./">Hispania Live</a><button type="button" class="ib" id="msearch" aria-label="Buscar municipio"><svg class="ic" aria-hidden="true"><use href="icons/lucide-sprite.svg?v=9#i-search"/></svg></button><button type="button" class="ib" id="mmenub" aria-label="Abrir el menú" aria-expanded="false" aria-controls="side"><svg class="ic" aria-hidden="true"><use href="icons/lucide-sprite.svg?v=9#i-menu"/></svg></button></header>
 <aside class="side" id="side" aria-label="Navegación">
-<div class="side-top"><a class="word" href="./">España, municipio a municipio</a><button type="button" class="ib" id="theme" aria-label="Cambiar el tema" title="Cambiar el tema"><svg class="ic i-sun" aria-hidden="true"><use href="icons/lucide-sprite.svg?v=9#i-sun"/></svg><svg class="ic i-moon" aria-hidden="true"><use href="icons/lucide-sprite.svg?v=9#i-moon"/></svg></button><button type="button" class="ib" id="sclose" aria-label="Cerrar el menú"><svg class="ic" aria-hidden="true"><use href="icons/lucide-sprite.svg?v=9#i-x"/></svg></button></div>
+<div class="side-top"><a class="word" href="./">Hispania Live</a><button type="button" class="ib" id="theme" aria-label="Cambiar el tema" title="Cambiar el tema"><svg class="ic i-sun" aria-hidden="true"><use href="icons/lucide-sprite.svg?v=9#i-sun"/></svg><svg class="ic i-moon" aria-hidden="true"><use href="icons/lucide-sprite.svg?v=9#i-moon"/></svg></button><button type="button" class="ib" id="sclose" aria-label="Cerrar el menú"><svg class="ic" aria-hidden="true"><use href="icons/lucide-sprite.svg?v=9#i-x"/></svg></button></div>
 <div class="search"><svg class="ic search-ico" aria-hidden="true"><use href="icons/lucide-sprite.svg?v=9#i-search"/></svg><input id="q" type="search" placeholder="Busca tu municipio" autocomplete="off" aria-label="Busca tu municipio" aria-keyshortcuts="Control+K /" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="q-list"><kbd aria-hidden="true">/</kbd><ul class="suggest" id="q-list" role="listbox" aria-label="Municipios encontrados" hidden></ul><div class="sr-only" id="sr-live" aria-live="polite"></div></div>
 <nav class="snav" id="snav" aria-label="Temas">
 <div><h2>Explorar</h2>

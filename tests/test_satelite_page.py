@@ -105,7 +105,7 @@ class SatelitePageTest(unittest.TestCase):
         self.assertIn("*,*::before,*::after{box-sizing:border-box}", CSS)
         self.assertIn("body.sat{margin:0;overflow:hidden}", CSS)
         self.assertIn('href="satelite/satelite.css?v=4"', HTML)
-        self.assertIn('src="satelite/satelite.js?v=4"', HTML)
+        self.assertIn('src="satelite/satelite.js?v=5"', HTML)
 
     def test_no_em_dash(self):
         for text in (HTML, JS, CSS):

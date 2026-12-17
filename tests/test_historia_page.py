@@ -51,7 +51,7 @@ class HistoriaPageTest(unittest.TestCase):
         self.assertIn("searchParams.set('v', DATA_V)", JS)
 
     def test_back_link_brand_and_loading(self):
-        self.assertRegex(HTML, r'<a class="word" href="\./">España, municipio a municipio</a>')
+        self.assertRegex(HTML, r'<a class="word" href="\./">Hispania Live</a>')
         self.assertRegex(HTML, r'<a class="back" href="\./">&larr; Volver a España</a>')
         self.assertIn('id="loading"', HTML)
         self.assertIn("No se han podido cargar los datos", JS)
@@ -124,7 +124,7 @@ class HistoriaLineageTapTargetTest(unittest.TestCase):
         for lit in ("#fff", "#e8e4d8", "#aeb8b4", "#16211f"):
             self.assertNotIn(lit, js)
         self.assertIn('html[data-theme="dark"]{--hi-ink', CSS)
-        self.assertIn("historia/historia.js?v=3", HTML)
+        self.assertIn("historia/historia.js?v=4", HTML)
 
 
 class HistoriaDataTest(unittest.TestCase):

@@ -1,6 +1,6 @@
 # Spain Strategy Map
 
-España municipio a municipio: un mapa con los límites reales de los 8.132 municipios, una ficha por municipio con
+Hispania Live: un mapa con los límites reales de los 8.132 municipios, una ficha por municipio con
 sus indicadores, buscador, comparador, secciones censales de Sevilla, Madrid, Barcelona y València y capas en directo,
 todo a partir de datos públicos, la mayoría del INE (Instituto Nacional de Estadística).
 
