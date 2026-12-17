@@ -1,4 +1,4 @@
-"""web/sitemap.xml lists every public page (not the game nor the redirect) and every <loc> maps to a real file."""
+"""web/sitemap.xml lists every public page and every <loc> maps to a real file."""
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -6,7 +6,7 @@ from pathlib import Path
 WEB = Path(__file__).resolve().parent.parent / "web"
 BASE = "https://hispania.dev/"
 NS = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
-EXCLUDED = {"municipio.html"}
+EXCLUDED: set[str] = set()  # municipio.html was a redirect on 04-12; it is the Ficha de municipio (in the sitemap since 17-12-2026)
 
 
 def _locs():
