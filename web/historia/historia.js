@@ -143,7 +143,7 @@ function render() {
   $('attr').innerHTML = attrHtml(cur);
   document.querySelectorAll('#eras .chip').forEach((b) => { const e = ERAS[+b.dataset.k]; b.setAttribute('aria-pressed', c.id >= e.a && c.id <= e.b); });
   document.querySelectorAll('#lin .cells button').forEach((b) => b.classList.toggle('cur', +b.dataset.i === cur));
-  document.title = 'Historia: ' + c.label + ' | Hispania Live';
+  document.title = 'Historia: ' + c.label + ' | hispania.dev';
 }
 // mode: 'push' (default, a history entry per deliberate move), 'replace' (slider, playback) or 'none' (the hash already says it)
 function go(i, mode) {

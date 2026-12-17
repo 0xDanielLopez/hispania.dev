@@ -1,6 +1,6 @@
 # Privacidad
 
-Direccion publica de la web: https://hispania.dev (la direccion anterior, https://0xdaniellopez.github.io/spain-strategy-map/, sigue funcionando).
+Direccion publica de la web: https://hispania.dev (la direccion anterior, https://0xdaniellopez.github.io/hispania.dev/, sigue funcionando).
 
 ## Visitas
 

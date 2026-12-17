@@ -1,4 +1,4 @@
-// "Hispania Live": simple interface. ES module, no dependencies.
+// "hispania.dev": simple interface. ES module, no dependencies.
 // State lives in location.hash: i = indicator, m = municipality code, y = year, h = highlighted municipality.
 
 // data files carry the data version of the page (simple.js?v=N&d=D -> data/x.json?v=D; the front page uses the same D so the cache is shared), so a cached older file never meets newer code
@@ -448,7 +448,7 @@ function route() {
   const root = document.getElementById('app');
   root.innerHTML = '';
   window.scrollTo(0, 0);
-  if (h.m && IDX[h.m] != null) { document.title = ROWS[IDX[h.m]][1] + ' | Hispania Live'; current = showCard(root, h.m); return; }
+  if (h.m && IDX[h.m] != null) { document.title = ROWS[IDX[h.m]][1] + ' | hispania.dev'; current = showCard(root, h.m); return; }
   // No valid municipality: this page is only the municipality card, the map lives on the front page.
   const q = new URLSearchParams(location.search);
   const qc = q.get('m') || q.get('id');

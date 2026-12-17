@@ -48,7 +48,7 @@ function backHref(code) { return /^\d{5}$/.test(code) ? 'mapa.html#m=' + code : 
 function noData() {
   $('loading').hidden = true; $('report').hidden = true; $('nodata').hidden = false;
   $('back2').href = backHref(CODE);
-  document.title = 'Sin informe | Hispania Live';
+  document.title = 'Sin informe | hispania.dev';
   $('credits').innerHTML = ''; $('fuentes').hidden = true;
 }
 
@@ -71,7 +71,7 @@ start();
 
 function init() {
   NAME = S.name;
-  document.title = NAME + ' | Hispania Live';
+  document.title = NAME + ' | hispania.dev';
   const meta = document.querySelector('meta[name="description"]');
   S.keys.forEach((k, i) => (KEYIDX[k.key] = i));
   SEC = S.sections.map((s, i) => ({ ...s, i }));

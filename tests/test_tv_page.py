@@ -15,7 +15,7 @@ HTML = (WEB / "tv.html").read_text(encoding="utf-8")
 JS = (WEB / "tv" / "tv.js").read_text(encoding="utf-8")
 CSS = (WEB / "tv" / "tv.css").read_text(encoding="utf-8")
 DATA = json.loads((WEB / "data" / "canales.json").read_text(encoding="utf-8"))
-ISSUES = "https://github.com/0xDanielLopez/spain-strategy-map/issues"
+ISSUES = "https://github.com/0xDanielLopez/hispania.dev/issues"
 
 
 class TvFilesTest(unittest.TestCase):

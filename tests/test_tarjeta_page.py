@@ -58,7 +58,7 @@ class TarjetaPageTest(unittest.TestCase):
         self.assertIn("'#m=' + c", JS)
         self.assertIn("popstate", JS)
         self.assertIn("hashchange", JS)
-        self.assertIn("'Tarjeta de ' + i.name + ' | Hispania Live'", JS)
+        self.assertIn("'Tarjeta de ' + i.name + ' | hispania.dev'", JS)
         self.assertIn("const DEFAULT = '41091'", JS)
 
     def test_card_link_download_and_share(self):
