@@ -32,7 +32,7 @@ from ..core.store import atomic_write_text
 from ..core.source import Source, SourceInfo
 
 ENDPOINT = "https://query.wikidata.org/sparql"
-USER_AGENT = "spain-strategy-map/1.0 (open data pipeline; https://github.com/0xDanielLopez/spain-strategy-map)"
+USER_AGENT = "spain-strategy-map/1.0 (open data pipeline; https://github.com/0xDanielLopez/hispania.dev)"
 HEADERS = {"User-Agent": USER_AGENT, "Accept": "application/sparql-results+json"}
 MIN_WIKIPEDIAS_DEAD = 2
 MIN_WIKIPEDIAS_LIVING = 30
