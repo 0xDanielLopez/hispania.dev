@@ -1,10 +1,10 @@
 # Spain Strategy Map
 
-Hispania Live: un mapa con los límites reales de los 8.132 municipios, una ficha por municipio con
+hispania.dev: un mapa con los límites reales de los 8.132 municipios, una ficha por municipio con
 sus indicadores, buscador, comparador, secciones censales de Sevilla, Madrid, Barcelona y València y capas en directo,
 todo a partir de datos públicos, la mayoría del INE (Instituto Nacional de Estadística).
 
-**En vivo: https://hispania.dev/** (la direccion https://0xdaniellopez.github.io/spain-strategy-map/ sigue funcionando)
+**En vivo: https://hispania.dev/** (la direccion https://0xdaniellopez.github.io/hispania.dev/ sigue funcionando)
 
 El sitio tiene dieciséis páginas sobre los mismos datos (más la de la ciudad y el directo):
 

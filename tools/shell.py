@@ -23,7 +23,7 @@ from pathlib import Path
 WEB = Path(__file__).resolve().parent.parent / "web"
 CSS_V = 3  # ?v= of shell/shell.css
 JS_V = 1  # ?v= of shell/shell.js (a page that imports it must use the same)
-UMAMI_ID = "7f0a983c-75b6-4672-98e0-8647700d554a"  # Umami website "Hispania Live" (s.tweetfeed.live, 17-12-2026)
+UMAMI_ID = "7f0a983c-75b6-4672-98e0-8647700d554a"  # Umami website "hispania.dev" (s.tweetfeed.live, 17-12-2026)
 CF_BEACON = "85b9135defd84be584f3600d1bc7da8c"  # Cloudflare Web Analytics token of hispania.dev (public, goes in the page)
 ICONS_V = 9  # ?v= of icons/lucide-sprite.svg, the same as mapa.html
 FONT = "fonts/geist/Geist-Variable.woff2?v=1"
@@ -133,7 +133,7 @@ def side_block(page: str) -> str:
     active = cfg.get("active")
     nohash = ' data-nohash=""' if cfg.get("nohash") else ""
     out = [MARK % ("side", "start"), f'<aside class="sh-side" id="sh-side" aria-label="Navegación"{nohash}>']
-    out.append('<div class="sh-top"><a class="sh-word" href="./">Hispania Live</a>'
+    out.append('<div class="sh-top"><a class="sh-word" href="./">hispania.dev</a>'
                f'<button type="button" class="sh-ib" id="sh-theme" aria-label="Cambiar el tema" title="Cambiar el tema">{icon("sun", "sh-ic sh-sun")}{icon("moon", "sh-ic sh-moon")}</button>'
                f'<button type="button" class="sh-ib" id="sh-close" aria-label="Cerrar el menú">{icon("x")}</button></div>')
     q, ql, extra = ("q", "q-list", " suggest") if cfg.get("search") == "page" else ("sh-q", "sh-q-list", "")
@@ -153,9 +153,9 @@ def side_block(page: str) -> str:
     foot = "".join(
         f'<a class="sh-a" href="{"#fuentes" if (page == "index.html" and h == "index.html#fuentes") else h}">{icon(ic)}{html.escape(lab)}</a>'
         for lab, ic, h in FOOT)
-    out.append(f'<div class="sh-foot">{foot}<p class="sh-code"><a href="https://github.com/0xDanielLopez/spain-strategy-map" rel="noopener">Código abierto</a> '
-               '(<a href="https://github.com/0xDanielLopez/spain-strategy-map/blob/main/LICENSE" rel="noopener">licencia MIT</a>) · '
-               '<a href="https://github.com/0xDanielLopez/spain-strategy-map/blob/main/PRIVACY.md" rel="noopener">Privacidad</a></p></div>')
+    out.append(f'<div class="sh-foot">{foot}<p class="sh-code"><a href="https://github.com/0xDanielLopez/hispania.dev" rel="noopener">Código abierto</a> '
+               '(<a href="https://github.com/0xDanielLopez/hispania.dev/blob/main/LICENSE" rel="noopener">licencia MIT</a>) · '
+               '<a href="https://github.com/0xDanielLopez/hispania.dev/blob/main/PRIVACY.md" rel="noopener">Privacidad</a></p></div>')
     out.append("</aside>")
     out.append('<div class="sh-scrim" id="sh-scrim" hidden></div>')
     out.append(MARK % ("side", "end"))

@@ -53,7 +53,7 @@ class HistoriaPageTest(unittest.TestCase):
         self.assertIn("searchParams.set('v', DATA_V)", JS)
 
     def test_back_link_brand_and_loading(self):
-        self.assertRegex(HTML, r'<a class="word" href="\./">Hispania Live</a>')
+        self.assertRegex(HTML, r'<a class="word" href="\./">hispania.dev</a>')
         self.assertRegex(HTML, r'<a class="back" href="\./">&larr; Volver a España</a>')
         self.assertIn('id="loading"', HTML)
         self.assertIn("No se han podido cargar los datos", JS)

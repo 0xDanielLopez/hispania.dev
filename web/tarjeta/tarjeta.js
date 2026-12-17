@@ -171,7 +171,7 @@ function footer() {
 function render() {
   const i = info(code), figs = PREF.map((k) => figData(code, k));
   shell.setMunicipality(code); q.value = optName(ROWS[IDX[code]]); $('url').textContent = 'https://' + cardUrl(code);
-  document.title = 'Tarjeta de ' + i.name + ' | Hispania Live';
+  document.title = 'Tarjeta de ' + i.name + ' | hispania.dev';
   draw(i, figs);
   if (!SILQ[code]) { const c = code; silReady(c).then((R) => { if (R && code === c) draw(info(c), PREF.map((k) => figData(c, k))); }); } // the real outline arrives: draw the card again
   cv.setAttribute('aria-label', 'Tarjeta de ' + i.name + ': ' + figs.map((f) => f.label + ' ' + f.txt + (f.rank ? ', ' + f.rankTxt : '')).join('; '));
@@ -196,7 +196,7 @@ async function download() { await silReady(code); const b = await blob(), a = do
 async function share() {
   await silReady(code); const url = 'https://' + cardUrl(code), b = await blob(), file = new File([b], fname(), { type: 'image/png' });
   try {
-    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'Hispania Live: ' + info(code).name, url }); msg.textContent = ''; return; }
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'hispania.dev: ' + info(code).name, url }); msg.textContent = ''; return; }
     await navigator.clipboard.writeText(url); msg.textContent = 'Enlace copiado: ' + url;
   } catch (e) { msg.textContent = e && e.name === 'AbortError' ? '' : 'No se pudo compartir ni copiar. Enlace: ' + url; }
 }

@@ -3,7 +3,7 @@ import pathlib
 import unittest
 
 WEB = pathlib.Path(__file__).resolve().parent.parent / "web"
-REPO = "https://github.com/0xDanielLopez/spain-strategy-map"
+REPO = "https://github.com/0xDanielLopez/hispania.dev"
 LINKS = [REPO, REPO + "/blob/main/LICENSE", REPO + "/blob/main/PRIVACY.md"]
 PAGES = ["index", "mapa", "municipio", "ciudad", "comparar", "directo", "gasto", "historia", "personajes",
          "servicios", "sueldos", "tarjeta", "terrorismo", "vista3d", "gasto-espana", "tv"]

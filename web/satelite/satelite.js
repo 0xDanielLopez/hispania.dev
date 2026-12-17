@@ -183,7 +183,7 @@ function select(c, { push = true, fly = true } = {}) {
   if (S.thm) setPane('muni');
   shell.setMunicipality(c);
   setTerr(isCanarias(c) ? 'can' : 'pen');
-  document.title = S.rows.get(c)[1] + ' desde arriba | Hispania Live';
+  document.title = S.rows.get(c)[1] + ' desde arriba | hispania.dev';
   if (fly) m.fitBounds(S.boxes.get(c), { padding: pad(), maxZoom: 15, duration: still.matches ? 0 : 900 });
   if (push && location.hash !== '#m=' + c) location.hash = 'm=' + c; // a history entry: Back returns to the previous municipality
 }
