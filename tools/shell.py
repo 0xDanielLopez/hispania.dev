@@ -21,7 +21,7 @@ import sys
 from pathlib import Path
 
 WEB = Path(__file__).resolve().parent.parent / "web"
-CSS_V = 2  # ?v= of shell/shell.css
+CSS_V = 3  # ?v= of shell/shell.css
 JS_V = 1  # ?v= of shell/shell.js (a page that imports it must use the same)
 ICONS_V = 9  # ?v= of icons/lucide-sprite.svg, the same as mapa.html
 FONT = "fonts/geist/Geist-Variable.woff2?v=1"
@@ -137,11 +137,11 @@ def side_block(page: str) -> str:
                + ('' if cfg.get("search") == "page" else '<div class="sh-sr" id="sh-live" aria-live="polite"></div>') + '</div>')
     out.append('<nav class="sh-onpage" id="sh-onpage" aria-label="En esta página"></nav>')
     if cfg.get("also"):
-        out.append('<nav class="sh-also" aria-labelledby="sh-also-h"><h5 id="sh-also-h">Ver también</h5>'
+        out.append('<nav class="sh-also" aria-labelledby="sh-also-h"><h2 class="sh-h" id="sh-also-h">Ver también</h2>'
                    + "".join(link(k, None, page) for k in cfg["also"]) + "</nav>")
     out.append('<nav class="sh-nav" aria-label="Más vistas">')
     for title, keys in NAV:
-        out.append(f"<div><h5>{html.escape(title)}</h5>" + "".join(link(k, active, page) for k in keys) + "</div>")
+        out.append(f"<div><h2 class=\"sh-h\">{html.escape(title)}</h2>" + "".join(link(k, active, page) for k in keys) + "</div>")
     out.append("</nav>")
     foot = "".join(
         f'<a class="sh-a" href="{"#fuentes" if (page == "index.html" and h == "index.html#fuentes") else h}">{icon(ic)}{html.escape(lab)}</a>'
