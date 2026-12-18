@@ -86,7 +86,7 @@ class InformePageTest(unittest.TestCase):
     def test_first_screen_does_not_move_when_the_report_paints(self):
         # CLS: the footer sat under the one-line loading note and was pushed down when the report appeared; src-mapa is filled in the HTML with the text the default indicator (income) gets, so LCP does not wait for simple.json
         css = (WEB / "informe" / "informe.css").read_text(encoding="utf-8")
-        self.assertRegex(css, r"#loading\{min-height:100vh")
+        self.assertRegex(css, r"\.sh-js #top>#loading\{min-height:100vh")
         simple = json.loads((WEB / "data" / "simple.json").read_text(encoding="utf-8"))
         src = next(i for i in simple["indicators"] if i["key"] == "income")["source"]
         self.assertIn('<p class="src" id="src-mapa">' + src + "; límites municipales de GISCO, © EuroGeographics (uso no comercial).</p>", INDEX)

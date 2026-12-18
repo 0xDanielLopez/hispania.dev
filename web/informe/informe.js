@@ -57,7 +57,7 @@ const short = (k) => SHORT[k] || IND[k].label;
 // informe.json (6 kB) paints the KPIs, the views and the credits as soon as it arrives; simple.json (1 MB) fills in the map, chips, comunidades table and card later.
 // simple.json is requested only once the report has been painted (two frames after informe.json): fetched in parallel it shared the bandwidth with informe.json and its 1 MB (2.8 MB parsed) delayed the first paint of the report.
 // The two failures are separate: no informe.json = the old message; no simple.json = the report stays and the map box says so.
-const afterPaint = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(ok, 0))));
+const afterPaint = () => new Promise((ok) => (document.hidden ? ok() : requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(ok, 0))))); // a background tab paints nothing and runs no frames: do not wait there
 getJSON('../data/informe.json').then((i) => { I = i; initReport(); return afterPaint(); })
   .then(() => getJSON('../data/simple.json').then(async (s) => { try { await initMap(s); } catch (e) { mapFail(e); throw e; } }, mapFail))
   .catch((e) => { if (!I) $('loading').textContent = 'No se han podido cargar los datos (' + e.message + ').'; else console.error(e); });
@@ -73,7 +73,7 @@ function mapFail(e) {
   $('mapa').dataset.fail = ''; // chips, legend and card stay hidden (see informe.css)
 }
 
-const tick = () => new Promise((ok) => setTimeout(ok, 0)); // gives the main thread back, so the set-up below is not one long task (Total Blocking Time)
+const tick = () => (document.hidden ? Promise.resolve() : new Promise((ok) => setTimeout(ok, 0))); // gives the main thread back, so the set-up below is not one long task (Total Blocking Time)
 async function initMap(s) {
   S = s;
   S.munis.cols.forEach((c, n) => (COL[c] = n));
@@ -93,10 +93,11 @@ async function initMap(s) {
     if (i % 250 === 249) await tick();
   }
   await tick();
-  delete $('mapa').dataset.wait; $('map-loading').hidden = true; $('map1').hidden = false; $('comunidades').hidden = false;
-  document.querySelectorAll('a[href="#comunidades"]').forEach((a) => (a.hidden = false));
+  $('map-loading').hidden = true; $('map1').hidden = false; // the rest of the block is revealed below, all at once, when every piece is filled
   chips(); await tick(); mapInit(); await tick();
   setKeyHead(st.key); draw(); await tick(); legend(); card(); await tick(); ccaaTable(); credits(); // setKey(), one step per task
+  delete $('mapa').dataset.wait; $('comunidades').hidden = false;
+  document.querySelectorAll('a[href="#comunidades"]').forEach((a) => (a.hidden = false));
 }
 
 const quint = (k, v) => { if (!isNum(v)) return 5; const b = BRK[k]; return v <= b[0] ? 0 : v <= b[1] ? 1 : v <= b[2] ? 2 : v <= b[3] ? 3 : 4; };
