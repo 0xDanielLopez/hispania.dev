@@ -1,4 +1,4 @@
-// Municipality fact blocks (plants, hospitals, payment period, debt, budget, IBI, municipal elections) shared by the front-page panel (home.js) and the full page (simple.js).
+// Municipality fact blocks (plants, hospitals, payment period, debt, budget, IBI, vehicles, municipal elections) shared by the front-page panel (home.js) and the full page (simple.js).
 // Pure renderers: they take the loaded file and return HTML; each caller owns its loading and its state.
 const NF0 = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0, useGrouping: 'always' });
 const NF1 = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: 'always' });
@@ -9,7 +9,7 @@ export const monthLabel = (m) => { const a = /^(\d{4})-(\d{2})$/.exec(m || ''); 
 export const trEur = (v) => (isNum(v) ? (v >= 1e6 ? NF1.format(v / 1e6) + ' M€' : NF0.format(v) + ' €') : 'Sin dato');
 const elDot = (c) => `<i class="el-dot" style="background:${esc(c)}"></i>`;
 // file name -> data/<file>.json
-export const FACT_FILES = { nuclear: 'nucleares', hosp: 'hospitales', pmp: 'pmp', deuda: 'deuda_viva', conprel: 'conprel', ibi: 'ibi', elec: 'elecciones' };
+export const FACT_FILES = { nuclear: 'nucleares', hosp: 'hospitales', pmp: 'pmp', deuda: 'deuda_viva', conprel: 'conprel', ibi: 'ibi', veh: 'vehiculos', elec: 'elecciones' };
 
 export function nuclearHTML(d, code) {
   const n = d.near && d.near[code], it = n && d.items[n[1]];
@@ -78,6 +78,18 @@ export function ibiHTML(d, code) {
   }
   if (!o && IBI_FORAL.has(String(code).slice(0, 2))) return '<p class="cap m-extra m-ibi">🏠 IBI urbano: lo gestiona la hacienda foral (sin dato del Catastro)</p>';
   return '';
+}
+
+// Vehicles domiciled in the municipality (DGT): cars, per 1,000 people against Spain, mean age of the cars, electrified vehicles.
+// A vehicle counts where it is domiciled: above meta.fleet_note_per_1000 the line says so (rental and company fleets)
+export function vehHTML(d, code) {
+  const o = d.municipios && d.municipios[code]; if (!o) return '';
+  const n = d.nation || {}, m = d.meta || {};
+  const nat = isNum(n.k) ? ` (España: ${esc(NF0.format(n.k))})` : '';
+  const age = isNum(o.a) ? `, antigüedad media <b>${esc(NF1.format(o.a))} años</b>` : '';
+  const el = isNum(o.e) ? `; ${esc(NF0.format(o.e))} vehículos electrificados` : '';
+  const fleet = isNum(m.fleet_note_per_1000) && o.k > m.fleet_note_per_1000 ? '. Cuenta dónde está domiciliado cada vehículo, también los de empresas, no dónde circula' : '';
+  return `<p class="cap m-extra m-veh">🚗 Vehículos domiciliados ${esc(d.year)}: <b>${esc(NF0.format(o.c))} turismos</b>, ${esc(NF0.format(o.k))} por 1.000 habitantes${nat}${age}${el}${fleet}</p>`;
 }
 
 // y = the municipal election year to show ('2023' or '2019')

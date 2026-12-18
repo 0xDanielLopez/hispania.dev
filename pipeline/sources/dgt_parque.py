@@ -157,7 +157,7 @@ class DgtParque(Source):
         "turismos, vehículos electrificados y distintivo ambiental. Cuenta donde está domiciliado el vehículo, no donde circula: las "
         "flotas de alquiler y de empresa disparan la cifra de algunos pueblos. Los municipios creados hace poco pueden tener aún sus "
         "vehículos en el municipio del que se separaron. Celda vacía = sin dato, nunca 0. Sin matrículas ni titulares.",
-        used_for=["Pendiente (18-12-2026): capa o indicador de vehículos por municipio"],
+        used_for=["Ficha del municipio: turismos domiciliados, por 1.000 habitantes, su antigüedad media y los electrificados (Servicios y cuentas)"],
     )
 
     def _cached(self):
