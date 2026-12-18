@@ -1,4 +1,4 @@
-// Buzon de sugerencias comun (pentaquiz, hackstories, quehagoahora). Envia a /api/sugerencias del MISMO origen.
+// Buzon de sugerencias. Envia a /api/sugerencias del MISMO origen.
 // Configuracion en el propio <script>: data-web, data-variante (a|b|c), data-sitekey, data-fuente="si",
 // data-ancla (selector: tras el va el boton de A o la tarjeta de C), data-pie (selector del pie), data-api (URL), data-demo="1" (maqueta).
 // Sin datos personales: ni email, ni ficheros, ni cookies. Turnstile se carga solo al abrir el formulario.
@@ -89,22 +89,9 @@
 
   // Texto propio de cada web: boton junto al contenido (A), cabecera de la tarjeta (C), ejemplo y aviso extra.
   const PROPIO = {
-    pentaquiz: {
-      es: { ctx: '¿Una idea para Pentaquiz?', cardH: '¿Qué le falta a Pentaquiz?', cardP: 'Un modo nuevo, un sonido que falla, una pregunta mal. Lo leemos todo.', ej: 'Por ejemplo: un modo nuevo, un sonido que falla o una respuesta que no cuadra' },
-      en: { ctx: 'Got an idea for Pentaquiz?', cardH: 'What is Pentaquiz missing?', cardP: 'A new mode, a broken sound, a wrong answer. We read everything.', ej: 'For example: a new mode, a sound that fails or an answer that looks wrong' },
-      ko: { ctx: 'Pentaquiz에 대한 아이디어가 있나요?', cardH: 'Pentaquiz에 무엇이 더 필요할까요?', cardP: '새 모드, 소리 오류, 잘못된 정답. 모두 읽습니다.', ej: '예: 새 모드, 재생되지 않는 소리, 틀린 정답' },
-      zh: { ctx: '对 Pentaquiz 有想法？', cardH: 'Pentaquiz 还缺什么？', cardP: '新模式、声音出错、答案不对，我们都会看。', ej: '例如：新模式、无法播放的声音或不对的答案' },
-    },
-    hackstories: {
-      en: { ctx: 'Suggest an improvement to this story', cardH: 'What would make this story better?', cardP: 'A step that is unclear, a wrong date, an attack you want told. We read everything.', ej: 'For example: a step that is unclear, a wrong date or an attack you want us to tell' },
-    },
     spainmap: {
       es: { ctx: '¿Algo que mejorar en esta página?', cardH: '¿Qué mejorarías del mapa?', cardP: 'Un dato que no cuadra, una fuente mejor, algo que echas en falta.', ej: 'Por ejemplo: un dato que no cuadra, una fuente mejor o algo que echas en falta',
         ayuda: 'No escribas nombres ni datos de personas: aquí solo hay datos agregados y de organismos públicos.' },
-    },
-    quehagoahora: {
-      es: { ctx: '¿Algo que mejorar en esta ficha?', cardH: '¿Te ha servido? ¿Qué mejorarías?', cardP: 'Un paso que no se entiende, un dato que ha cambiado, una estafa que falta.', ej: 'Por ejemplo: un paso que no se entiende, un dato que ha cambiado o una estafa que falta',
-        ayuda: 'Este buzón no es un canal de ayuda y no podemos contestarte. Si te están estafando ahora, llama gratis al 017 (INCIBE); si hay peligro, al 112.' },
     },
   };
   const P = (PROPIO[WEB] && (PROPIO[WEB][LANG] || PROPIO[WEB].en || PROPIO[WEB].es)) || { ctx: L.buzon, cardH: L.textoL, cardP: '', ej: '' };
@@ -255,7 +242,7 @@
     }
   });
 
-  // Monta los nodos y los vuelve a poner si la web los borra al repintar (webs de una sola pagina: pentaquiz reescribe
+  // Monta los nodos y los vuelve a poner si la web los borra al repintar (webs de una sola pagina: alguna reescribe
   // el pie con textContent al cambiar de idioma o de vista). Si el ancla aun no existe, se coloca cuando aparezca.
   function montar() {
     let ctxNodo = null, tarjeta = null;
