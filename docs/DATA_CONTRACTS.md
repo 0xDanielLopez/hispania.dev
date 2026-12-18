@@ -1530,7 +1530,7 @@ year back to 2021; header checked cell by cell; only population, cars, total fle
 
 ```jsonc
 {
-  "meta": {"source", "attribution": "Origen de los datos: Dirección General de Tráfico (DGT), Datos municipales - información general 2025.", "license", "url", "note",
+  "meta": {"source", "attribution": "Origen de los datos: Dirección General de Tráfico (DGT), Datos municipales - información general 2025 (fichero actualizado el 09-10-2026).", "license", "url", "note",
            "fleet_note_per_1000": 1500},                                     // above this many cars per 1,000 people the page says it counts where vehicles are domiciled
   "year": 2025,
   "nation": {"c": 25787754, "k": 525, "a": 12.2, "e": 484977},            // sums over the municipalities; k = sum of cars / sum of population; a weighted by cars
@@ -1544,7 +1544,8 @@ year back to 2021; header checked cell by cell; only population, cars, total fle
   left out; some others still carry part of their fleet under the municipality they split from. The 52 province rows "(Municipio Sin Especificar)" are kept apart.
 - The fetch check (`dgt_parque.verify`): at least 8,000 municipalities, a population for each, mean car age 0.5-30 years, cars never above the fleet, Spain 400-700 cars per
   1,000 people. The builder check (`vehiculos.check`): 8,000-8,200 municipalities, known INE codes, whole counts, the attribution.
-- Licence: reuse allowed, also commercial (datos.gob.es catalogue entry of the DGT): cite the source, mention the date of the last update, do not alter the content.
+- Licence: the general conditions of the datos.gob.es aviso legal (the licence of the DGT dataset in the catalogue, read 18-12-2026): reuse allowed, also commercial; do not distort the
+  information, cite the source, mention the date of the last update (the attribution carries the date the workbook was saved) and do not suggest the DGT endorses it.
 
 ### deuda_viva.json
 

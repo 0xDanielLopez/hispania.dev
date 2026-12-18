@@ -52,7 +52,15 @@ MIN_MUNICIPALITIES = 8000
 CARS_AGE_RANGE = (0.5, 30)  # years, mean age of the cars of one municipality (2025: 1.6 in Escorca, a rental fleet, to 22.1)
 NATION_CARS_PER_1000 = (400, 700)  # 525 in the 2025 file
 LABEL_SLACK = 5  # vehicles: labels may exceed the fleet by this much (one row by 1 in 2025)
-ATTRIBUTION = "Origen de los datos: Dirección General de Tráfico (DGT), Datos municipales - información general {year}."
+ATTRIBUTION = "Origen de los datos: Dirección General de Tráfico (DGT), Datos municipales - información general {year}"
+LICENSE_URL = "https://datos.gob.es/es/aviso-legal"  # the licence of the DGT dataset in the datos.gob.es catalogue (read 18-12-2026)
+
+
+def attribution(year: int, file_date: str | None) -> str:
+    """The credit the reuse conditions ask for: the source and the date of the last update of the file (when it carries one)."""
+    if file_date and re.fullmatch(r"\d{4}-\d{2}-\d{2}", file_date):
+        return ATTRIBUTION.format(year=year) + f" (fichero actualizado el {file_date[8:10]}-{file_date[5:7]}-{file_date[:4]})."
+    return ATTRIBUTION.format(year=year) + "."
 
 
 def _norm(text) -> str:
@@ -151,8 +159,9 @@ class DgtParque(Source):
         title="DGT: parque de vehículos por municipio (datos municipales, información general)",
         publisher="Dirección General de Tráfico (Ministerio del Interior)",
         homepage=PAGE.format(year=2025),
-        license="Reutilización permitida, también comercial (catálogo datos.gob.es, conjunto de la DGT; condiciones generales de "
-        "reutilización del sector público): citar la fuente, mencionar la fecha de la última actualización y no alterar el contenido.",
+        license="Reutilización permitida, también comercial, con las condiciones generales del aviso legal de datos.gob.es (licencia del "
+        "conjunto de la DGT en el catálogo, " + LICENSE_URL + "): no desnaturalizar el sentido de la información, citar la fuente, "
+        "mencionar la fecha de la última actualización y no sugerir que la DGT participa, patrocina o apoya la reutilización.",
         description="Vehículos domiciliados en cada municipio (parque, no matriculaciones): turismos y total, antigüedad media de los "
         "turismos, vehículos electrificados y distintivo ambiental. Cuenta donde está domiciliado el vehículo, no donde circula: las "
         "flotas de alquiler y de empresa disparan la cifra de algunos pueblos. Los municipios creados hace poco pueden tener aún sus "
@@ -185,11 +194,12 @@ class DgtParque(Source):
         towns = d["municipalities"]
         empty = sorted(c for c, t in towns.items() if t["vehicles"] is None)
         n = nation(towns)
+        fdate = file_date(path)
         print(f"    {len(towns)} municipalities ({len(empty)} without vehicle figures: {', '.join(empty)}), "
               f"{n['cars_per_1000']} cars per 1,000 people, {year}")
         return {
             "vintage": f"DGT: parque de vehículos por municipio, {year}",
-            "_files": [path.name], "year": year, "file_date": file_date(path), "attribution": ATTRIBUTION.format(year=year),
+            "_files": [path.name], "year": year, "file_date": fdate, "attribution": attribution(year, fdate),
             "municipalities": towns, "unspecified": d["unspecified"], "nation": n,
             "coverage": {"municipalities": len(towns), "without_vehicles": empty},
         }

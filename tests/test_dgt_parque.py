@@ -62,6 +62,15 @@ class Parse(unittest.TestCase):
             D.parse_rows([HEAD, ALEGRIA, ALEGRIA])
 
 
+class Credit(unittest.TestCase):
+    def test_attribution_carries_the_file_date(self):
+        self.assertEqual(D.attribution(2025, "2026-10-09"), "Origen de los datos: Dirección General de Tráfico (DGT), "
+                         "Datos municipales - información general 2025 (fichero actualizado el 09-10-2026).")
+        self.assertTrue(D.attribution(2025, None).endswith("información general 2025."))
+        self.assertIn("datos.gob.es/es/aviso-legal", D.DgtParque.info.license)
+        self.assertIn("no sugerir que la DGT participa", D.DgtParque.info.license)
+
+
 class Verify(unittest.TestCase):
     def town(self, **kw):
         t = D.parse_rows([HEAD, ALEGRIA])["municipalities"]["01001"]
