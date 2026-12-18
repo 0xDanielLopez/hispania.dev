@@ -119,7 +119,7 @@ def head_block() -> str:
         f'  <link rel="preload" href="{FONT}" as="font" type="font/woff2" crossorigin>',
         f'  <link rel="stylesheet" href="shell/shell.css?v={CSS_V}">',
         f'  <script type="module" src="shell/shell.js?v={JS_V}"></script>',
-        # visits, without cookies: the own meter (route hispania.dev/_m/*), Umami (only counts on
+        # visits, without cookies: the site's own meter (route hispania.dev/_m/*), Umami (only counts on
         # hispania.dev, data-domains) and Cloudflare Web Analytics. PRIVACY.md says what each one keeps.
         '  <script defer src="/_m/v1.js" referrerpolicy="no-referrer"></script>',
         f'  <script defer src="https://s.hispania.dev/script.js" data-website-id="{UMAMI_ID}" data-domains="hispania.dev"></script>',
