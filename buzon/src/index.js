@@ -2,7 +2,7 @@
 // and answers with CORS for the two addresses of the site. buzon.js is the canonical module, copied as is.
 import { buzon, purgar, API_NO_EXISTE } from './buzon.js';
 
-// Suggestions are deleted after 90 days (default of the owner, 13-12; same as pentaquiz, QHA and hackstories): daily cron in wrangler.toml.
+// Suggestions are deleted after 90 days (default of the owner, 13-12): daily cron in wrangler.toml.
 const BUZON_DIAS = 90;
 
 const ORIGENES = 'https://hispania.dev,https://0xdaniellopez.github.io,https://spain-strategy-map-web.daniel-l-pez.workers.dev';
