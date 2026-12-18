@@ -55,11 +55,11 @@ const natWord = (k) => (IND[k] && IND[k].aggregate === 'median' ? 'mediana de lo
 const short = (k) => SHORT[k] || IND[k].label;
 
 // informe.json (6 kB) paints the KPIs, the views and the credits as soon as it arrives; simple.json (1 MB) fills in the map, chips, comunidades table and card later.
+// simple.json is requested only once the report has been painted (two frames after informe.json): fetched in parallel it shared the bandwidth with informe.json and its 1 MB (2.8 MB parsed) delayed the first paint of the report.
 // The two failures are separate: no informe.json = the old message; no simple.json = the report stays and the map box says so.
-const pI = getJSON('../data/informe.json'), pS = getJSON('../data/simple.json');
-pS.catch(() => {}); // handled below, once informe.json is in
-pI.then((i) => { I = i; initReport(); })
-  .then(() => pS.then((s) => { try { initMap(s); } catch (e) { mapFail(e); throw e; } }, mapFail))
+const afterPaint = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(ok, 0))));
+getJSON('../data/informe.json').then((i) => { I = i; initReport(); return afterPaint(); })
+  .then(() => getJSON('../data/simple.json').then(async (s) => { try { await initMap(s); } catch (e) { mapFail(e); throw e; } }, mapFail))
   .catch((e) => { if (!I) $('loading').textContent = 'No se han podido cargar los datos (' + e.message + ').'; else console.error(e); });
 
 function initReport() {
@@ -73,22 +73,30 @@ function mapFail(e) {
   $('mapa').dataset.fail = ''; // chips, legend and card stay hidden (see informe.css)
 }
 
-function initMap(s) {
+const tick = () => new Promise((ok) => setTimeout(ok, 0)); // gives the main thread back, so the set-up below is not one long task (Total Blocking Time)
+async function initMap(s) {
   S = s;
   S.munis.cols.forEach((c, n) => (COL[c] = n));
   S.indicators.forEach((i) => (IND[i.key] = i));
   ROWS = S.munis.rows;
-  S.indicators.forEach((i) => {
-    const k = i.key;
+  for (let j = 0; j < S.indicators.length; j++) {
+    const k = S.indicators[j].key;
     NAT[k] = S.nation[k] ? S.nation[k].value : null;
     const a = ROWS.map((r) => val(r, k)).filter(isNum).sort((x, y) => x - y);
     BRK[k] = [0.2, 0.4, 0.6, 0.8].map((q) => a[Math.floor(q * (a.length - 1))]);
-  });
+    if (j % 2 === 1) await tick();
+  }
   ROWS.forEach((r) => { const c = val(r, 'ccaa'); CC[c] = (CC[c] || 0) + 1; });
-  ROWS.forEach((r) => PATHS.push(S.shapes.munis[r[0]] ? new Path2D(S.shapes.munis[r[0]]) : null));
+  for (let i = 0; i < ROWS.length; i++) {
+    const r = ROWS[i];
+    PATHS.push(S.shapes.munis[r[0]] ? new Path2D(S.shapes.munis[r[0]]) : null);
+    if (i % 250 === 249) await tick();
+  }
+  await tick();
   delete $('mapa').dataset.wait; $('map-loading').hidden = true; $('map1').hidden = false; $('comunidades').hidden = false;
   document.querySelectorAll('a[href="#comunidades"]').forEach((a) => (a.hidden = false));
-  chips(); mapInit(); setKey(st.key); credits();
+  chips(); await tick(); mapInit(); await tick();
+  setKeyHead(st.key); draw(); await tick(); legend(); card(); await tick(); ccaaTable(); credits(); // setKey(), one step per task
 }
 
 const quint = (k, v) => { if (!isNum(v)) return 5; const b = BRK[k]; return v <= b[0] ? 0 : v <= b[1] ? 1 : v <= b[2] ? 2 : v <= b[3] ? 3 : 4; };
@@ -112,12 +120,12 @@ function syncChips() {
   const m = $('more'); m.classList.toggle('on', !MAIN.includes(st.key)); m.value = MAIN.includes(st.key) ? '' : st.key;
 }
 const fullHref = () => 'mapa.html#i=' + st.key + (st.sel ? '&m=' + st.sel : '');
-function setKey(k) {
+function setKeyHead(k) {
   st.key = k; syncChips();
   $('src-mapa').textContent = IND[k].source + '; límites municipales de GISCO, © EuroGeographics (uso no comercial).';
   $('full').href = fullHref();
-  draw(); legend(); card(); ccaaTable();
 }
+function setKey(k) { setKeyHead(k); draw(); legend(); card(); ccaaTable(); }
 
 // ---- canvas map ----
 const cv = () => $('cv');
@@ -210,7 +218,7 @@ function mapInit() {
   layout();
   const c = cv(), tip = $('tip'), box = $('mapbox');
   let raf = 0, tw = innerWidth;
-  new ResizeObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { layout(); draw(); }); }).observe($('map1'));
+  new ResizeObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { const r = $('map1').getBoundingClientRect(); if (Math.max(1, r.width) === G.w && Math.max(1, r.height) === G.h && Math.min(window.devicePixelRatio || 1, 2) === G.dpr) return; layout(); draw(); }); }).observe($('map1')); // the first callback fires on observe(): same size = nothing to redraw
   addEventListener('themechange', () => { readTheme(); draw(); legend(); }); // the theme button of the sidebar (shell/shell.js)
   const local = (e) => { const r = c.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   c.addEventListener('mousemove', (e) => {
@@ -359,3 +367,4 @@ window.informe = { G, pickAt, select, state: st, get ready() { return !!S; }, in
 // an old map link pasted while this page is open only changes the hash (no load, so the app-redirect block in the head does not run):
 // reload, and the block sends key=value hashes of the map to mapa.html; plain anchors (#mapa, #fuentes...) have no '=' and stay
 addEventListener('hashchange', () => { if (location.hash.includes('=')) location.reload(); });
+

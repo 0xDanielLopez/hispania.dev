@@ -76,7 +76,20 @@ class InformePageTest(unittest.TestCase):
         self.assertIn('id="map-loading"', INDEX)
         self.assertIn("No se ha podido cargar el mapa", JS)
         self.assertRegex(INDEX, r'<noscript>.*href="mapa\.html".*</noscript>')
-        self.assertIn('rel="preload" href="data/simple.json', INDEX)
+        # simple.json (1 MB) is NOT preloaded and is requested only after the report has painted: in parallel it delayed the report (LCP 7.5 s on a phone); informe.json (6 kB) is the one preloaded.
+        self.assertNotIn('rel="preload" href="data/simple.json', INDEX)
+        self.assertIn('rel="preload" href="data/informe.json', INDEX)
+        self.assertIn("afterPaint()", JS)
+        self.assertLess(JS.index("afterPaint()"), JS.index("getJSON('../data/simple.json')"))
+        self.assertNotIn("const pS", JS)
+
+    def test_first_screen_does_not_move_when_the_report_paints(self):
+        # CLS: the footer sat under the one-line loading note and was pushed down when the report appeared; src-mapa is filled in the HTML with the text the default indicator (income) gets, so LCP does not wait for simple.json
+        css = (WEB / "informe" / "informe.css").read_text(encoding="utf-8")
+        self.assertRegex(css, r"#loading\{min-height:100vh")
+        simple = json.loads((WEB / "data" / "simple.json").read_text(encoding="utf-8"))
+        src = next(i for i in simple["indicators"] if i["key"] == "income")["source"]
+        self.assertIn('<p class="src" id="src-mapa">' + src + "; límites municipales de GISCO, © EuroGeographics (uso no comercial).</p>", INDEX)
 
     def test_map_block_holds_its_room_and_reports_failures(self):
         css = (WEB / "informe" / "informe.css").read_text(encoding="utf-8")
@@ -85,7 +98,7 @@ class InformePageTest(unittest.TestCase):
             self.assertIn(sel, css)
         self.assertRegex(css, r"#map-loading\{position:absolute")
         self.assertIn("delete $('mapa').dataset.wait", JS)
-        self.assertIn("try { initMap(s); } catch (e) { mapFail(e); throw e; }", JS)
+        self.assertIn("try { await initMap(s); } catch (e) { mapFail(e); throw e; }", JS)
 
     def test_phones_show_whole_kpi_subtitles_on_portada_and_sueldos(self):
         css = (WEB / "informe" / "informe.css").read_text(encoding="utf-8")

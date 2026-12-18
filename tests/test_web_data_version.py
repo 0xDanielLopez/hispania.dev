@@ -40,7 +40,7 @@ class DataVersionTest(unittest.TestCase):
         self.assertIsNotNone(_d(rep, "informe/informe.js"))
         self.assertEqual(_d(idx, "home/home.js"), _d(rep, "informe/informe.js"))
         d = _d(idx, "home/home.js")
-        self.assertIn('<link rel="preload" href="data/simple.json?v=%s" as="fetch" crossorigin>' % d, rep)
+        self.assertIn('<link rel="preload" href="data/informe.json?v=%s" as="fetch" crossorigin>' % d, rep)  # simple.json is fetched after the first paint, no preload
 
     def test_preload_matches_data_version(self):
         idx = (WEB / "mapa.html").read_text(encoding="utf-8")
