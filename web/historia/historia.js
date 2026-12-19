@@ -142,7 +142,7 @@ function render() {
   $('card').innerHTML = `<p class="tag">Corte ${c.id} de ${H.cortes.length}</p><h3 class="ttl">${esc(c.titulo)}</h3><p class="sub">Mapa de ${esc(c.label)}</p><p class="htext">${esc(c.texto)}</p>${c.parcial ? `<p class="cap">${esc(c.parcial)}</p>` : ''}${chgHtml(cur)}${ceuHtml(cur)}<h3>Entidades en este corte</h3>${entsHtml(cur)}${hitosHtml(cur)}<p class="cap" style="margin-top:10px">${esc(H.meta.aviso)}. Lo rayado es aproximado o sin fuente.</p>`;
   $('attr').innerHTML = attrHtml(cur);
   document.querySelectorAll('#eras .chip').forEach((b) => { const e = ERAS[+b.dataset.k]; b.setAttribute('aria-pressed', c.id >= e.a && c.id <= e.b); });
-  document.querySelectorAll('#lin .cells button').forEach((b) => b.classList.toggle('cur', +b.dataset.i === cur));
+  document.querySelectorAll('#lin .cells i').forEach((b) => b.classList.toggle('cur', +b.dataset.i === cur));
   document.title = 'Historia: ' + c.label + ' | hispania.dev';
 }
 // mode: 'push' (default, a history entry per deliberate move), 'replace' (slider, playback) or 'none' (the hash already says it)
@@ -172,9 +172,9 @@ function init() {
   const order = []; H.cortes.forEach((c) => c.entidades.forEach((e) => { if (!order.includes(e.linaje)) order.push(e.linaje); }));
   $('lin').innerHTML = order.map((l) => {
     const has = H.cortes.map((c) => c.entidades.some((e) => e.linaje === l)), n = has.filter(Boolean).length, cc = esc(H.linajes[l] || '#9aa0a6');
-    return `<div class="lr"><span class="nm"><i class="sw" style="--c:${cc}"></i>${esc(LN[l] || l)}</span><span class="cells">${has.map((h, i) => `<button type="button" data-i="${i}" class="${h ? 'on' : ''}" style="--c:${cc}" aria-label="${esc(LN[l] || l)}, ${esc(H.cortes[i].label)}${h ? '' : ' (sin entidades)'}"${h ? '' : ' disabled'}></button>`).join('')}</span><span class="num">${n} ${n > 1 ? 'cortes' : 'corte'}</span></div>`;
+    return `<div class="lr"><span class="nm"><i class="sw" style="--c:${cc}"></i>${esc(LN[l] || l)}</span><span class="cells" role="img" aria-label="${esc(LN[l] || l)}: ${esc(H.cortes.filter((c, i) => has[i]).map((c) => c.label).join(', '))}">${has.map((h, i) => `<i data-i="${i}"${h ? ' class="on"' : ''} style="--c:${cc}"></i>`).join('')}</span><span class="num">${n} ${n > 1 ? 'cortes' : 'corte'}</span></div>`;
   }).join('');
-  $('lin').onclick = (e) => { const b = e.target.closest('button[data-i]'); if (b) { go(+b.dataset.i); $('mapa').scrollIntoView(); } };
+  $('lin').onclick = (e) => { const b = e.target.closest('i.on[data-i]'); if (b) { go(+b.dataset.i); $('mapa').scrollIntoView(); } };
   $('hit').innerHTML = H.hitos.map((x) => `<button class="hit" type="button" data-c="${x.corte - 1}"><b class="d">${esc(x.label)}</b><span class="t">${esc(x.titulo)}${x.debatida ? ' (fecha debatida)' : ''}</span><small>${esc(x.texto)}</small></button>`).join('');
   $('hit').onclick = (e) => { const b = e.target.closest('.hit'); if (b) { go(+b.dataset.c); $('mapa').scrollIntoView(); } };
   addEventListener('resize', () => { clearTimeout(window._rt); window._rt = setTimeout(render, 150); });

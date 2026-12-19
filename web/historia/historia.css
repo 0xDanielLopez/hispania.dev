@@ -50,9 +50,11 @@ html,body{overflow-x:hidden}
 .lin .lr{display:grid;grid-template-columns:200px minmax(0,1fr) 70px;gap:12px;align-items:center;padding:6px 16px;border-bottom:1px solid var(--line);font-size:14px}
 .lin .lr:last-child{border-bottom:0}
 .lin .cells{display:grid;grid-template-columns:repeat(35,minmax(0,1fr));gap:2px}
-.lin .cells button{height:22px;border:0;border-radius:3px;background:var(--hi-cell);cursor:pointer;padding:0}
-.lin .cells button.on{background:var(--c)}
-.lin .cells button.cur{outline:2px solid var(--ink);outline-offset:1px}
+/* The cells are a picture of the row (role=img on .cells), not 35 buttons: at 14-17 px wide they were too small to tap (WCAG 2.5.8).
+   A click on a lit cell still opens that corte; keyboard and screen reader go by the slider. */
+.lin .cells i{display:block;height:22px;border-radius:3px;background:var(--hi-cell)}
+.lin .cells i.on{background:var(--c);cursor:pointer}
+.lin .cells i.cur{outline:2px solid var(--ink);outline-offset:1px}
 .lin .lr .num{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
 .lin .nm{display:flex;gap:8px;align-items:center;font-weight:600}
 .hit{display:grid;grid-template-columns:90px minmax(0,1fr);gap:4px 14px;padding:10px 16px;border-bottom:1px solid var(--line);width:100%;border-left:0;border-right:0;border-top:0;background:none;text-align:left;cursor:pointer}

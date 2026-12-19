@@ -119,14 +119,24 @@ class HistoriaLineageTapTargetTest(unittest.TestCase):
         self.assertIn("repeat(35,minmax(14px,1fr))", rule.group(1))
         self.assertIn("overflow-x:auto", rule.group(1))
         self.assertIn("min-width:0", rule.group(1))
-        self.assertIn("historia/historia.css?v=3", HTML)
+        self.assertIn("historia/historia.css?v=4", HTML)
 
     def test_dark_theme_has_no_light_only_literal_in_paint_code(self):
         js = (WEB / "historia" / "historia.js").read_text(encoding="utf-8")
         for lit in ("#fff", "#e8e4d8", "#aeb8b4", "#16211f"):
             self.assertNotIn(lit, js)
         self.assertIn('html[data-theme="dark"]{--hi-ink', CSS)
-        self.assertIn("historia/historia.js?v=4", HTML)
+        self.assertIn("historia/historia.js?v=5", HTML)
+
+    def test_cells_are_a_picture_not_tiny_buttons(self):
+        """35 buttons of 14-17 px per row failed WCAG 2.5.8 (24 px). The row is one role=img with the cortes in its label;
+        a click on a lit cell still opens it, keyboard goes by the slider."""
+        js = (WEB / "historia" / "historia.js").read_text(encoding="utf-8")
+        self.assertIn('<span class="cells" role="img" aria-label=', js)
+        self.assertNotIn('<button type="button" data-i=', js)
+        self.assertIn("closest('i.on[data-i]')", js)
+        self.assertIn(".lin .cells i.on{background:var(--c);cursor:pointer}", CSS)
+        self.assertNotIn(".lin .cells button", CSS)
 
 
 class HistoriaDataTest(unittest.TestCase):
