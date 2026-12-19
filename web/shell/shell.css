@@ -110,6 +110,6 @@ html[data-theme="dark"] svg .dfill:hover{fill:var(--surface-2)}
 html[data-theme="dark"] svg .dlab{stroke:var(--bg)}
 html[data-theme="dark"] svg .ciu-water{fill:var(--water);stroke:var(--water-line)}
 html[data-theme="dark"] svg .ciu-barrio{stroke:var(--ink)}
-html[data-theme="dark"] .pm-badge{background:#e5484d}
+html[data-theme="dark"] .pm-badge{background:#d4363c} /* white on #e5484d was 3.9:1 (PageSpeed color-contrast); 4.8:1 */
 html[data-theme="dark"] .pm-sp.bad path{stroke:#ff6b6b}
 html[data-theme="dark"] .pm-sp.bad circle{fill:#ff6b6b}

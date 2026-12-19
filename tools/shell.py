@@ -21,7 +21,7 @@ import sys
 from pathlib import Path
 
 WEB = Path(__file__).resolve().parent.parent / "web"
-CSS_V = 3  # ?v= of shell/shell.css
+CSS_V = 4  # ?v= of shell/shell.css
 JS_V = 1  # ?v= of shell/shell.js (a page that imports it must use the same)
 UMAMI_ID = "7f0a983c-75b6-4672-98e0-8647700d554a"  # Umami website "hispania.dev" (s.hispania.dev, 17-12-2026)
 CF_BEACON = "85b9135defd84be584f3600d1bc7da8c"  # Cloudflare Web Analytics token of hispania.dev (public, goes in the page)
