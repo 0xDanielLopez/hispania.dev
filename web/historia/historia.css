@@ -74,3 +74,6 @@ html,body{overflow-x:hidden}
 
 @media (min-width:1100px) and (max-width:1439px){.mapgrid{grid-template-columns:minmax(0,1fr)!important}
 .lin .lr{grid-template-columns:150px minmax(0,1fr) 64px}}
+/* Until historia.json arrives the footer sat under the one-line loading note, in the first screen; the report then pushed it down
+   and Lighthouse counted a layout shift (CLS 0.23 desktop, 0.36 phone). The note holds a screen, as the portada's did. Not with JS off. */
+.sh-js #main>#loading{min-height:100vh;box-sizing:border-box}

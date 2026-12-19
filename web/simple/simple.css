@@ -175,3 +175,6 @@ html[data-theme="dark"]{--mp-edge:rgba(16,18,20,.75)}
   .measures{grid-template-columns:minmax(0,1fr)}
   .lower{grid-template-columns:minmax(0,1fr)}
 }
+/* Until the data arrives the footer sat under the one-line loading note, in the first screen; the ficha then pushed it down
+   (CLS 0.20 desktop). The note holds a screen. Not with JS off (the seo intro shows instead). */
+.sh-js #app>p.loading{min-height:100vh;box-sizing:border-box}

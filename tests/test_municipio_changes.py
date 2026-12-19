@@ -97,7 +97,9 @@ class MunicipioChangesTest(unittest.TestCase):
         self.assertIn("current.fillSeries()", JS)
         self.assertIn("const fillSeries", JS)
         self.assertIn("simple/simple.js?v=40&", HTML)
-        self.assertIn("simple/simple.css?v=10", HTML)
+        self.assertIn("simple/simple.css?v=11", HTML)
+        # the loading note holds a screen, so the footer is not in the first screen and does not jump when the ficha paints (CLS 0.20 desktop)
+        self.assertIn(".sh-js #app>p.loading{min-height:100vh;box-sizing:border-box}", (WEB / "simple" / "simple.css").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":
