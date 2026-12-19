@@ -135,7 +135,7 @@ function writeHash(replace) {
 }
 
 function render() {
-  const c = H.cortes[cur]; $('report').hidden = false; $('loading').hidden = true;
+  const c = H.cortes[cur]; $('rest').hidden = false; $('loading').hidden = true;
   { const pl = $('pobl'); if (pl) pl.href = 'mapa.html#h=' + c.year + '&pob=1'; }
   const px = $('map').clientWidth || 900;
   $('map').innerHTML = mapSvg(cur, { fs: 11, px }); $('leg').innerHTML = legendHtml(cur); $('rng').value = cur; $('yr').textContent = c.label;
@@ -154,10 +154,12 @@ function go(i, mode) {
 function init() {
   H.cortes.forEach((c) => c.entidades.forEach((e) => { if (e.ext && Z.d[e.ext]) e.d = Z.d[e.ext]; }));
   LAST = H.cortes.length - 1; cur = LAST;
-  $('eyebrow').textContent = 'Historia · ' + H.cortes.length + ' cortes';
-  $('lede').textContent = `La península a través de ${H.cortes.length} cortes, de ${H.cortes[0].label} a hoy: qué reinos y territorios dibuja cada momento, qué cambió respecto al anterior y qué hitos lo explican. Los límites son aproximados.`;
+  // eyebrow, lede and KPIs are already in the HTML (tools/prerender_historia.py, from historia.json): same text = left in place
+  const put = (id, v, html) => { const e = $(id); if ((html ? e.innerHTML : e.textContent) !== v) e[html ? 'innerHTML' : 'textContent'] = v; };
+  put('eyebrow', 'Historia · ' + H.cortes.length + ' cortes');
+  put('lede', `La península a través de ${H.cortes.length} cortes, de ${H.cortes[0].label} a hoy: qué reinos y territorios dibuja cada momento, qué cambió respecto al anterior y qué hitos lo explican. Los límites son aproximados.`);
   document.body.insertAdjacentHTML('afterbegin', defsSvg());
-  $('kpis').innerHTML = kpisHtml(); $('credits').innerHTML = footHtml();
+  put('kpis', kpisHtml(), true); $('credits').innerHTML = footHtml();
   $('rng').max = LAST;
   $('eras').innerHTML = ERAS.map((e, k) => `<button class="chip" type="button" data-k="${k}" aria-pressed="false">${esc(e.n)}</button>`).join('');
   $('ticks').innerHTML = [0, 8, 19, 24, 34].filter((k) => k <= LAST).map((k) => `<span>${esc(H.cortes[k].label)}</span>`).join('');

@@ -2,6 +2,8 @@
 hash state (#h=), the sections of the mockup, no names of people, no game vocabulary."""
 import json
 import re
+import shutil
+import subprocess
 import unittest
 
 from _analytics import is_analytics
@@ -119,15 +121,15 @@ class HistoriaLineageTapTargetTest(unittest.TestCase):
         self.assertIn("repeat(35,minmax(14px,1fr))", rule.group(1))
         self.assertIn("overflow-x:auto", rule.group(1))
         self.assertIn("min-width:0", rule.group(1))
-        self.assertIn("historia/historia.css?v=5", HTML)
-        self.assertIn(".sh-js #main>#loading{min-height:100vh;box-sizing:border-box}", CSS)
+        self.assertIn("historia/historia.css?v=6", HTML)
+        self.assertIn(".sh-js #report>#loading{min-height:100vh;box-sizing:border-box}", CSS)
 
     def test_dark_theme_has_no_light_only_literal_in_paint_code(self):
         js = (WEB / "historia" / "historia.js").read_text(encoding="utf-8")
         for lit in ("#fff", "#e8e4d8", "#aeb8b4", "#16211f"):
             self.assertNotIn(lit, js)
         self.assertIn('html[data-theme="dark"]{--hi-ink', CSS)
-        self.assertIn("historia/historia.js?v=5", HTML)
+        self.assertIn("historia/historia.js?v=6", HTML)
 
     def test_cells_are_a_picture_not_tiny_buttons(self):
         """35 buttons of 14-17 px per row failed WCAG 2.5.8 (24 px). The row is one role=img with the cortes in its label;
@@ -174,3 +176,39 @@ class HistoriaDataTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class HistoriaPrerenderedHeadTest(unittest.TestCase):
+    """tools/prerender_historia.py writes eyebrow, lede and KPIs of web/historia.html from data/historia.json; the rest waits for the data."""
+
+    @classmethod
+    def setUpClass(cls):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("prerender_historia", WEB.parent / "tools" / "prerender_historia.py")
+        cls.pre = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.pre)
+
+    def test_page_holds_the_head_of_historia_json(self):
+        h = json.loads((WEB / "data" / "historia.json").read_text(encoding="utf-8"))
+        self.assertEqual(self.pre.render(HTML, h), HTML, "run python tools/prerender_historia.py")
+        self.assertIn('<div id="report">', HTML)
+        self.assertRegex(HTML, r'</section>\s*<p class="wrap loading" id="loading">Cargando la historia…</p>\s*<div id="rest" hidden>')
+
+    def test_script_keeps_the_prerendered_text(self):
+        js = (WEB / "historia" / "historia.js").read_text(encoding="utf-8")
+        self.assertIn("put('kpis', kpisHtml(), true);", js)
+        self.assertIn("put('eyebrow', 'Historia · ' + H.cortes.length + ' cortes');", js)
+        self.assertIn("$('rest').hidden = false; $('loading').hidden = true;", js)
+        lede = re.search(r"put\('lede', `([^`]*)`\);", js).group(1)
+        self.assertEqual(lede.replace("${H.cortes.length}", "{n}").replace("${H.cortes[0].label}", "{l}"),
+                         self.pre.lede({"cortes": [{"label": "{l}"}] + [{}] * 0}).replace("1 cortes", "{n} cortes"))
+        src = (WEB.parent / "pipeline" / "build" / "historia.py").read_text(encoding="utf-8")
+        self.assertIn('"tools" / "prerender_historia.py"', src)
+
+    @unittest.skipUnless(shutil.which("node"), "node not installed")
+    def test_integers_match_intl_in_node(self):
+        vals = [0, 7, 251, 999, 1000, 1234, 9999, 10000, 12345, 1234567]
+        out = json.loads(subprocess.run(["node", "-e", f"console.log(JSON.stringify({json.dumps(vals)}.map((v)=>new Intl.NumberFormat('es-ES').format(v))))"],
+                                        capture_output=True, text=True, check=True).stdout)
+        self.assertEqual(out, [self.pre.n0(v) for v in vals])
+

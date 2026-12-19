@@ -25,6 +25,7 @@ After editing data/historia/cortes.yaml run `process ohm_historia` and `build hi
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import math
 from pathlib import Path
@@ -642,6 +643,10 @@ def build() -> None:
     out["meta"]["box"] = {"w": box_w, "h": box_h}
     zonas = out.pop("_zonas")
     write_web("historia.json", out)
+    # the head of web/historia.html (eyebrow, lede, KPIs) comes from this file: rewrite it now
+    spec = importlib.util.spec_from_file_location("prerender_historia", Path(__file__).resolve().parents[2] / "tools" / "prerender_historia.py")
+    pre = importlib.util.module_from_spec(spec); spec.loader.exec_module(pre)
+    pre.main([])
     write_web(ZONAS_FILE, {"meta": {"licencia": "CC BY 4.0", "origen": "historia (trazado entities of cortes.yaml)",
                                     "atribucion": {k: v["atribucion"] for k, v in out["meta"]["trazados"].items()},
                                     "attribution": out["meta"]["attribution"]},
