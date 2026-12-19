@@ -60,7 +60,12 @@ const short = (k) => SHORT[k] || IND[k].label;
 const afterPaint = () => new Promise((ok) => (document.hidden ? ok() : requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(ok, 0))))); // a background tab paints nothing and runs no frames: do not wait there
 getJSON('../data/informe.json').then((i) => { I = i; initReport(); return afterPaint(); })
   .then(() => getJSON('../data/simple.json').then(async (s) => { try { await initMap(s); } catch (e) { mapFail(e); throw e; } }, mapFail))
-  .catch((e) => { if (!I) $('loading').textContent = 'No se han podido cargar los datos (' + e.message + ').'; else console.error(e); });
+  .catch((e) => {
+    if (I) { console.error(e); return; }
+    // the report is in the HTML from the first paint (KPIs included): say what failed above it, and in the map box that waits for it
+    const l = $('loading'); l.textContent = 'No se han podido cargar los datos (' + e.message + ').'; l.hidden = false;
+    const m = $('map-loading'); if (m) m.textContent = 'No se ha podido cargar el mapa (' + e.message + ').';
+  });
 
 function initReport() {
   $('loading').hidden = true; $('report').hidden = false;
@@ -120,10 +125,14 @@ async function initMap(s) {
 const quint = (k, v) => { if (!isNum(v)) return 5; const b = BRK[k]; return v <= b[0] ? 0 : v <= b[1] ? 1 : v <= b[2] ? 2 : v <= b[3] ? 3 : 4; };
 const pal = (k) => (AMBER.includes(k) ? AMB : TEAL);
 
+// The HTML already holds this (tools/prerender_informe.py writes it from informe.json, so the report paints with the page):
+// same text = left in place (no new paint, no shift); older HTML than the data = rewritten.
 function kpis() {
-  $('eyebrow').textContent = `Informe de España · ${N0.format(I.kpis.find((k) => k.key === 'municipalities').value)} municipios`;
+  const eb = `Informe de España · ${N0.format(I.kpis.find((k) => k.key === 'municipalities').value)} municipios`;
+  if ($('eyebrow').textContent !== eb) $('eyebrow').textContent = eb;
   const f = (k) => (k.key === 'population' ? N1.format(k.value / 1e6) + ' M' : k.key === 'municipalities' ? N0.format(k.value) : k.unit === '€' ? N0.format(k.value) + ' €' : k.unit === 'años' ? N1.format(k.value) + ' años' : k.unit.startsWith('%') ? N1.format(k.value) + ' %' : N1.format(k.value));
-  $('kpis').innerHTML = I.kpis.map((k) => `<li><span class="k-l">${esc(k.key === 'unemployment' ? 'Paro registrado (SEPE, no la tasa de la EPA)' : k.label)}</span><span class="k-v">${esc(f(k))}</span><span class="k-s">${esc(KPI_SUB[k.key] || k.unit)}</span></li>`).join('');
+  const html = I.kpis.map((k) => `<li><span class="k-l">${esc(k.key === 'unemployment' ? 'Paro registrado (SEPE, no la tasa de la EPA)' : k.label)}</span><span class="k-v">${esc(f(k))}</span><span class="k-s">${esc(KPI_SUB[k.key] || k.unit)}</span></li>`).join('');
+  if ($('kpis').innerHTML !== html) $('kpis').innerHTML = html;
 }
 
 function chips() {
@@ -140,7 +149,8 @@ function syncChips() {
 const fullHref = () => 'mapa.html#i=' + st.key + (st.sel ? '&m=' + st.sel : '');
 function setKeyHead(k) {
   st.key = k; syncChips();
-  $('src-mapa').textContent = IND[k].source + '; límites municipales de GISCO, © EuroGeographics (uso no comercial).';
+  const src = IND[k].source + '; límites municipales de GISCO, © EuroGeographics (uso no comercial).';
+  if ($('src-mapa').textContent !== src) $('src-mapa').textContent = src; // the HTML has the income one: kept, so the first paint stays the LCP
   $('full').href = fullHref();
 }
 function setKey(k) { setKeyHead(k); draw(); legend(); card(); ccaaTable(); }

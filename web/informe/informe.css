@@ -94,8 +94,9 @@
 
 @media (max-width:760px){.kpis:not(.small) li:last-child{grid-column:auto}}
 
-/* Portada: until informe.json arrives the footer sat under the one-line loading note, in the first screen; the report then pushed it 7,000 px down and Lighthouse counted it as a layout shift (CLS 0.30 mobile, 0.105 desktop). The note holds a screen of height instead, so the footer starts below the fold. */
-.sh-js #top>#loading{min-height:100vh;box-sizing:border-box} /* only the portada has main#top; not with JS off, where the noscript note is shown instead */
+/* Portada: the report is in the HTML from the first paint (eyebrow and KPIs written by tools/prerender_informe.py), so nothing waits for informe.json
+   and the first screen does not move when it arrives (it held a full-screen loading note before: LCP 2.4 s on a phone). Not with JS off: the noscript note instead. */
+html:not(.sh-js) #top>#report{display:none}
 /* Portada: while simple.json loads, keep the room the map block will take (no jumps) and hide the empty shells. */
 #map-loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;margin:0;padding:56px 24px 0;text-align:center}
 #map-loading[hidden]{display:none}

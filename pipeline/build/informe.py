@@ -23,6 +23,7 @@ Format: see docs/DATA_CONTRACTS.md "informe.json".
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import re
 from pathlib import Path
@@ -318,6 +319,10 @@ def build() -> None:
         raise RuntimeError(f"informe.json is {len(text.encode()) / 1e3:.0f} kB, over the {MAX_BYTES / 1e3:.0f} kB limit")
     atomic_write_text(WEB_DATA / "informe.json", text)
     print(f"    → web/data/informe.json ({len(text.encode()) / 1e3:.1f} kB, {len(doc['comunidades'])} comunidades, {len(S.KEYS)} indicators)")
+    # the eyebrow and the KPIs of web/index.html come from this file (the report paints with the page): rewrite them now
+    spec = importlib.util.spec_from_file_location("prerender_informe", Path(__file__).resolve().parents[2] / "tools" / "prerender_informe.py")
+    pre = importlib.util.module_from_spec(spec); spec.loader.exec_module(pre)
+    pre.main([])
 
 
 # ---------------------------------------------------------------- check

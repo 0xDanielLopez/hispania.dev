@@ -1,12 +1,16 @@
 """The report page (web/index.html + web/informe/informe.js): redirect block, links, map hash keys, no person names, canonical URL."""
+import importlib.util
 import json
 import re
+import shutil
+import subprocess
 import unittest
 
 from _analytics import is_analytics
 from pathlib import Path
 
-WEB = Path(__file__).resolve().parent.parent / "web"
+ROOT = Path(__file__).resolve().parent.parent
+WEB = ROOT / "web"
 INDEX = (WEB / "index.html").read_text(encoding="utf-8")
 JS = (WEB / "informe" / "informe.js").read_text(encoding="utf-8")
 SITE = "https://hispania.dev/"
@@ -86,7 +90,11 @@ class InformePageTest(unittest.TestCase):
     def test_first_screen_does_not_move_when_the_report_paints(self):
         # CLS: the footer sat under the one-line loading note and was pushed down when the report appeared; src-mapa is filled in the HTML with the text the default indicator (income) gets, so LCP does not wait for simple.json
         css = (WEB / "informe" / "informe.css").read_text(encoding="utf-8")
-        self.assertRegex(css, r"\.sh-js #top>#loading\{min-height:100vh")
+        # the report is in the HTML from the first paint (it waited for the module and informe.json: LCP 2.4 s on a phone)
+        self.assertIn('<div id="report">', INDEX)
+        self.assertIn('<p class="wrap loading" id="loading" hidden>', INDEX)
+        self.assertIn("html:not(.sh-js) #top>#report{display:none}", css)
+        self.assertNotIn("min-height:100vh", css)
         simple = json.loads((WEB / "data" / "simple.json").read_text(encoding="utf-8"))
         src = next(i for i in simple["indicators"] if i["key"] == "income")["source"]
         self.assertIn('<p class="src" id="src-mapa">' + src + "; límites municipales de GISCO, © EuroGeographics (uso no comercial).</p>", INDEX)
@@ -113,3 +121,40 @@ class InformePageTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PrerenderedKpisTest(unittest.TestCase):
+    """tools/prerender_informe.py writes the eyebrow and the KPIs of web/index.html from data/informe.json."""
+
+    @classmethod
+    def setUpClass(cls):
+        spec = importlib.util.spec_from_file_location("prerender_informe", ROOT / "tools" / "prerender_informe.py")
+        cls.pre = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.pre)
+
+    def test_index_holds_the_kpis_of_informe_json(self):
+        informe = json.loads((WEB / "data" / "informe.json").read_text(encoding="utf-8"))
+        self.assertEqual(self.pre.render(INDEX, informe), INDEX, "run python tools/prerender_informe.py")
+        self.assertIn('<span class="k-v">' + self.pre.num(next(k["value"] for k in informe["kpis"] if k["key"] == "municipalities"), 0), INDEX)
+
+    def test_kpis_markup_and_subtitles_are_those_of_informe_js(self):
+        js = JS
+        self.assertIn("if ($('kpis').innerHTML !== html) $('kpis').innerHTML = html;", js)
+        self.assertIn("if ($('eyebrow').textContent !== eb) $('eyebrow').textContent = eb;", js)
+        self.assertIn("""`<li><span class="k-l">${esc(k.key === 'unemployment' ? '""" + self.pre.UNEMPLOYMENT_LABEL + """' : k.label)}</span><span class="k-v">${esc(f(k))}</span><span class="k-s">${esc(KPI_SUB[k.key] || k.unit)}</span></li>`""", js)
+        m = re.search(r"const KPI_SUB = (\{[^}]*\});", js)
+        self.assertEqual(json.loads(re.sub(r"(\w+):", r'"\1":', m.group(1)).replace("'", '"')), self.pre.KPI_SUB)
+
+    def test_build_writes_the_kpis(self):
+        src = (ROOT / "pipeline" / "build" / "informe.py").read_text(encoding="utf-8")
+        self.assertIn('"tools" / "prerender_informe.py"', src)
+        self.assertIn("pre.main([])", src)
+
+    @unittest.skipUnless(shutil.which("node"), "node not installed")
+    def test_numbers_match_intl_in_node(self):
+        vals = [0, 0.05, 0.15, 0.25, 1.005, 2.5, 3.5, 44.03, 44.25, 44.35, 20.64, 7.4, 7.45, 15940, 15940.5, 8132, 1234567.5, 49618585 / 1e6, 49.65, 999.95]
+        code = ("const f=(d)=>new Intl.NumberFormat('es-ES',{maximumFractionDigits:d,minimumFractionDigits:d,useGrouping:'always'});"
+                f"console.log(JSON.stringify({json.dumps(vals)}.map((v)=>[f(0).format(v),f(1).format(v)])));")
+        out = json.loads(subprocess.run(["node", "-e", code], capture_output=True, text=True, check=True).stdout)
+        self.assertEqual(out, [[self.pre.num(v, 0), self.pre.num(v, 1)] for v in vals])
+
