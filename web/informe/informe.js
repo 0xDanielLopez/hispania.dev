@@ -70,13 +70,17 @@ function initReport() {
 }
 // index.html#fuentes and other plain anchors (links from the other pages): the browser jumped before the report existed,
 // so jump again once it is painted, and once more when the map block is filled (the comunidades table pushes the footer
-// down) unless the visitor has scrolled since.
-let hashY = null;
+// down) unless the visitor has scrolled, tapped or pressed a key since. Not scrollY: scroll anchoring moves it by itself.
+let hashJumped = false, hashUser = false;
 function toHash(again) {
   const id = location.hash.slice(1);
-  if (!id || id.includes('=') || (again && (hashY === null || Math.abs(scrollY - hashY) > 2))) return;
+  if (!id || id.includes('=') || (again && (!hashJumped || hashUser))) return;
   let t = null; try { t = document.getElementById(decodeURIComponent(id)); } catch { /* malformed hash */ }
-  if (t) { t.scrollIntoView(); hashY = scrollY; }
+  if (!t) return;
+  t.scrollIntoView();
+  if (hashJumped) return;
+  hashJumped = true;
+  for (const e of ['wheel', 'touchstart', 'keydown', 'pointerdown']) addEventListener(e, () => (hashUser = true), { once: true, passive: true });
 }
 function mapFail(e) {
   const m = $('map-loading'); if (m) { m.textContent = 'No se ha podido cargar el mapa (' + e.message + ').'; m.hidden = false; }
