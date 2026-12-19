@@ -100,7 +100,7 @@
 #map-loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;margin:0;padding:56px 24px 0;text-align:center}
 #map-loading[hidden]{display:none}
 #mapa[data-wait] #chips{visibility:hidden;min-height:52px}
-#mapa[data-wait] #legend1,#mapa[data-wait] #card{visibility:hidden}
+#mapa[data-wait] #legend1,#mapa[data-wait] #card,#mapa[data-wait] #map1{visibility:hidden}
 #mapa[data-wait] #card:empty{min-height:840px}
 #mapa[data-fail] #chips,#mapa[data-fail] #legend1,#mapa[data-fail] #card{display:none}
 @media (max-width:1100px){#mapa[data-wait] #card:empty{min-height:0}}

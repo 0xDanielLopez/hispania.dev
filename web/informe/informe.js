@@ -66,6 +66,17 @@ function initReport() {
   $('loading').hidden = true; $('report').hidden = false;
   I.comunidades.forEach((c) => (CCN[c.code] = c.name));
   kpis(); views(); credits();
+  toHash();
+}
+// index.html#fuentes and other plain anchors (links from the other pages): the browser jumped before the report existed,
+// so jump again once it is painted, and once more when the map block is filled (the comunidades table pushes the footer
+// down) unless the visitor has scrolled since.
+let hashY = null;
+function toHash(again) {
+  const id = location.hash.slice(1);
+  if (!id || id.includes('=') || (again && (hashY === null || Math.abs(scrollY - hashY) > 2))) return;
+  let t = null; try { t = document.getElementById(decodeURIComponent(id)); } catch { /* malformed hash */ }
+  if (t) { t.scrollIntoView(); hashY = scrollY; }
 }
 function mapFail(e) {
   const m = $('map-loading'); if (m) { m.textContent = 'No se ha podido cargar el mapa (' + e.message + ').'; m.hidden = false; }
@@ -93,11 +104,13 @@ async function initMap(s) {
     if (i % 250 === 249) await tick();
   }
   await tick();
-  $('map-loading').hidden = true; $('map1').hidden = false; // the rest of the block is revealed below, all at once, when every piece is filled
+  $('map1').hidden = false; // laid out now (mapInit measures it) but invisible while #mapa has data-wait (informe.css)
   chips(); await tick(); mapInit(); await tick();
   setKeyHead(st.key); draw(); await tick(); legend(); card(); await tick(); ccaaTable(); credits(); // setKey(), one step per task
-  delete $('mapa').dataset.wait; $('comunidades').hidden = false;
+  // map, chips, legend, card and comunidades table appear in the same frame
+  $('map-loading').hidden = true; delete $('mapa').dataset.wait; $('comunidades').hidden = false;
   document.querySelectorAll('a[href="#comunidades"]').forEach((a) => (a.hidden = false));
+  toHash(true);
 }
 
 const quint = (k, v) => { if (!isNum(v)) return 5; const b = BRK[k]; return v <= b[0] ? 0 : v <= b[1] ? 1 : v <= b[2] ? 2 : v <= b[3] ? 3 : 4; };
