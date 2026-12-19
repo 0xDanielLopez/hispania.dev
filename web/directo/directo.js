@@ -5,7 +5,7 @@ import { createProjection } from '../js/geo/projection.js';
 
 // Relay for the live layers (a Cloudflare Worker that adds CORS to Renfe and adsb.lol).
 // Tests can point to another relay with localStorage "live_url".
-const LIVE_URL = "https://spain-strategy-map-live.daniel-l-pez.workers.dev";
+const LIVE_URL = "https://hispania.dev/live";
 
 function liveUrl() {
   try {

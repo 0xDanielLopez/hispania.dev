@@ -3,7 +3,10 @@
 name = "spain-strategy-map-buzon"
 main = "src/index.js"
 compatibility_date = "2026-12-01"
-workers_dev = true
+workers_dev = false
+preview_urls = false
+# Public address of the box: https://hispania.dev/api/sugerencias.
+routes = [{ pattern = "hispania.dev/api/sugerencias*", zone_name = "hispania.dev" }]
 
 # Daily: suggestions older than 90 days are deleted (src/index.js scheduled).
 [triggers]

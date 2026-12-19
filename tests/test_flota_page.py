@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "web"
 HTML = (WEB / "flota.html").read_text(encoding="utf-8")
 FILES = {p.name: p.read_text(encoding="utf-8") for p in (WEB / "flota").iterdir() if p.suffix in (".js", ".css")}
-RELAY = "https://spain-strategy-map-live.daniel-l-pez.workers.dev"
+RELAY = "https://hispania.dev/live"
 BAN = re.compile(r"\bdestino\b|\bva a\b|\bvuela a\b|\bCiv\b|pasajeros ", re.I)
 
 
@@ -71,7 +71,7 @@ class FlotaShellTest(unittest.TestCase):
         for name, t in FILES.items():
             if name.endswith(".js"):
                 hosts = set(re.findall(r"https?://[^/'\"`\s)]+", t))
-                allowed = {RELAY, "https://adsb.lol", "https://www.adsb.lol", "https://www.naturalearthdata.com", "https://opendatacommons.org", "https://www.defensa.gob.es", "https://ejercitodelaire.defensa.gob.es"}
+                allowed = {re.match(r"https?://[^/]+", RELAY).group(0), "https://adsb.lol", "https://www.adsb.lol", "https://www.naturalearthdata.com", "https://opendatacommons.org", "https://www.defensa.gob.es", "https://ejercitodelaire.defensa.gob.es"}
                 for h in hosts:
                     self.assertTrue(h in allowed or h.startswith("https://www.w3.org"), (name, h))
             self.assertNotRegex(t, r"unpkg\.com|jsdelivr|cdnjs|googleapis|fonts\.g")

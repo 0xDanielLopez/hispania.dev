@@ -1,6 +1,6 @@
 // Relay for the live layers (a Cloudflare Worker that adds CORS to Renfe and adsb.lol).
 // Tests can point to another relay with localStorage "live_url".
-export const LIVE_URL = "https://spain-strategy-map-live.daniel-l-pez.workers.dev";
+export const LIVE_URL = "https://hispania.dev/live";
 
 // Feeds shown in the Map menu. Flights are off: adsb.lol answers 429 to Cloudflare Workers (shared egress IPs), so
 // the relay cannot serve them yet.

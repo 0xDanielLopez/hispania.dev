@@ -5,7 +5,7 @@ import { analyse } from './episodes.js?v=1';
 import { page, footer, landPaths, mapSvg, legend, cardHtml, listHtml, filtered, keyOf } from './view.js?v=1';
 import '../shell/shell.js?v=1';
 
-const LIVE_URL = 'https://spain-strategy-map-live.daniel-l-pez.workers.dev';
+const LIVE_URL = 'https://hispania.dev/live';
 const EVERY = 5 * 60 * 1000;
 const SELF = new URL(import.meta.url);
 const DATA_V = SELF.searchParams.get('d') || SELF.searchParams.get('v') || '';

@@ -740,9 +740,10 @@ geographic data and derivatives are used under a licence "compatible con CC-BY 4
   `X-Live-Stale: 1`; with no copy the answer is `502 {"error": "upstream unavailable", "detail": ...}`. Rows that do not parse
   are skipped one by one.
 * Requests to the IGN with the cache (measured 05-12-2026: 170 events in the 10 days, 136 after the filter, 9 kB of JSON).
-  The relay is served from `workers.dev` (`LIVE_URL`), where the Cache API does nothing, so the 5 min cache and the stale copy
-  live in each isolate's memory: at most 288 reads a day per isolate (24 h x 12), 0 while no page or cron calls `/quakes`
-  (today none). With a custom domain on the Worker the same bound would hold per data centre.
+  Until 19-12-2026 the relay was served from `workers.dev`, where the Cache API does nothing, so the 5 min cache and the stale
+  copy lived in each isolate's memory: at most 288 reads a day per isolate (24 h x 12). Since then `LIVE_URL` is the zone route
+  `https://hispania.dev/live`, where the Cache API works: the same bound holds per data centre (the isolate map stays as a
+  first layer). 0 reads while no page or cron calls `/quakes` (today none).
 * The IGN revises events ("sujeta a modificaciones"): ids are not exposed; a client replaces the whole list on each read.
 * Front page: layer "Terremotos (10 días)" (`ly=quakes`, group "Riesgos" of the Capas panel, `{"live": true}` in `capas.json`): the page asks `/quakes` only
   when the layer is turned on, and again when it is turned on after 5 min (no timer, no polling); "Mostrar todo" may turn it on (one request of about 9 kB),

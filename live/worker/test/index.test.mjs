@@ -45,6 +45,16 @@ test("404 and CORS", async () => {
   assert.equal(pre.headers.get("Access-Control-Allow-Origin"), "http://localhost:8799");
 });
 
+test("routes under the /live prefix of the zone route answer like the bare ones", async () => {
+  const ok = await worker.fetch(req("/live/trains", "https://ok.example"), env, ctx);
+  assert.equal(ok.status, 200);
+  assert.equal(ok.headers.get("Access-Control-Allow-Origin"), "https://ok.example");
+  const pre = await worker.fetch(req("/live/flights", "http://localhost:8799", "OPTIONS"), env, ctx);
+  assert.equal(pre.status, 204);
+  assert.equal((await worker.fetch(req("/live/nope"), env, ctx)).status, 404);
+  assert.equal((await worker.fetch(req("/livex/trains"), env, ctx)).status, 404);
+});
+
 test("flights route and stale fallback", async () => {
   const f = await (await worker.fetch(req("/flights"), env, ctx)).json();
   assert.ok(f.flights.length > 0 && f.stale === false);

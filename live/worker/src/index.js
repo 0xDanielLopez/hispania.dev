@@ -297,8 +297,9 @@ const ROUTES = {
 };
 
 // Two layers: the Cache API (shared per data centre) and a per-isolate map.
-// The Cache API is a no-op on some hostnames (workers.dev among them), so the
-// map keeps the relay working there; each isolate then refreshes on its own.
+// The public address (zone route hispania.dev/live/*) has the Cache API; on hosts
+// where it is a no-op (workers.dev, wrangler dev) the map keeps the relay working
+// and each isolate refreshes on its own.
 const memory = new Map(); // key -> { at, body }
 const inflight = new Map(); // route -> Promise<body>
 
@@ -498,7 +499,9 @@ export { Watch } from "./watch.js";
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    const route = url.pathname.replace(/\/+$/, "") || "/";
+    // Public address: the zone route hispania.dev/live/* (the path keeps its /live prefix). The bare paths still work
+    // (tests, wrangler dev).
+    const route = url.pathname.replace(/^\/live(?=\/|$)/, "").replace(/\/+$/, "") || "/";
     if (route === "/flota" && env.LIVE_KV && (request.method === "GET" || request.method === "HEAD")) {
       try { return json(await readFlota(env), 200, request, env); } catch (e) { return json({ error: "flota unavailable" }, 502, request, env); }
     }

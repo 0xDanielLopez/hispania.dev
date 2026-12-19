@@ -16,7 +16,7 @@ JS = JS_PATH.read_text(encoding="utf-8")
 CSS = (WEB / "directo" / "directo.css").read_text(encoding="utf-8")
 HOME = (WEB / "home" / "home.js").read_text(encoding="utf-8")
 CONFIG = (WEB / "js" / "ext" / "live" / "config.js").read_text(encoding="utf-8")
-RELAY = "https://spain-strategy-map-live.daniel-l-pez.workers.dev"
+RELAY = "https://hispania.dev/live"
 
 
 def _strip(url: str) -> str:

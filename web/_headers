@@ -1,5 +1,0 @@
-# Cloudflare Workers static assets only (GitHub Pages ignores this file's meaning).
-# Only the workers.dev copy must not be indexed. The rule is an absolute URL rule on the workers.dev host, so it never matches
-# https://hispania.dev (the public address, indexable) nor GitHub Pages (which ignores this file).
-https://spain-strategy-map-web.daniel-l-pez.workers.dev/*
-  X-Robots-Tag: noindex
