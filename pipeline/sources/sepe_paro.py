@@ -170,6 +170,12 @@ def years_to_fetch(offline: bool, cached: list[int], today: date | None = None) 
     return [y - 1, y]
 
 
+# A copy that does not read is downloaded again and never kept. Seen 20-12-2026 on GitHub's runner, through the
+# download relay: paro_2025.csv with a December row cut short and the title line spliced after it, at another place
+# each time, while the same file read fine downloaded from Spain.
+CHECK_TRIES = 3
+
+
 class SepeParo(Source):
     info = SourceInfo(
         id="sepe_paro",
@@ -191,7 +197,17 @@ class SepeParo(Source):
 
     def fetch(self, force=False):
         for y in years_to_fetch(self.offline, self._cached_years()):
-            self.download(URL.format(year=y), f"paro_{y}.csv", force=force, expect_binary=True)
+            name = f"paro_{y}.csv"
+            for n in range(1, CHECK_TRIES + 1):
+                path = self.download(URL.format(year=y), name, force=force or n > 1, expect_binary=True)
+                try:
+                    parse(read_rows(path))
+                    break
+                except ValueError as exc:
+                    self.discard(name)
+                    if n == CHECK_TRIES:
+                        raise
+                    print(f"      {name} does not read ({str(exc)[:160]}); downloading it again")
 
     def process(self):
         years = self._cached_years()[-2:]

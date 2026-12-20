@@ -115,6 +115,10 @@ class Worker(unittest.TestCase):
         self.assertRegex(TOML, r"(?m)^preview_urls = false$")
         self.assertNotIn("DESCARGA_TOKEN =", TOML)
 
+    def test_it_runs_next_to_the_official_servers(self):
+        # from the US edge the SEPE file arrived spliced; placed in Madrid it reads as from Spain
+        self.assertIn('[placement]\nregion = "gcp:europe-southwest1"', TOML)
+
 
 class Pipeline(unittest.TestCase):
     ENV = {"HISPANIA_RELAY_URL": "https://hispania.dev/api/descarga", "HISPANIA_RELAY_TOKEN": TOKEN}

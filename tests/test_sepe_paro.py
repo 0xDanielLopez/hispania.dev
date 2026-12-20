@@ -145,6 +145,46 @@ class MergedMunicipalities(unittest.TestCase):
         self.assertEqual(sp.MERGED["15902"], ("15026", "15063"))  # Cesuras + Oza dos Ríos
 
 
+class FetchCheck(unittest.TestCase):
+    """A downloaded copy that does not read is fetched again, and never kept."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        spliced = ROWS[2][:40] + TITLE  # a row cut short with the title line after it, as the runner got it
+        self.good = write_csv(self.tmp.name, "good.csv")
+        self.bad = write_csv(self.tmp.name, "bad.csv", rows=ROWS[:2] + [spliced] + ROWS[3:])
+
+    def run_fetch(self, *paths):
+        src = sp.SepeParo()
+        with mock.patch.object(sp, "years_to_fetch", return_value=[2025]), \
+                mock.patch.object(sp.SepeParo, "download", side_effect=list(paths)) as down, \
+                mock.patch.object(sp.SepeParo, "discard") as discard:
+            try:
+                src.fetch(force=False)
+                return down, discard, None
+            except ValueError as exc:
+                return down, discard, exc
+
+    def test_a_spliced_copy_is_downloaded_again(self):
+        down, discard, exc = self.run_fetch(self.bad, self.good)
+        self.assertIsNone(exc)
+        self.assertEqual([c.kwargs["force"] for c in down.call_args_list], [False, True])
+        discard.assert_called_once_with("paro_2025.csv")
+
+    def test_a_good_copy_is_downloaded_once(self):
+        down, discard, exc = self.run_fetch(self.good)
+        self.assertIsNone(exc)
+        self.assertEqual(down.call_count, 1)
+        discard.assert_not_called()
+
+    def test_a_copy_that_never_reads_fails_and_is_not_kept(self):
+        down, discard, exc = self.run_fetch(self.bad, self.bad, self.bad)
+        self.assertIn("cells", str(exc))
+        self.assertEqual(down.call_count, sp.CHECK_TRIES)
+        self.assertEqual(discard.call_count, sp.CHECK_TRIES)
+
+
 class YearsToFetch(unittest.TestCase):
     def test_online_picks_this_year_when_served(self):
         with mock.patch.object(sp, "year_served", return_value=True):

@@ -7,3 +7,8 @@ compatibility_date = "2026-12-01"
 workers_dev = false
 preview_urls = false
 routes = [{ pattern = "hispania.dev/api/descarga*", zone_name = "hispania.dev" }]  # the * also matches the ?url= query (an exact pattern does not); src/index.js answers 404 to any other path
+
+# Run next to the official servers (Madrid), as a download from Spain does, wherever the runner asks from: from
+# the US edge the SEPE file arrived spliced (20-12-2026).
+[placement]
+region = "gcp:europe-southwest1"
