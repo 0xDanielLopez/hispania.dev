@@ -179,7 +179,7 @@ def _download_with(
         **(extra or {}),
     }
     atomic_write_text(manifest_path(source_id), json.dumps(manifest, indent=2, sort_keys=True))
-    print(f"      {size / 1e6:.1f} MB")
+    print(f"      {size / 1e6:.1f} MB, sha256 {sha[:16]}")
     return dest
 
 

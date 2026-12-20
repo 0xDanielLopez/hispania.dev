@@ -79,7 +79,7 @@ def parse(rows):
     labels: dict[str, str] = {}
     for r in rows:
         if len(r) != len(HEADER):
-            raise ValueError(f"SEPE paro: row with {len(r)} cells, expected {len(HEADER)}")
+            raise ValueError(f"SEPE paro: row with {len(r)} cells, expected {len(HEADER)}: {';'.join(r)[:240]!r}")
         month, code = r[0].strip(), r[6].strip()
         if not MONTH_RE.match(month):
             raise ValueError(f"SEPE paro: bad month code {month!r}")
