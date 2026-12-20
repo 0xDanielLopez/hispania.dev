@@ -36,7 +36,16 @@ const signed = (n) => (n >= 0 ? '+' : '−') + NF0.format(Math.abs(n));
 
 /* ---------- data ---------- */
 let SER; // simple_series.json: undefined while it loads (after simple.json), null if it failed; the strip "Lo que ha cambiado" fills in when it arrives
-const changesCtx = () => ({ D, IND_BY, COL, SER, MORE, fmt, NF0, NF1, esc });
+// data/ficha/<pp>.json (pipeline/build/ficha.py: one per province, copied from simple.json and simple_series.json): enough for the head
+// and the strip of a card, so they paint before simple.json (about 1 MB compressed) arrives. A card that has its shard reads the strip
+// series from it while simple_series.json is on its way; any other card waits for simple_series.json as before.
+const SHARD = {};
+let bootFailed = false; // simple.json could not be loaded: the early paint must not cover that message
+const shardOf = (code) => { const s = code && SHARD[String(code).slice(0, 2)]; return s && s.idx[code] != null ? s : null; };
+const changesCtx = (code) => {
+  const s = (!D || SER == null) ? shardOf(code) : null; // also when simple_series.json failed: the shard holds the same series
+  return { D: D || (s && s.D), IND_BY, COL, SER: SER == null && s ? s.ser : SER, MORE, fmt, NF0, NF1, esc };
+};
 let MORE = {}; // simple_more.json: the panel-only detail blocks (poverty_more, ...); {} if it fails to load, the lines are then left out
 let D, ROWS, N, COL = {}, IND = [], IND_BY = {}, PROV = {}, CODES = [], IDX = {}, CENT, SW, SH, YEARS, LAST;
 const cache = { vals: {}, sorted: {}, breaks: {}, z: null };
@@ -446,8 +455,7 @@ function route() {
   const wl = document.getElementById('wordlink');
   if (wl) wl.setAttribute('href', 'mapa.html' + homeHash(h.m && IDX[h.m] != null ? h.m : null));
   const root = document.getElementById('app');
-  root.innerHTML = '';
-  window.scrollTo(0, 0);
+  if (!h.m || root.dataset.early !== h.m) { delete root.dataset.early; root.innerHTML = ''; window.scrollTo(0, 0); } // the early head stays (and so does the reader's scroll)
   if (h.m && IDX[h.m] != null) { document.title = ROWS[IDX[h.m]][1] + ' | hispania.dev'; current = showCard(root, h.m); return; }
   // No valid municipality: this page is only the municipality card, the map lives on the front page.
   const q = new URLSearchParams(location.search);
@@ -685,19 +693,29 @@ function changeHTML(row) {
     <p class="src">${esc(IND_BY.income.source.replace(/\d{4}\s*$/, YEARS[0] + ' a ' + YEARS[LAST]))}. Euros por persona al año.</p>`;
 }
 
-function showCard(root, code) {
-  const i0 = IDX[code], row = ROWS[i0], p = PROV[row[2]], name = row[1];
-  const sameProv = []; for (let i = 0; i < N; i++) if (ROWS[i][2] === row[2]) sameProv.push(i);
-  const sim = similarTo(code), SHOWN = leadKey ? [leadKey, ...MEASURES.filter((k) => k !== leadKey)] : MEASURES,
-    EXTRA = IND.filter((i) => !SHOWN.includes(i.key)).length;
-  root.innerHTML = `
+// The top of a card: back link, name, province and the strip. Built the same way from simple.json (showCard) or from the province
+// shard (earlyCard), so the early paint and the full card are the same HTML.
+function headHTML(code, row, p) {
+  const name = row[1];
+  return `
     <p class="back-wrap"><a class="back" href="mapa.html${homeHash(code)}">← Ver el mapa de España</a></p>
     <header class="card-head">
       <p class="eyebrow">Tu municipio</p>
       <h1 class="name">${esc(name)}</h1>
       <ul class="meta"><li>Provincia de ${esc(p ? p.name : '')}</li><li>${esc(p ? p.ccaa_name : '')}</li><li><b>${isNum(row[4]) ? NF0.format(row[4]) : NA}</b> habitantes <span class="muted">(2026)</span></li></ul>
     </header>
-    ${changesHTML(changesCtx(), code, row, name)}
+    ${changesHTML(changesCtx(code), code, row, name)}`;
+}
+
+function showCard(root, code) {
+  const i0 = IDX[code], row = ROWS[i0], p = PROV[row[2]], name = row[1];
+  const sameProv = []; for (let i = 0; i < N; i++) if (ROWS[i][2] === row[2]) sameProv.push(i);
+  const sim = similarTo(code), SHOWN = leadKey ? [leadKey, ...MEASURES.filter((k) => k !== leadKey)] : MEASURES,
+    EXTRA = IND.filter((i) => !SHOWN.includes(i.key)).length;
+  // the head and the strip were painted from the province shard (earlyCard): they stay as they are, the rest goes below them
+  const keep = root.dataset.early === code && !!root.querySelector('#changes-strip');
+  delete root.dataset.early;
+  const rest = `
     <section aria-labelledby="mh">
       <h2 class="h2" id="mh">Lo principal</h2>
       <div class="legend-strip" aria-label="Cómo leer las barras">
@@ -731,6 +749,8 @@ function showCard(root, code) {
       </section>
     </div>
     <p class="back-wrap"><a class="back" href="mapa.html${homeHash(code)}">← Ver el mapa de España</a></p>`;
+  if (keep) { root.querySelectorAll(':scope > p.loading').forEach((el) => el.remove()); root.insertAdjacentHTML('beforeend', rest); }
+  else root.innerHTML = headHTML(code, row, p) + rest;
   const $ = (id) => root.querySelector('#' + id);
   let dead = false;
   $('more').addEventListener('click', () => {
@@ -745,7 +765,7 @@ function showCard(root, code) {
   // the strip draws with the income series at once; the other four series fill in when simple_series.json arrives (no focus, scroll or open state is touched)
   const fillSeries = () => {
     const el = $('changes-strip'); if (dead || !el) return;
-    el.innerHTML = changesInner(changesCtx(), code, row, name); if (SER !== undefined) el.removeAttribute('aria-busy');
+    el.innerHTML = changesInner(changesCtx(code), code, row, name); if (SER !== undefined || shardOf(code)) el.removeAttribute('aria-busy');
   };
   // fills the MORE lines in place (the articles, scroll, focus and open/closed state stay as they are)
   const fillMore = () => {
@@ -832,9 +852,33 @@ function preRoute() {
   return true;
 }
 
+// Paints the head and the strip from the province shard when it comes before simple.json (the usual case: tens of kB against about
+// 1 MB; municipio.html preloads it from the hash); route() then keeps them and showCard adds the rest below. Without a shard, or if
+// simple.json came first, it does nothing and the card paints as before.
+function earlyCard(root) {
+  const h = parseHash();
+  if (!h.m || !/^\d{5}$/.test(h.m)) return;
+  const pp = h.m.slice(0, 2);
+  fetch(dataURL('../data/ficha/' + pp + '.json')).then((r) => (r.ok ? r.json() : null)).then((j) => {
+    if (!j || !Array.isArray(j.rows)) return;
+    j.idx = {}; j.rows.forEach((r, i) => (j.idx[r[0]] = i));
+    j.D = { meta: j.meta, series: j.series };
+    SHARD[pp] = j;
+    const code = parseHash().m;
+    if (D || bootFailed || code !== h.m || j.idx[code] == null) return; // simple.json came first (or failed: its message stays), or the reader went elsewhere
+    j.indicators.forEach((i) => (IND_BY[i.key] = i)); j.cols.forEach((c, i) => (COL[c] = i)); // the same entries prepare() sets
+    if (h.i && IND_BY[h.i]) state.key = h.i;
+    const row = j.rows[j.idx[code]];
+    root.innerHTML = headHTML(code, row, j.province) + '<p class="loading">Cargando el resto de la ficha…</p>';
+    root.dataset.early = code;
+    document.title = row[1] + ' | hispania.dev';
+  }).catch(() => {});
+}
+
 async function boot() {
   if (!preRoute()) return;
   const app = document.getElementById('app');
+  earlyCard(app);
   try {
     // both files at once: the card paints with simple.json; MORE completes its lines when it arrives (or leaves them out on error)
     const moreP = fetch(dataURL('../data/simple_more.json')).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
@@ -845,6 +889,7 @@ async function boot() {
     fetch(dataURL('../data/simple_series.json')).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((x) => { SER = x; if (current && current.fillSeries) current.fillSeries(); });
     moreP.then((m) => { MORE = m || {}; moreLoaded = true; if (current && current.fillMore) current.fillMore(); });
   } catch (err) {
+    bootFailed = true;
     app.innerHTML = '<p class="loading">No se han podido cargar los datos. Recarga la página.</p>';
     return;
   }

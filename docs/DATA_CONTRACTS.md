@@ -555,6 +555,27 @@ so the years are the Atlas years (2015-2024).
   Atlas 2024 today, but a Census value of 2026 may replace it), so the UI shows the series years and, at the right end, the
   snapshot with its own source, and names the source per year in the caption.
 
+### ficha/<pp>.json (first screen of the municipality page)
+One file per province (`ficha/01.json` ... `ficha/52.json`, by the first two digits of the INE code), builder `pipeline/build/ficha.py`
+(`uv run python -m pipeline build ficha`, after `simple` and `simple_series`). 3.8 MB in all; Sevilla 54 kB (18 kB compressed), the largest
+Burgos 163 kB (46 kB). Nothing is computed: every value is copied from `simple.json` and `simple_series.json`, so the card can paint its head
+and the strip "Lo que ha cambiado" before `simple.json` (about 1 MB compressed) arrives; `municipio.html` preloads the file of the
+province in the hash.
+
+```jsonc
+{
+  "meta": {...}, "indicators": [...], "cols": [...],          // as in simple.json
+  "province": {"code": "41", "name": "Sevilla", "ccaa_name": "Andalucía", ...},   // its entry of simple.json provinces
+  "rows": [["41091", "Sevilla", "41", "01", 686741, ...]],    // simple.json munis.rows of the province, same order and columns
+  "series": {"years": [2015, ...], "munis": {"41091": [...]}},            // simple.json series (income), only the province
+  "ser": {"keys": ["age_mean", ...], "years": [...], "munis": {"41091": [[...], ...]}}   // simple_series.json, only the province
+}
+```
+
+- The check (`ficha.check`): 52 files, each under 250 kB, and each equal to what `simple.json` and `simple_series.json` give now (a stale
+  file means: rebuild `ficha`). A test draws the strip from a shard and from the full files and asks for the same HTML.
+- The data version `d` of the page covers these files too (`ficha/41.json?v=<d>`); the preload in `municipio.html` carries the same `v`.
+
 ### infrastructure.json (eager)
 
 Tile improvements: roads and rail rasterised onto hex links (no polylines), plus ports and airports as sites. Built by
