@@ -7,6 +7,16 @@ import unittest
 from pathlib import Path
 
 WEB = Path(__file__).resolve().parent.parent / "web"
+MES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre",
+       "diciembre"]
+
+
+def _data_months() -> tuple[str, str]:
+    """The SEPE and Social Security months the data says (the weekly refresh moves them every month)."""
+    meta = json.loads((WEB / "data" / "simple.json").read_text(encoding="utf-8"))["meta"]
+    y, m = meta["unemployment_month"].split("-")
+    aff = json.loads((WEB / "data" / "simple_more.json").read_text(encoding="utf-8"))["affiliates_more"]
+    return f"{MES[int(m) - 1]} de {y}", f"{aff['month']} de {aff['year']}"
 MOD = WEB / "simple" / "cambios.js"
 JS = (WEB / "simple" / "simple.js").read_text(encoding="utf-8")
 HTML = (WEB / "municipio.html").read_text(encoding="utf-8")
@@ -56,14 +66,15 @@ class MunicipioChangesTest(unittest.TestCase):
         self.assertIn("2015", h)
         self.assertIn("2024", h)
         self.assertIn("INE, Atlas de renta", h)
-        self.assertIn("octubre de 2026", h)  # SEPE month, read from simple.json meta
+        self.assertIn(_data_months()[0], h)  # SEPE month, read from simple.json meta
+        self.assertRegex(_data_months()[0], r"^[a-z]+ de 20\d\d$")
         self.assertIn("1 de enero de 2025", h)  # DIRCE date, read from the indicator source
         self.assertIn("sin quitar la inflación", h)
 
     def test_dates_of_setelec_and_social_security_and_one_decimal_household(self):
         h = self.out["sevilla"]
         self.assertIn("<span>Transformación Digital, SETELECO (banda ancha)</span><b>junio de 2025</b>", h)
-        self.assertIn("<span>Seguridad Social, afiliados</span><b>octubre de 2026</b>", h)
+        self.assertIn(f"<span>Seguridad Social, afiliados</span><b>{_data_months()[1]}</b>", h)
         self.assertIn("<span>AEAT, IRPF por municipios</span><b>ejercicio 2024</b>", h)
         self.assertNotIn("AEAT", self.out["nomore"])
         self.assertNotIn("SETELECO", self.out["nomore"])  # simple_more.json not loaded yet: no date is invented

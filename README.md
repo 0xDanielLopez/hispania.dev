@@ -298,3 +298,28 @@ uv run python -m pipeline check                       # valida web/data (sale co
 uv run python -m pipeline all [--offline]             # fetch + process + build + check
 uv run python -m pipeline serve [--port 8765]         # sirve web/
 ```
+
+### Actualización semanal
+
+Las fuentes cuyos datos cambian en origen se actualizan solas: el workflow `.github/workflows/datos.yml` corre cada
+martes en GitHub Actions. `tools/fuentes_semanal.py` dice cuáles (`POLICY`: 9 cada semana, 9 cada mes, 4 cada
+trimestre) y por qué las demás no (`FUERA`: ediciones fijas, año escrito en el código, ficheros revisados a mano o
+datos de personas). Los embalses tienen su propio workflow (`embalses.yml`, lunes y jueves).
+
+El runner no tiene `data/`: copia de un bucket privado de Cloudflare R2 los ficheros intermedios, los manifiestos y
+las pocas descargas que necesita (`tools/datos_r2.py`; las claves van en secretos del repositorio). Antes de bajar
+nada comprueba que esa copia reconstruye exactamente lo publicado. Después baja, procesa solo lo que cambió,
+reconstruye lo que depende de ello y pasa `check`, una guarda (solo pueden cambiar `web/data` y `data/reference`) y
+todos los tests; sube al bucket lo nuevo y publica. Una fuente que falla se queda con sus datos anteriores y la
+ejecución acaba en rojo.
+
+Si trabajas con el pipeline en tu máquina, trae antes lo último del bucket y súbelo al terminar (con `R2_ACCOUNT_ID`,
+`R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` y `R2_BUCKET` en el entorno):
+
+```bash
+python tools/datos_r2.py bajar     # lo que publicó el workflow; no pisa descargas tuyas más nuevas
+python tools/datos_r2.py subir     # tus ficheros intermedios y descargas nuevas
+python tools/datos_r2.py estado    # qué copiaría cada uno
+```
+
+`pipeline build` se niega a construir si tus descargas son más antiguas que las que cita `web/data/sources.json`.

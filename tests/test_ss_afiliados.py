@@ -78,6 +78,31 @@ class Verify(unittest.TestCase):
         with self.assertRaises(ValueError):
             S.verify(d)
 
+    def test_a_national_row_a_few_workers_off_passes(self):
+        # the file of November 2026: 3 more in the national row than in its provinces
+        d = S.parse_rows(ROWS)
+        exact = d["nation"]["total"]
+        for gap in (3, -3, S.SLACK):
+            d["nation"]["total"] = exact + gap
+            S.verify(d)
+        d["nation"]["total"] = exact + S.SLACK + 1
+        with self.assertRaises(ValueError):
+            S.verify(d)
+
+    def test_a_provincial_row_a_few_workers_off_passes(self):
+        # the file of November 2026: Ceuta's provincial row is 1 fewer than its municipalities and undistributed
+        d = S.parse_rows(ROWS)
+        p = next(iter(d["provincial"]))
+        exact = d["provincial"][p]["total"]
+        d["provincial"][p]["total"] = exact - 1
+        d["nation"]["total"] -= 1
+        S.verify(d)
+        rows = [r for c, r in d["municipalities"].items() if c[:2] == p] + [d["undistributed"].get(p, {"total": 0})]
+        d["provincial"][p]["total"] = sum(r["total"] for r in rows) - S.SLACK - 1  # below what its rows hold
+        d["nation"]["total"] = sum(r["total"] for r in d["provincial"].values())
+        with self.assertRaises(ValueError):
+            S.verify(d)
+
 
 class Codes(unittest.TestCase):
     def test_merged_and_renamed_codes_become_the_ine_codes(self):

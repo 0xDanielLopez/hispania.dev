@@ -40,6 +40,10 @@ PROV_RE = re.compile(r"^(\d{2}) ")
 DATE_RE = re.compile(r"FECHA DE DATOS:\s*([A-ZÁÉÍÓÚ]+) DE (\d{4})", re.I)
 LINK_RE = re.compile(r'name="(Muni\w+)">\s*\w+</a>\s*([A-Za-zÁÉÍÓÚáéíóú]+) (\d{4})')
 MIN_MUNICIPALITIES = 8000
+# A monthly file may be a few workers off in its own sums: in the file of November 2026 the national row has 3 more
+# than its provinces (22,583,799 against 22,583,796) and Ceuta's provincial row 1 fewer than its municipalities plus
+# undistributed (26,954 against 26,955); October 2026 matched exactly. Municipal figures are not affected.
+SLACK = 10
 # The file still uses the pre-merger codes of two municipalities that merged (INE 15902 Oza-Cesuras, 36902 Cerdedo-Cotobade) and,
 # for two more, a code that is not the INE one (same name, found by name): the map uses the INE code.
 MERGED = {"15902": ("15026", "15063"), "36902": ("36011", "36012")}
@@ -119,7 +123,7 @@ def parse_rows(rows) -> dict:
 
 def verify(d: dict) -> None:
     """Internal consistency of one file; raises ValueError. A municipal total is the sum of the cells with a figure (exact when no
-    cell is hidden), the provincial rows add up to the national one, and the municipalities plus the undistributed rows never
+    cell is hidden), the provincial rows add up to the national one (give or take SLACK workers, also below), and the municipalities plus the undistributed rows never
     exceed their province (the difference is the hidden cells, at most 4 workers each)."""
     for code, r in d["municipalities"].items():
         s = sum(r[k] or 0 for k in KEYS)
@@ -129,13 +133,14 @@ def verify(d: dict) -> None:
         if not r["exact"] and s + hidden != r["total"]:  # each hidden cell holds at least 1 worker
             raise ValueError(f"affiliates {code}: lower bound {r['total']} is not the cells with a figure ({s}) plus 1 per hidden cell ({hidden})")
     nat = d["nation"]
-    if sum(r["total"] for r in d["provincial"].values()) != nat["total"]:
-        raise ValueError("affiliates: the provincial totals do not add up to the national one")
+    gap = nat["total"] - sum(r["total"] for r in d["provincial"].values())
+    if abs(gap) > SLACK:
+        raise ValueError(f"affiliates: the provincial totals miss the national one by {gap}")
     for p, pr in d["provincial"].items():
         rows = [r for c, r in d["municipalities"].items() if c[:2] == p] + ([d["undistributed"][p]] if p in d["undistributed"] else [])
         low = sum(r["total"] for r in rows)
         room = 3 * sum(1 for r in rows for k in KEYS if r[k] is None)  # a hidden cell counted 1 can hold up to 4
-        if not low <= pr["total"] <= low + room:
+        if not low - SLACK <= pr["total"] <= low + room + SLACK:
             raise ValueError(f"affiliates province {p}: municipalities and undistributed {low} (room {room}) against the provincial row {pr['total']}")
 
 

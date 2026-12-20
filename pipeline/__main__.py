@@ -149,6 +149,33 @@ def cmd_build(names, force=False, with_deps=False, builders=None):
         print(f"    done in {time.time() - t:.1f}s")
 
 
+def behind_published() -> list[str]:
+    """Raw files that web/data/sources.json cites with other bytes than this machine's copy, downloaded later than it:
+    the weekly workflow (.github/workflows/datos.yml) published newer data than data/raw holds here, and a build from
+    it would put the old figures back. `python tools/datos_r2.py bajar` brings the newer copy from the bucket."""
+    try:
+        published = json.loads((WEB_DATA / "sources.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    late = []
+    for entry in published if isinstance(published, list) else []:
+        sid = entry.get("id") or ""
+        local = fetch.read_manifest(sid) if sid else {}
+        for f in entry.get("files") or []:
+            mine = local.get(f.get("file"))
+            if mine and mine.get("sha256") != f.get("sha256") and (mine.get("retrieved") or "") < (f.get("retrieved") or ""):
+                late.append(f"{sid}/{f.get('file')}")
+    return late
+
+
+def refuse_if_behind(allow: bool) -> None:
+    late = [] if allow else behind_published()
+    if late:
+        sys.exit("data/raw here is older than what web/data/sources.json cites (the weekly workflow published newer data): "
+                 + ", ".join(late[:8]) + (" ..." if len(late) > 8 else "")
+                 + "\nrun `python tools/datos_r2.py bajar` first (or add --behind-ok to build anyway)")
+
+
 def cmd_check() -> int:
     from . import check
 
@@ -178,6 +205,7 @@ def main(argv=None):
     p.add_argument("--force", action="store_true", help="fetch: re-download even if cached; build: rebuild even if up to date")
     p.add_argument("--deps", action="store_true", help="build: also run upstream builders of the named ones")
     p.add_argument("--offline", action="store_true", help="use cached downloads only; never touch the network")
+    p.add_argument("--behind-ok", action="store_true", help="build: build even if data/raw is older than sources.json cites")
     p.add_argument("--port", type=int, default=8765)
     p.add_argument("--jobs", type=int, default=1, help="city: build N scopes in parallel processes")
     p.add_argument("--only", default="", help="city: comma-separated scope ids to build")
@@ -189,11 +217,13 @@ def main(argv=None):
     elif a.command == "process":
         cmd_process(a.names)
     elif a.command == "build":
+        refuse_if_behind(a.behind_ok)
         cmd_build(a.names, a.force, a.deps)
     elif a.command == "check":
         sys.exit(cmd_check())
     elif a.command == "all":
         cmd_fetch([], a.force)
+        refuse_if_behind(a.behind_ok)
         cmd_process([])
         cmd_build([], a.force)
         if cmd_check():  # WARNs are reported but don't fail the run; FAILs do
