@@ -21,6 +21,7 @@ const LIM_CR = 'Límites: Eurostat GISCO, © EuroGeographics para los límites a
 const CALLEJERO = 'Callejero: <a href="https://www.ign.es/" rel="noopener">IGN Base</a> (CC BY 4.0 scne.es)';
 // the three views (owner's choice 06-12): the clean photo, the photo with IGN Base streets and names, the grey street map
 const ORTO_DOWN = 'La ortofoto del IGN no responde ahora mismo. Los límites siguen aquí.';
+const GEO_DOWN = 'No se pudieron cargar los límites de los municipios. Vuelve a cargar la página.';
 const GRIS_DOWN = 'El callejero del IGN no responde ahora mismo. La foto sigue en «Foto».';
 const VIEWS = [['foto', 'Foto'], ['calles', 'Foto con calles'], ['gris', 'Callejero']];
 const GEO = new URL('../data/municipios_geo.json?v=1', import.meta.url).href;
@@ -72,25 +73,6 @@ function state(text) { const el = $('sat-state'); el.textContent = text || ''; e
 // The box to frame a municipality: its largest part plus the parts within 42 km of it (measured on the GISCO outlines):
 // Palma keeps Cabrera (36 to 41 km away); Melilla's Chafarinas (45 km), Castelló's Columbretes (55 km), Almería's Alborán
 // (98 km) and the islets GISCO files with Ceuta and Melilla (84 to 118 km) stay out of the frame.
-function bbox(geom) {
-  const polys = geom.type === 'Polygon' ? [geom.coordinates] : geom.coordinates;
-  const boxes = polys.map((poly) => {
-    let x0 = 180, y0 = 90, x1 = -180, y1 = -90;
-    for (const [x, y] of poly[0]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-    return [x0, y0, x1, y1];
-  });
-  const size = (b) => (b[2] - b[0]) * (b[3] - b[1]);
-  const main = boxes.reduce((a, b) => (size(b) > size(a) ? b : a));
-  const kx = 111 * Math.cos(((main[1] + main[3]) / 2) * Math.PI / 180), ky = 111;
-  const out = main.slice();
-  for (const b of boxes) {
-    const cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2;
-    const dx = Math.max(main[0] - cx, 0, cx - main[2]) * kx, dy = Math.max(main[1] - cy, 0, cy - main[3]) * ky;
-    if (Math.hypot(dx, dy) <= 42) { out[0] = Math.min(out[0], b[0]); out[1] = Math.min(out[1], b[1]); out[2] = Math.max(out[2], b[2]); out[3] = Math.max(out[3], b[3]); }
-  }
-  return [[out[0], out[1]], [out[2], out[3]]];
-}
-
 function theme() {
   return { line: css('--sat-line', 'rgba(255,255,255,.78)'), cas: css('--sat-case', 'rgba(10,14,16,.55)'), sel: css('--sat-sel', '#ffd84d'),
     selCase: css('--sat-sel-case', 'rgba(10,14,16,.85)') };
@@ -258,6 +240,7 @@ async function main() {
     if (ev && ev.sourceId === 'gris') { if (++S.grisErr === 12 && S.base === 'gris') state(GRIS_DOWN); return; }
     if (ev && ev.sourceId === 'orto') { if (++S.tileErr === 12) state(ORTO_DOWN); return; }
     if (ev && typeof ev.sourceId === 'string' && ev.sourceId.startsWith('thm-')) { thmErr(ev); return; }
+    if (ev && ev.sourceId === 'm') { state(GEO_DOWN); return; } // the worker could not load the outlines
     if (!S.ready) state('No se pudo pintar el mapa.');
   });
   map.on('sourcedata', (ev) => { if (ev.sourceId === 'gris' && ev.tile) S.grisErr = 0; }); // count failures in a row, not since the page opened
@@ -265,16 +248,18 @@ async function main() {
   const loaded = new Promise((r) => map.once('load', r));
   // the counts of the Capas rows: web/data/capas.json, the one source of truth (no count is printed if it fails)
   const capas = fetch(DATA('capas.json')).then((r) => (r.ok ? r.json() : Promise.reject(r.status))).then((j) => { for (const k of Object.keys(LAY)) LAY[k].n = (j.layers && j.layers[k] && j.layers[k].count) ?? null; }).catch(() => null);
-  const [geo, names] = await Promise.all([
-    fetch(GEO).then((r) => (r.ok ? r.json() : Promise.reject(r.status))),
+  // the outlines (municipios_geo.json, 5 MB) go to MapLibre by URL: its worker downloads and parses them, never the page's main
+  // thread; the page only needs the box of each municipality, computed by the pipeline (satelite/cajas.json, pipeline/build/satelite_cajas.py)
+  const [cajas, names] = await Promise.all([
+    fetch(SAT('cajas.json')).then((r) => (r.ok ? r.json() : Promise.reject(r.status))),
     fetch(NAMES).then((r) => (r.ok ? r.json() : Promise.reject(r.status))).catch(() => null),
     loaded,
     capas,
   ]).catch(() => [null, null]);
-  if (!geo) { state('No se pudieron cargar los límites de los municipios. Vuelve a cargar la página.'); return; }
+  if (!cajas || !cajas.cajas) { state(GEO_DOWN); return; }
   if (names) { S.prov = names.provinces || {}; for (const r of names.rows) S.rows.set(String(r[0]), r); }
-  for (const f of geo.features) S.boxes.set(f.properties.c, bbox(f.geometry));
-  map.getSource('m').setData(geo);
+  for (const [c, b] of Object.entries(cajas.cajas)) S.boxes.set(c, [[b[0], b[1]], [b[2], b[3]]]);
+  map.getSource('m').setData(GEO);
   S.ready = true; state('');
   map.on('mousemove', onMove);
   map.on('mouseout', () => { $('sat-tip').hidden = true; S.hover = null; map.setFilter('m-hover', ['==', ['id'], -1]); });

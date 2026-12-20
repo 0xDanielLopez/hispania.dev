@@ -116,7 +116,7 @@ class SateliteCapasTest(unittest.TestCase):
         self.assertNotIn('class="mq"', HTML)
         self.assertNotIn("mq/", HTML)
         self.assertIn('href="satelite/satelite.css?v=4"', HTML)
-        self.assertIn('src="satelite/satelite.js?v=5"', HTML)
+        self.assertIn('src="satelite/satelite.js?v=6"', HTML)
         self.assertRegex(HTML, r'<html lang="es">')
 
     def test_no_leftovers_and_no_em_dash(self):

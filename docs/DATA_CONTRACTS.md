@@ -2233,3 +2233,17 @@ The three figures that the municipality card of the satellite map shows (populat
 
 - One entry per municipality of `simple.json` (8,132 today); a figure `simple.json` does not have is `null` (80 municipalities have no income, 1 has no population), never 0 or invented.
 - **Checks** (`satelite_puntos.check_cifras`, FAIL level): the three years, a source text per figure, as many entries as `simple.json` rows, 5-digit keys, each value a triple of numbers >= 0 or null, no em dash.
+
+### satelite/cajas.json
+The box the satellite page flies to for each municipality, builder `pipeline/build/satelite_cajas.py` (`uv run python -m pipeline build satelite_cajas`,
+after `municipios_geo`). 336 kB (120 kB compressed). The page no longer downloads `municipios_geo.json` on its main thread: MapLibre's worker
+fetches it by URL (`setData(url)`), and the page reads only these boxes.
+
+```jsonc
+{"cajas": {"41091": [-6.0328, 37.3004, -5.8184, 37.4527]}}   // INE code -> [lon min, lat min, lon max, lat max]
+```
+
+- The rule is the one the page used before (same 4-decimal coordinates): the box of the largest part of the municipality (by box area), widened
+  to every other part whose centre is within 42 km of it, so a far exclave or island does not zoom the view out. Checked equal for the 8,132
+  municipalities against the old browser function on 20-12-2026.
+- The check (`satelite_cajas.check`): every box inside Spain and not empty, and the file equal to the boxes of `municipios_geo.json` now.
