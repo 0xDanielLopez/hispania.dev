@@ -88,6 +88,35 @@ class ChangedFiles(unittest.TestCase):
         self.assertEqual(semanal.changed_files({}, {"a.csv": {"sha256": "1"}}), ["a.csv"])
 
 
+class HeadCheck(unittest.TestCase):
+    M = {"a.csv": {"url": "https://www.ine.es/a.csv", "retrieved": "2026-11-27T12:37:55+00:00", "sha256": "1"},
+         "b.csv": {"url": "https://www.ine.es/b.csv", "retrieved": "2026-11-27T12:40:52+00:00", "sha256": "2"}}
+
+    @staticmethod
+    def at(**dates):
+        return lambda url: dates.get(url.rsplit("/", 1)[1].split(".")[0])
+
+    def test_older_copies_on_the_server_skip_the_download(self):
+        old = dt.datetime(2026, 11, 24, 10, 0, 9, tzinfo=dt.timezone.utc)
+        self.assertTrue(semanal.server_unchanged(self.M, self.at(a=old, b=old)))
+
+    def test_anything_newer_or_unknown_downloads(self):
+        old = dt.datetime(2026, 11, 24, tzinfo=dt.timezone.utc)
+        new = dt.datetime(2026, 12, 1, tzinfo=dt.timezone.utc)
+        self.assertFalse(semanal.server_unchanged(self.M, self.at(a=old, b=new)))
+        self.assertFalse(semanal.server_unchanged(self.M, self.at(a=old)))  # no Last-Modified, or HEAD failed
+        self.assertFalse(semanal.server_unchanged({}, self.at()))
+        self.assertFalse(semanal.server_unchanged({"a.csv": {"url": "u"}}, self.at(u=old)))
+
+    def test_only_fixed_lists_of_ine_tables(self):
+        for sid in semanal.HEAD_CHECK:
+            self.assertEqual(semanal.POLICY[sid][0], "forzar", sid)
+            manifest = ROOT / "data" / "raw" / sid / "manifest.json"
+            if manifest.exists():
+                for entry in json.loads(manifest.read_text()).values():
+                    self.assertTrue(entry["url"].startswith("https://www.ine.es/jaxiT3/files/t/"), sid)
+
+
 class Recovery(unittest.TestCase):
     PUB = [{"id": "sepe_paro", "files": [{"file": "p.csv", "sha256": "old", "retrieved": "2026-12-01"}]},
            {"id": "ine", "files": [{"file": "x.csv", "sha256": "9", "retrieved": "2026-01-01"}]}]

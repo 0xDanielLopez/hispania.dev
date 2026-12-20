@@ -52,7 +52,7 @@ RAW = ROOT / "data" / "raw"
 REPORT = ROOT / "out" / "fuentes_semanal.json"  # out/ is git-ignored
 SITE = "https://hispania.dev/"
 PUBLISHED = ("web/data/", "data/reference/")
-FETCH_TIMEOUT = 45 * 60  # seconds per source
+FETCH_TIMEOUT = 90 * 60  # seconds per source: 2.6 GB of INE tables at ~1 MB/s from a GitHub runner take ~48 min
 PROCESS_TIMEOUT = 60 * 60
 MAX_SHRINK = 0.30
 SMALL = 2_000  # bytes: a file this small may shrink freely
@@ -167,6 +167,38 @@ def _read(path: Path) -> dict:
         return {}
 
 
+# Sources made of a fixed list of big INE tables (3.9 GB in all): a HEAD per file says whether the server has a newer
+# copy than the one downloaded (INE sends Last-Modified, checked 20-12-2026), so an unchanged quarter costs 9 requests
+# and not an hour of downloads. Only for these: a source whose list of files grows (a new year) needs its fetch.
+HEAD_CHECK = frozenset({"ine", "ine_age", "ine_migration"})
+
+
+def _last_modified(url: str) -> dt.datetime | None:
+    from email.utils import parsedate_to_datetime
+    from pipeline.core import fetch
+    try:
+        with urllib.request.urlopen(fetch._request(url, "HEAD"), timeout=60) as r:
+            value = r.headers.get("Last-Modified")
+        return parsedate_to_datetime(value) if value else None
+    except (OSError, ValueError, TypeError):
+        return None
+
+
+def server_unchanged(manifest: dict, last_modified=_last_modified) -> bool:
+    """True when every file of the manifest answers with a Last-Modified no later than its download."""
+    if not manifest:
+        return False
+    for entry in manifest.values():
+        try:
+            got = dt.datetime.fromisoformat(entry["retrieved"])
+        except (KeyError, TypeError, ValueError):
+            return False
+        changed = last_modified(entry.get("url", ""))
+        if changed is None or got.tzinfo is None or changed > got:
+            return False
+    return True
+
+
 def _pipeline(*args: str, timeout: int | None = None) -> subprocess.CompletedProcess:
     cmd = [sys.executable, "-m", "pipeline", *args]
     print("$ " + " ".join(cmd[1:]), flush=True)
@@ -244,6 +276,11 @@ def refrescar(sources: list[str]) -> dict:
         path = _manifest(sid)
         saved[sid] = path.read_bytes() if path.exists() else None
         before = _read(path)
+        if mode == "forzar" and sid in HEAD_CHECK and server_unchanged(before):
+            report["unchanged"].append(sid)
+            saved.pop(sid)
+            save()
+            continue
         args = ["fetch", sid] + (["--force"] if mode == "forzar" else [])
         try:
             ok = _pipeline(*args, timeout=FETCH_TIMEOUT).returncode == 0

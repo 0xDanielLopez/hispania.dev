@@ -30,7 +30,7 @@ jobs:
   refresh:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 300  # a quarter with new INE tables: ~2 h of downloads
     permissions:
       contents: write
       actions: write
