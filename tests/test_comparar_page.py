@@ -44,7 +44,9 @@ class CompararPageTest(unittest.TestCase):
         d = _d(MAPA, "home/home.js")
         self.assertIsNotNone(_d(HTML, "comparar/comparar.js"))
         self.assertEqual(d, _d(HTML, "comparar/comparar.js"))
-        self.assertIn('<link rel="preload" href="data/simple.json?v=%s" as="fetch" crossorigin>' % d, HTML)
+        # simple.json (1 MB) is NOT preloaded: the page paints its head first and requests it after that paint (PageSpeed mobile LCP 7.4-10 s while it waited)
+        self.assertNotIn('rel="preload" href="data/simple.json', HTML)
+        self.assertRegex(JS, r"skeleton\(\);\s*await afterPaint\(\);")
         self.assertIn("searchParams.set('v', DATA_V)", JS)
 
     def test_hash_state_uses_the_map_keys(self):

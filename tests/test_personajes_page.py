@@ -63,7 +63,9 @@ class PersonajesPageTest(unittest.TestCase):
         d = _d(MAPA, "home/home.js")
         self.assertIsNotNone(_d(HTML, "personajes/personajes.js"))
         self.assertEqual(d, _d(HTML, "personajes/personajes.js"))
-        self.assertIn('<link rel="preload" href="data/simple.json?v=%s" as="fetch" crossorigin>' % d, HTML)
+        # simple.json (1 MB) is NOT preloaded: the page paints its head first and requests it after that paint (PageSpeed mobile LCP 7.4-10 s while it waited)
+        self.assertNotIn('rel="preload" href="data/simple.json', HTML)
+        self.assertRegex(JS, r"skeleton\(\);\s*await afterPaint\(\);")
 
     def test_data_loaded_with_version_and_error_message(self):
         self.assertIn("searchParams.set('v', DATA_V)", JS)

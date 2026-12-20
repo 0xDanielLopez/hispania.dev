@@ -179,11 +179,22 @@ function mapView(o) {
 }
 
 // ---- page
+// First paint without the data: the head of the page and the title of the map block, the markup page() writes, with the figures to come.
+// simple.json is 1 MB; while the page waited for it to paint anything, PageSpeed mobile counted it in the LCP. page() writes it all again.
+const HEAD = (y0, y1) => `<a class="back" href="./">Volver a España</a><p class="eyebrow">Informe de España</p><h1 id="h-terr">Terrorismo</h1>
+<p class="lede ta-lead">Personas fallecidas por terrorismo en el listado del Ministerio del Interior, municipio a municipio y año a año, de ${y0} a ${y1}. Se cuentan personas, no atentados, y la fuente no identifica la autoría.</p>`;
+const KPI_L = ['Personas fallecidas', 'En España', 'En el extranjero', 'Municipios con víctimas'];
+const MAP_H = () => bh('1 · Mapa', 'Personas fallecidas por municipio del atentado', 'h-m');
+function skeleton() {
+  $('app').innerHTML = `<section class="band" aria-labelledby="h-terr"><div class="wrap">${HEAD('\u2007\u2007\u2007\u2007', '\u2007\u2007\u2007\u2007')}
+<ul class="kpis" aria-busy="true">${KPI_L.map((l) => kpi(l, '…', '\u00a0')).join('')}</ul></div></section>
+<section class="blk" id="mapa" aria-labelledby="h-m"><div class="wrap">${MAP_H()}<p class="loading">Cargando los datos de terrorismo…</p></div></section>`;
+}
+
 function page() {
-  const nav = `<section class="band" aria-labelledby="h-terr"><div class="wrap"><a class="back" href="./">Volver a España</a><p class="eyebrow">Informe de España</p><h1 id="h-terr">Terrorismo</h1>
-<p class="lede ta-lead">Personas fallecidas por terrorismo en el listado del Ministerio del Interior, municipio a municipio y año a año, de ${TM.first_year} a ${TM.last_year}. Se cuentan personas, no atentados, y la fuente no identifica la autoría.</p>
+  const nav = `<section class="band" aria-labelledby="h-terr"><div class="wrap">${HEAD(TM.first_year, TM.last_year)}
 <ul class="kpis">${kpi('Personas fallecidas', grp(TM.total), 'Todas las autorías, listado de ' + dateEs(TM.fecha_documento)) + kpi('En España', grp(TM.en_espana), 'Municipio del lugar del atentado') + kpi('En el extranjero', grp(TM.extranjero), 'Fuera de España') + kpi('Municipios con víctimas', grp(SPAIN.n), grp(SPAIN.n - SPAIN.nlo) + ' con 5 o más y ' + grp(SPAIN.nlo) + ' con 1-4')}</ul></div></section>`;
-  $('app').innerHTML = nav + `<section class="blk" id="mapa" aria-labelledby="h-m"><div class="wrap">${bh('1 · Mapa', 'Personas fallecidas por municipio del atentado', 'h-m')}
+  $('app').innerHTML = nav + `<section class="blk" id="mapa" aria-labelledby="h-m"><div class="wrap">${MAP_H()}
 <div class="mapgrid"><div class="mapbox" id="mapbox"><div class="legend wrap2">${circLegend()}</div></div>
 <aside class="card" id="card" aria-live="polite"></aside></div>
 <p class="mapnote">El área del círculo es proporcional al número de personas fallecidas; los círculos con borde discontinuo son municipios con 1-4.</p>
@@ -255,7 +266,11 @@ document.addEventListener('click', (e) => {
   t.focus({ preventScroll: true });
 });
 
+// simple.json is requested once the skeleton has painted (as the home page does): preloaded in parallel, its 1 MB counted in the LCP of the phone.
+const afterPaint = () => new Promise((ok) => (document.hidden ? ok() : requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(ok, 0))))); // a background tab paints nothing: do not wait there
 async function start() {
+  skeleton();
+  await afterPaint();
   let SI, TT, INF;
   try { [SI, TT, INF] = await Promise.all([getJSON('../data/simple.json'), getJSON('../data/terrorismo.json'), getJSON('../data/informe.json')]); }
   catch (e) { $('app').innerHTML = `<p class="wrap errmsg" role="alert">No se han podido cargar los datos de terrorismo (${esc(e.message)}). Recarga la página o vuelve a <a href="./">España</a>.</p>`; return; }

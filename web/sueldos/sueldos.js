@@ -79,14 +79,25 @@ function prepare() {
 }
 const cls = (v) => v === 0 ? 0 : v <= BRK[1] ? 1 : v <= BRK[2] ? 2 : v <= BRK[3] ? 3 : 4;
 
+// First paint without the data: the head of the page and the title of the map block, the markup page() writes, with the figures to come.
+// simple.json is 1 MB; while the page waited for it to paint anything, PageSpeed mobile counted it in the LCP (7.5 s). page() writes it all again.
+const HEAD = `<a class="back" href="./">Volver a España</a><p class="eyebrow">Informe de España</p><h1 id="h-sueldos">Sueldos públicos</h1>
+<p class="lede">Cuánto cobra el alcalde de cada municipio y, debajo, lo que fija el Estado para el resto de puestos. Euros brutos al año; cada cifra con su fuente y su año.</p>`;
+const KPI_L = ['Alcalde, mediana', 'Alcalde, el más alto', 'Alcaldes con 0 € percibidos', 'Presidente del Gobierno', 'Salario medio, administración pública'];
+const MAP_H = () => bh('1 · Mapa', 'Lo que cobra el alcalde en cada municipio', 'h-m', srcLine(['ispa']));
+function skeleton() {
+  $('app').innerHTML = `<section class="band" aria-labelledby="h-sueldos"><div class="wrap">${HEAD}
+<ul class="kpis" aria-busy="true">${KPI_L.map((l) => kpi(l, '…', '\u00a0')).join('')}</ul></div></section>
+<section class="blk" id="mapa" aria-labelledby="h-m"><div class="wrap">${MAP_H()}<p class="loading">Cargando los sueldos…</p></div></section>`;
+}
+
 function page() {
   const SS = G.salario_sector.filas, gov = G.gobierno.filas, dd = AL.por_dedicacion;
   const mt = ccaaByCargo(), pe = ext(mt.get('Presidente')), mos = G.policia.filas.filter((f) => f.cuerpo.startsWith('Mossos'));
   const mosMo = mos.filter((f) => /^Mosso/.test(f.cargo)).map((f) => f.importe);
-  $('app').innerHTML = `<section class="band" aria-labelledby="h-sueldos"><div class="wrap"><a class="back" href="./">Volver a España</a><p class="eyebrow">Informe de España</p><h1 id="h-sueldos">Sueldos públicos</h1>
-<p class="lede">Cuánto cobra el alcalde de cada municipio y, debajo, lo que fija el Estado para el resto de puestos. Euros brutos al año; cada cifra con su fuente y su año.</p>
+  $('app').innerHTML = `<section class="band" aria-labelledby="h-sueldos"><div class="wrap">${HEAD}
 <ul class="kpis">${kpi('Alcalde, mediana', eur(AL.mediana), grp(AL.n_con_dato) + ' ayuntamientos con dato, 2024') + kpi('Alcalde, el más alto', eur(AL.maximo), topN[0][1] + ', 2024') + kpi('Alcaldes con 0 € percibidos', grp(nz), 'de ' + grp(AL.n_con_dato) + ' con dato') + kpi('Presidente del Gobierno', eur(gov[0].importe), 'Bruto anual, 2026') + kpi('Salario medio, administración pública', eur(SS[1].importe), 'Todos los sectores: ' + eur(SS[0].importe) + ', 2024')}</ul></div></section>
-<section class="blk" id="mapa" aria-labelledby="h-m"><div class="wrap">${bh('1 · Mapa', 'Lo que cobra el alcalde en cada municipio', 'h-m', srcLine(['ispa']))}
+<section class="blk" id="mapa" aria-labelledby="h-m"><div class="wrap">${MAP_H()}
 <div class="chips" id="chips" role="group" aria-label="Dedicación"><button class="chip" aria-pressed="true" data-f="">Todos (${grp(AL.n_con_dato)})</button><button class="chip" aria-pressed="false" data-f="e">Exclusiva (${grp(dd.exclusiva)})</button><button class="chip" aria-pressed="false" data-f="p">Parcial (${grp(dd.parcial)})</button><button class="chip" aria-pressed="false" data-f="s">Sin dedicación (${grp(dd['sin dedicación'])})</button></div>
 <div class="mapgrid"><div class="mapbox" id="mapbox"><div id="map1" class="svgwrap"><canvas id="cv" role="img" aria-label="Mapa de los municipios de España coloreado por el sueldo del alcalde"></canvas></div><div class="legend" id="legend1"></div><div class="tip" id="tip" hidden></div></div>
 <aside class="card" id="card" aria-live="polite"></aside></div>
@@ -172,7 +183,11 @@ function wire() {
   addEventListener('hashchange', onNav);
 }
 
+// simple.json is requested once the skeleton has painted (as the home page does): preloaded in parallel, its 1 MB counted in the LCP of the phone.
+const afterPaint = () => new Promise((ok) => (document.hidden ? ok() : requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(ok, 0))))); // a background tab paints nothing: do not wait there
 async function start() {
+  skeleton();
+  await afterPaint();
   try { [SI, S] = await Promise.all([getJSON('../data/simple.json'), getJSON('../data/sueldos.json')]); }
   catch (e) { $('app').innerHTML = `<p class="wrap errmsg" role="alert">No se han podido cargar los datos de sueldos (${esc(e.message)}). Recarga la página o vuelve a <a href="./">España</a>.</p>`; return; }
   try {

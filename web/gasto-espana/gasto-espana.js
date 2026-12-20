@@ -93,9 +93,17 @@ function ficha(c) {
 <div style="margin-top:10px">${bul(GUARD)}</div>${c === DEF_MUNI ? '<a class="sev" href="gasto.html">Ver el detalle de Sevilla: programas, capítulos y años</a>' : ''}`;
 }
 
+// First paint without the data: the head of the page, the markup page() writes, with the year to come (figure spaces: the width of the digits).
+// simple.json is 1 MB; while the page waited for it to paint anything, PageSpeed mobile counted it in the LCP. page() writes it all again.
+const head = (year) => `<a class="back" href="./">Volver a España</a><p class="eyebrow">Informe de España</p><h1 id="h-gasto-es">En qué gastan los ayuntamientos</h1><p class="lede">Reparto del gasto no financiero de ${year} por política de gasto. Elige una política, mira el mapa y pulsa un municipio para ver su reparto completo.</p>`;
+function skeleton() {
+  $('app').innerHTML = `<section class="band" aria-labelledby="h-gasto-es"><div class="wrap">${head('\u2007\u2007\u2007\u2007')}</div></section>
+<p class="wrap loading">Cargando el gasto…</p>`;
+}
+
 function page() {
   const opts = [...new Set(POLCODES.map(areaOfPol))].map((a) => `<optgroup label="${esc(sent(NAMES[a] || a))}">${POLCODES.filter((k) => areaOfPol(k) === a).map((k) => `<option value="${k}">${esc(polName(k))}</option>`).join('')}</optgroup>`).join('');
-  $('app').innerHTML = `<section class="band" aria-labelledby="h-gasto-es"><div class="wrap"><a class="back" href="./">Volver a España</a><p class="eyebrow">Informe de España</p><h1 id="h-gasto-es">En qué gastan los ayuntamientos</h1><p class="lede">Reparto del gasto no financiero de ${M.year} por política de gasto. Elige una política, mira el mapa y pulsa un municipio para ver su reparto completo.</p></div></section>
+  $('app').innerHTML = `<section class="band" aria-labelledby="h-gasto-es"><div class="wrap">${head(M.year)}</div></section>
 <section class="wrap lay" id="mapa" aria-label="Mapa del gasto por política">
 <div class="ctl">
  <div class="card"><label class="fld"><span>Política de gasto en el mapa</span><select id="pol">${opts}</select></label>
@@ -232,7 +240,11 @@ function wire() {
   addEventListener('hashchange', onNav);
 }
 
+// simple.json is requested once the skeleton has painted (as the home page does): preloaded in parallel, its 1 MB counted in the LCP of the phone.
+const afterPaint = () => new Promise((ok) => (document.hidden ? ok() : requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(ok, 0))))); // a background tab paints nothing: do not wait there
 async function start() {
+  skeleton();
+  await afterPaint();
   try { [SI, GM] = await Promise.all([getJSON('../data/simple.json'), getJSON('../data/gasto_municipios.json')]); }
   catch (e) { $('app').innerHTML = `<p class="wrap errmsg" role="alert">No se han podido cargar los datos del gasto (${esc(e.message)}). Recarga la página o vuelve a <a href="./">España</a>.</p>`; return; }
   try {

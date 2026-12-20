@@ -146,6 +146,18 @@ function nucBody() {
   return `<div class="tw"><table class="stab nq-tab"><thead><tr><th>Central</th><th>Municipio</th><th>Estado</th><th class="num">Reactores en funcionamiento</th><th class="num">Potencia neta en funcionamiento</th><th class="num">Habitantes hasta 10 km</th><th class="num">De 10 a 30 km</th></tr></thead><tbody>${rows}</tbody></table></div>${almacenHTML()}`;
 }
 
+// First paint without the data: the head of the page and the title of the map block, the markup page() writes, with the figures to come.
+// simple.json is 1 MB; while the page waited for it to paint anything, PageSpeed mobile counted it in the LCP. page() writes it all again.
+const HEAD = `<a class="back" href="./">Volver a España</a><p class="eyebrow">Informe de España</p><h1 id="h-servicios">Servicios</h1>
+<p class="lede">Dónde están los hospitales con internamiento y cuántas camas tienen, y dónde están las centrales nucleares con sus zonas de 10 y 30 km. Cada hospital se dibuja en el centro de su municipio.</p>`;
+const KPI_L = ['Hospitales', 'Camas', 'Camas por 1.000 habitantes', 'Camas en hospitales públicos', 'Centrales nucleares'];
+const MAP_H = () => bh('1 · Mapa', 'Hospitales y centrales nucleares', 'h-m', srcLine(['hosp', 'nuc', 'pop']));
+function skeleton() {
+  $('app').innerHTML = `<section class="band" aria-labelledby="h-servicios"><div class="wrap">${HEAD}
+<ul class="kpis" aria-busy="true">${KPI_L.map((l) => kpi(l, '…', '\u00a0')).join('')}</ul></div></section>
+<section class="blk" id="mapa" aria-labelledby="h-m"><div class="wrap">${MAP_H()}<p class="loading">Cargando los servicios…</p></div></section>`;
+}
+
 function page() {
   const byTit = (d) => { const l = HOSP.filter((h) => h.d === d); return { n: l.length, b: sumB(l) }; };
   const pubT = byTit('pu'), prT = byTit('pr'), otT = byTit('ot'), per1000 = TOT.beds / TOT.pop * 1000;
@@ -154,10 +166,9 @@ function page() {
   const ccTop = cc.reduce((a, c) => (c.per1000 > a.per1000 ? c : a)), ccMin = cc.reduce((a, c) => (c.per1000 < a.per1000 ? c : a));
   const funOpts = '<option value="">Todas las funciones (' + grp(HOSP.length) + ')</option>' + FUN_ORDER.map((f) => `<option value="${f}">${esc(FUN_SHORT[f])} (${grp(HOSP.filter((h) => h.f === f).length)})</option>`).join('');
   const funStat = (f) => { const l = HOSP.filter((h) => h.f === f); return { n: l.length, b: sumB(l) }; };
-  $('app').innerHTML = `<section class="band" aria-labelledby="h-servicios"><div class="wrap"><a class="back" href="./">Volver a España</a><p class="eyebrow">Informe de España</p><h1 id="h-servicios">Servicios</h1>
-<p class="lede">Dónde están los hospitales con internamiento y cuántas camas tienen, y dónde están las centrales nucleares con sus zonas de 10 y 30 km. Cada hospital se dibuja en el centro de su municipio.</p>
+  $('app').innerHTML = `<section class="band" aria-labelledby="h-servicios"><div class="wrap">${HEAD}
 <ul class="kpis">${kpi('Hospitales', grp(HOSP.length), 'en ' + grp(nMun) + ' municipios') + kpi('Camas', grp(TOT.beds), 'todos los hospitales del catálogo') + kpi('Camas por 1.000 habitantes', dec(per1000, 2), 'media de España; de ' + dec(ccMin.per1000, 2) + ' (' + ccMin.name + ') a ' + dec(ccTop.per1000, 2) + ' (' + ccTop.name + ')') + kpi('Camas en hospitales públicos', pct(pubT.b / TOT.beds * 100), grp(pubT.n) + ' de ' + grp(HOSP.length) + ' hospitales son públicos') + kpi('Centrales nucleares', grp(nCentral), 'en funcionamiento o desmantelamiento, y un almacén de residuos')}</ul></div></section>
-<section class="blk" id="mapa" aria-labelledby="h-m"><div class="wrap">${bh('1 · Mapa', 'Hospitales y centrales nucleares', 'h-m', srcLine(['hosp', 'nuc', 'pop']))}
+<section class="blk" id="mapa" aria-labelledby="h-m"><div class="wrap">${MAP_H()}
 <div class="mapctl"><div class="chips" id="chips" role="group" aria-label="Qué mostrar"><button class="chip" aria-pressed="false" data-s="h">Hospitales</button><button class="chip" aria-pressed="false" data-s="n">Centrales nucleares</button><button class="chip" aria-pressed="true" data-s="a">Ambos</button></div>
 <label class="fsel">Función<select id="fun" aria-label="Filtrar hospitales por función">${funOpts}</select></label></div>
 <div class="mapgrid"><div class="mapbox" id="mapbox"><div id="map1" class="svgwrap"><canvas id="cv" role="img" aria-label="Mapa de España con hospitales y centrales nucleares"></canvas></div><div class="legend" id="legend1"></div><div class="tip" id="tip" hidden></div></div>
@@ -299,7 +310,11 @@ function wire() {
   addEventListener('hashchange', onNav);
 }
 
+// simple.json is requested once the skeleton has painted (as the home page does): preloaded in parallel, its 1 MB counted in the LCP of the phone.
+const afterPaint = () => new Promise((ok) => (document.hidden ? ok() : requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(ok, 0))))); // a background tab paints nothing: do not wait there
 async function start() {
+  skeleton();
+  await afterPaint();
   try { [SI, HO, NU] = await Promise.all([getJSON('../data/simple.json'), getJSON('../data/hospitales.json'), getJSON('../data/nucleares.json')]); }
   catch (e) { $('app').innerHTML = `<p class="wrap errmsg" role="alert">No se han podido cargar los datos de servicios (${esc(e.message)}). Recarga la página o vuelve a <a href="./">España</a>.</p>`; return; }
   try {

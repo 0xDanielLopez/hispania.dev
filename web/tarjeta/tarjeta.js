@@ -147,10 +147,19 @@ const kpi = (l, v, s) => `<li><span class="k-l">${esc(l)}</span><span class="k-v
 const bh = (num, title, id, src) => `<div class="bh"><div><p class="eyebrow">${num}</p><h2 id="${id}">${esc(title)}</h2></div><p class="src">${esc(src)}</p></div>`;
 const WHAT = ['Nombre, provincia y comunidad.', 'Contorno real con barra de escala y superficie, y mini mapa con la posición.', 'Seis cifras en lista, cada una con su barra de percentil.', 'La marca negra de la barra es el valor de España.', 'Fuente y dirección de la web con el municipio.'];
 
+// First paint without the data: the head of the page and the title of the card block, the markup page() writes, with the count to come (figure and punctuation spaces: the width of 8.132).
+// simple.json is 1 MB; while the page waited for it to paint anything, PageSpeed mobile counted it in the LCP. page() writes it all again.
+const head = (n) => `<a class="back" href="./">Volver a España</a><p class="eyebrow">Informe de España</p><h1 id="h-tarjeta">La tarjeta de tu municipio</h1>
+<p class="lede">Busca un municipio y tendrás una imagen con sus cifras principales, su puesto entre los ${n} municipios y su comparación con España. Descárgala o compártela.</p>`;
+const CARD_H = () => bh('1 · Tarjeta', 'Tarjeta vertical (1080 x 1350 px)', 'h-t', SRC_CARD);
+function skeleton() {
+  $('app').innerHTML = `<section class="band" aria-labelledby="h-tarjeta"><div class="wrap">${head('\u2007\u2008\u2007\u2007\u2007')}<ul class="kpis" id="kp"></ul></div></section>
+<section class="blk" id="tarjeta"><div class="wrap">${CARD_H()}<p class="loading">Cargando la tarjeta…</p></div></section>`;
+}
+
 function page() {
-  $('app').innerHTML = `<section class="band" aria-labelledby="h-tarjeta"><div class="wrap"><a class="back" href="./">Volver a España</a><p class="eyebrow">Informe de España</p><h1 id="h-tarjeta">La tarjeta de tu municipio</h1>
-<p class="lede">Busca un municipio y tendrás una imagen con sus cifras principales, su puesto entre los ${grp(ROWS.length)} municipios y su comparación con España. Descárgala o compártela.</p><ul class="kpis" id="kp"></ul></div></section>
-<section class="blk" id="tarjeta"><div class="wrap">${bh('1 · Tarjeta', 'Tarjeta vertical (1080 x 1350 px)', 'h-t', SRC_CARD)}
+  $('app').innerHTML = `<section class="band" aria-labelledby="h-tarjeta"><div class="wrap">${head(grp(ROWS.length))}<ul class="kpis" id="kp"></ul></div></section>
+<section class="blk" id="tarjeta"><div class="wrap">${CARD_H()}
 <div class="tgrid"><div class="tctl"><label for="q">Municipio (escribe el nombre y elige)</label><input id="q" type="search" list="dl" autocomplete="off" placeholder="Sevilla"><datalist id="dl"></datalist><p class="msg" id="msg" role="status"></p>
 <div class="tbtn"><button type="button" id="dl-png">Descargar PNG</button><button type="button" id="share" class="sec">Compartir</button></div><p class="url" id="url"></p>
 <h3>Qué lleva la tarjeta</h3><ul class="lst">${WHAT.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
@@ -201,7 +210,11 @@ async function share() {
   } catch (e) { msg.textContent = e && e.name === 'AbortError' ? '' : 'No se pudo compartir ni copiar. Enlace: ' + url; }
 }
 
+// simple.json is requested once the skeleton has painted (as the home page does): preloaded in parallel, its 1 MB counted in the LCP of the phone.
+const afterPaint = () => new Promise((ok) => (document.hidden ? ok() : requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(ok, 0))))); // a background tab paints nothing: do not wait there
 (async function init() {
+  skeleton();
+  await afterPaint();
   try { SI = await getJSON('../data/simple.json'); }
   catch (e) { $('app').innerHTML = `<p class="wrap errmsg" role="alert">No se han podido cargar los datos de la tarjeta (${esc(e.message)}). Recarga la página o vuelve a <a href="./">España</a>.</p>`; return; }
   try {

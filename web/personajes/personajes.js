@@ -91,17 +91,29 @@ function footer() {
   $('fuentes').hidden = false;
 }
 
+// First paint without the data: the head of the page and the title of the map block, the markup page() writes, with the figures to come.
+// simple.json is 1 MB; while the page waited for it to paint anything, PageSpeed mobile counted it in the LCP. page() writes it all again.
+const HEAD = `<a class="back" href="./">Volver a España</a><p class="eyebrow">Informe de España</p><h1 id="h-personajes">Personajes</h1>
+<p class="lede">Personas con artículo en Wikipedia nacidas en cada municipio. Elige un municipio en el mapa y verás quiénes son, con sus años y su oficio. Solo se cuentan y se nombran, sin valoración.</p>`;
+const KPI_L = ['Personas', 'Municipios con alguna', 'Vivas', 'Entradas listadas', 'Municipios en el tope'];
+const MAP_H = (src) => bh('1 · Mapa', 'Personajes en el fichero, por municipio de nacimiento', 'h-m', src);
+function skeleton() {
+  const src = '\u00a0'; // the source line holds the query date and the licence, known only with the data
+  $('app').innerHTML = `<section class="band" aria-labelledby="h-personajes"><div class="wrap">${HEAD}
+<ul class="kpis" aria-busy="true">${KPI_L.map((l) => kpi(l, '…', '\u00a0')).join('')}</ul></div></section>
+<section class="blk" id="mapa" aria-labelledby="h-m"><div class="wrap">${MAP_H(src)}<p class="loading">Cargando los personajes…</p></div></section>`;
+}
+
 function page() {
   const C = P.meta.counts, T = P.meta.thresholds, sumM = CCA.reduce((a, r) => a + r.munis, 0), sumP = CCA.reduce((a, r) => a + r.personas, 0);
   const capNote = `Hay hasta 10 personajes por municipio en el fichero: las ${grp(C.listed_in_municipalities)} entradas listadas no son el total de personas (${grp(C.people)}).`;
-  $('app').innerHTML = `<section class="band" aria-labelledby="h-personajes"><div class="wrap"><a class="back" href="./">Volver a España</a><p class="eyebrow">Informe de España</p><h1 id="h-personajes">Personajes</h1>
-<p class="lede">Personas con artículo en Wikipedia nacidas en cada municipio. Elige un municipio en el mapa y verás quiénes son, con sus años y su oficio. Solo se cuentan y se nombran, sin valoración.</p>
+  $('app').innerHTML = `<section class="band" aria-labelledby="h-personajes"><div class="wrap">${HEAD}
 <ul class="kpis">${kpi('Personas', grp(C.people), 'con lugar de nacimiento en España, Wikidata')
   + kpi('Municipios con alguna', grp(C.municipalities), 'de ' + grp(ROWS.length) + ' municipios')
   + kpi('Vivas', grp(C.living), 'al menos ' + T.living_min_wikipedias + ' Wikipedias y ' + T.living_min_age + ' años')
   + kpi('Entradas listadas', grp(AGG.entradas), 'hasta 10 por municipio en el fichero')
   + kpi('Municipios en el tope', grp(AGG.full), 'con 10 personajes en el fichero')}</ul></div></section>
-<section class="blk" id="mapa" aria-labelledby="h-m"><div class="wrap">${bh('1 · Mapa', 'Personajes en el fichero, por municipio de nacimiento', 'h-m', srcLine('both'))}
+<section class="blk" id="mapa" aria-labelledby="h-m"><div class="wrap">${MAP_H(srcLine('both'))}
 <div class="scopebar chips" id="chips" role="group" aria-label="Alcance"><button class="chip" aria-pressed="true" data-s="es">España</button><button class="chip" aria-pressed="false" data-s="ccaa">Comunidad</button><select class="sel" id="ccsel" aria-label="Comunidad" hidden>${optHtml(ccaaOptions(), ST.cc)}</select></div>
 <div class="mapgrid"><div class="mapbox" id="mapbox"><div class="legend" id="legend1"></div><div class="svgwrap" id="map1"><canvas id="cv" role="img" aria-label="Mapa de los municipios de España coloreado por personajes en el fichero"></canvas></div><div class="tip" id="tip" hidden></div></div>
 <aside class="card" id="card" aria-live="polite"></aside></div>
@@ -199,7 +211,11 @@ function wire() {
   addEventListener('hashchange', onNav);
 }
 
+// simple.json is requested once the skeleton has painted (as the home page does): preloaded in parallel, its 1 MB counted in the LCP of the phone.
+const afterPaint = () => new Promise((ok) => (document.hidden ? ok() : requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(ok, 0))))); // a background tab paints nothing: do not wait there
 async function start() {
+  skeleton();
+  await afterPaint();
   try { [SI, P] = await Promise.all([getJSON('../data/simple.json'), getJSON('../data/personajes.json')]); }
   catch (e) { $('app').innerHTML = `<p class="wrap errmsg" role="alert">No se han podido cargar los datos de personajes (${esc(e.message)}). Recarga la página o vuelve a <a href="./">España</a>.</p>`; return; }
   try {

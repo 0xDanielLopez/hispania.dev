@@ -63,7 +63,9 @@ class GastoEspanaPageTest(unittest.TestCase):
         d = _d(MAPA, "home/home.js")
         self.assertIsNotNone(_d(HTML, "gasto-espana/gasto-espana.js"))
         self.assertEqual(d, _d(HTML, "gasto-espana/gasto-espana.js"))
-        self.assertIn('<link rel="preload" href="data/simple.json?v=%s" as="fetch" crossorigin>' % d, HTML)
+        # simple.json (1 MB) is NOT preloaded: the page paints its head first and requests it after that paint (PageSpeed mobile LCP 7.4-10 s while it waited)
+        self.assertNotIn('rel="preload" href="data/simple.json', HTML)
+        self.assertRegex(JS, r"skeleton\(\);\s*await afterPaint\(\);")
 
     def test_hash_state(self):
         self.assertIn(".get('m')", JS)

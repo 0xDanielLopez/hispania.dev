@@ -93,10 +93,19 @@ const pairFromHash = () => {
 const link = (i) => `<a href="municipio.html#m=${i.code}">${esc(i.name)}</a>`;
 const bar = (v, mx) => `<span class="bar2${v < 0 ? ' neg' : ''}"><i style="width:${mx ? Math.max(1.5, Math.abs(v) / mx * 100) : 0}%"></i></span>`;
 
+// First paint without the data: the head of the page and the title of the first block, the markup page() writes, with the figures to come.
+// simple.json is 1 MB; while the page waited for it to paint anything, PageSpeed mobile counted it in the LCP. page() writes it all again.
+const HEAD = `<a class="back" href="./">Volver a España</a><p class="eyebrow">Informe de España</p><h1 id="h-comparar">Comparar dos municipios</h1>
+<p class="lede">Elige dos municipios y verás sus cifras lado a lado, con una barra por indicador y el municipio que tiene el valor más alto. Es solo una comparación de cifras.</p>`;
+const CMP_H = () => `<div class="bh"><div><p class="eyebrow">Comparar</p><h2 id="h-c">Dos municipios, cifra a cifra</h2></div><p class="src">Fuente: INE y otros organismos; cada indicador con su año abajo, en Fuentes y licencias.</p></div>`;
+function skeleton() {
+  $('app').innerHTML = `<section class="band" aria-labelledby="h-comparar"><div class="wrap">${HEAD}<ul class="kpis" id="kp"></ul></div></section>
+<section class="blk" id="comparar"><div class="wrap">${CMP_H()}<p class="loading">Cargando los municipios…</p></div></section>`;
+}
+
 function page() {
-  $('app').innerHTML = `<section class="band" aria-labelledby="h-comparar"><div class="wrap"><a class="back" href="./">Volver a España</a><p class="eyebrow">Informe de España</p><h1 id="h-comparar">Comparar dos municipios</h1>
-<p class="lede">Elige dos municipios y verás sus cifras lado a lado, con una barra por indicador y el municipio que tiene el valor más alto. Es solo una comparación de cifras.</p><ul class="kpis" id="kp"></ul></div></section>
-<section class="blk" id="comparar"><div class="wrap"><div class="bh"><div><p class="eyebrow">Comparar</p><h2 id="h-c">Dos municipios, cifra a cifra</h2></div><p class="src">Fuente: INE y otros organismos; cada indicador con su año abajo, en Fuentes y licencias.</p></div>
+  $('app').innerHTML = `<section class="band" aria-labelledby="h-comparar"><div class="wrap">${HEAD}<ul class="kpis" id="kp"></ul></div></section>
+<section class="blk" id="comparar"><div class="wrap">${CMP_H()}
 <div class="cmpbar"><div class="srch"><label for="qa"><span class="dotl" style="background:${COL.A}">A</span> Municipio A</label><input id="qa" type="search" list="dl" autocomplete="off" placeholder="Sevilla"></div>
 <div class="srch"><label for="qb"><span class="dotl" style="background:${COL.B}">B</span> Municipio B</label><input id="qb" type="search" list="dl" autocomplete="off" placeholder="Zaragoza"></div><p class="msg" id="qm" role="status"></p></div>
 <div class="cmpgrid"><div class="cmpbox"><div class="cr ch"><div class="cl">Indicador</div><div class="cv a"><b id="na"></b></div><div class="cv b"><b id="nb"></b></div><div class="cw">Valor más alto</div></div><div id="rows"></div></div>
@@ -141,7 +150,11 @@ function footer() {
 
 function onNav() { const h = location.hash.replace(/^#/, ''), q = new URLSearchParams(h); if (!q.has('m') && !q.has('c') && h) return; const p = pairFromHash(); if (p.a !== A || p.b !== B) { A = p.a; B = p.b; render(); } }
 
+// simple.json is requested once the skeleton has painted (as the home page does): preloaded in parallel, its 1 MB counted in the LCP of the phone.
+const afterPaint = () => new Promise((ok) => (document.hidden ? ok() : requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(ok, 0))))); // a background tab paints nothing: do not wait there
 async function boot() {
+  skeleton();
+  await afterPaint();
   try { S = await getJSON('../data/simple.json'); }
   catch (e) { $('app').innerHTML = `<p class="wrap errmsg" role="alert">No se han podido cargar los datos (${esc(e.message)}). Recarga la página o vuelve a <a href="./">España</a>.</p>`; return; }
   try {
