@@ -302,7 +302,7 @@ uv run python -m pipeline serve [--port 8765]         # sirve web/
 ### Actualización semanal
 
 Las fuentes cuyos datos cambian en origen se actualizan solas: el workflow `.github/workflows/datos.yml` corre cada
-martes en GitHub Actions. `tools/fuentes_semanal.py` dice cuáles (`POLICY`: 9 cada semana, 15 cada mes, 6 cada
+martes en GitHub Actions. `tools/fuentes_semanal.py` dice cuáles (`POLICY`: 9 cada semana, 16 cada mes, 6 cada
 trimestre) y por qué las demás no (`FUERA`: ediciones fijas, ficheros revisados a mano, datos de personas o una
 edición nueva cuyo nombre no se puede adivinar). Las fuentes con el año en su fichero o en su tabla buscan solas la
 edición más nueva (prueban la del año siguiente o leen el último periodo de la tabla). Las siete fuentes de tablas

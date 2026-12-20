@@ -158,6 +158,7 @@ def merge_records(codes: list, ine_m: dict, housing: dict, migration: dict, crim
     interims, and (when given) SEPE unemployment (`paro`: latest month,
     `paro_year_ago`), age (`pop_15_64`) and the hospital interim `_hospitales` (`hosp_beds`, `hosp_dist` in km). A missing value stays None (never 0). Used by counties.json (explorer.py)."""
     hm, mm, cm = housing["municipalities"], migration["municipalities"], crime["municipalities"]
+    crime_previous, crime_latest = crime.get("years") or ["2024", "2025"]  # the two closings of the interim
     out = []
     for code in codes:
         r = dict(ine_m.get(code) or {})
@@ -173,9 +174,10 @@ def merge_records(codes: list, ine_m: dict, housing: dict, migration: dict, crim
         if all(imm.get(y) is not None and tot.get(y) is not None for y in yrs):
             r["imm_sum"] = sum(imm[y] for y in yrs)
             r["imm_pop_sum"] = sum(tot[y] for y in yrs)
-        c = (cm.get(code) or {}).get("2025") or {}
-        c24 = (cm.get(code) or {}).get("2024") or {}
-        r.update(crime_total=c.get("total"), crime_total_2024=c24.get("total"), burglary_dwellings=c.get("burglary_dwellings"))
+        c = (cm.get(code) or {}).get(crime_latest) or {}
+        c_prev = (cm.get(code) or {}).get(crime_previous) or {}
+        r.update({"crime_total": c.get("total"), f"crime_total_{crime_previous}": c_prev.get("total"),
+                  "burglary_dwellings": c.get("burglary_dwellings")})  # same key order as before
         pmo = ((paro or {}).get("municipalities") or {}).get(code) or {}
         months = pmo.get("months") or {}
         r.update(paro=months.get((paro or {}).get("latest")), paro_year_ago=months.get((paro or {}).get("year_ago")),

@@ -86,12 +86,13 @@ def county_row(muni: dict, rec: dict | None, state: str, auf_id: str | None, cel
     ]
 
 
-def build_counties(codes, muni_by_code, ine_m, ccaa_abbr, auf_of, cells, vintage) -> dict:
+def build_counties(codes, muni_by_code, ine_m, ccaa_abbr, auf_of, cells, vintage, crime_year: str = "2025") -> dict:
     rows = [county_row(muni_by_code[c], ine_m.get(c), ccaa_abbr[muni_by_code[c]["ccaa"]], auf_of.get(c), cells[i])
             for i, c in enumerate(codes)]
     return {
         "vintage": vintage, "attribution": ATTRIBUTION + [SEPE_ATTRIBUTION],
-        "fields": [{"key": k, "label": lb, "format": fmt, "unit": u, "higher_is": h, "source": s, "description": d}
+        "fields": [{"key": k, "label": lb, "format": fmt, "unit": u, "higher_is": h, "source": s,
+                    "description": d.replace("en 2025", f"en {crime_year}") if s == "interior_crime" else d}
                    for k, lb, fmt, u, h, s, d in COUNTY_FIELDS],
         "columns": COLUMNS, "rows": rows,
     }
@@ -110,14 +111,17 @@ def build() -> None:
     ine = load_interim("ine")
     codes = [c["geoid"] for c in world["counties"]]
     paro = load_interim("sepe_paro")
+    crime = load_interim("interior_crime")
+    crime_year = (crime.get("years") or ["2025"])[-1]
     ine_m = dict(zip(codes, merge_records(codes, ine["municipalities"], load_interim("ine_housing"),
-                                          load_interim("ine_migration"), load_interim("interior_crime"),
+                                          load_interim("ine_migration"), crime,
                                           paro=paro, age=load_interim("ine_age"))))
     muni_by_code = {m["code"]: m for m in lau["municipalities"]}
     abbr = {c["code"]: c["iso"] for c in CCAA}
     auf_of = {m: c["id"] for c in cities for m in c["counties"]}
     counties = build_counties(codes, muni_by_code, ine_m, abbr, auf_of, world["muni_cell"],
-                              "INE: Censo anual de población 2026, renta y demografía 2024, Censo 2021 (viviendas); Ministerio del Interior: Balance de Criminalidad 2025; "
-                              f"SEPE: paro registrado de {paro['latest_label'].lower()}")
+                              "INE: Censo anual de población 2026, renta y demografía 2024, Censo 2021 (viviendas); "
+                              f"Ministerio del Interior: Balance de Criminalidad {crime_year}; "
+                              f"SEPE: paro registrado de {paro['latest_label'].lower()}", crime_year=crime_year)
     write_web("counties.json", counties)
     print(f"    counties: {len(counties['rows'])} rows x {len(COLUMNS)} columns")

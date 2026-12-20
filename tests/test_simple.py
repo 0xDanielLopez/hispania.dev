@@ -183,6 +183,11 @@ class EditionLabels(unittest.TestCase):
         text = simple.edition_sources(2025, 2026)
         self.assertIn("relación con la actividad 2025", text)
         self.assertIn("Directorio Central de Empresas 2026", text)
+        self.assertEqual(simple.edition_sources(2024, 2025, 2025), simple.SOURCES)
+        self.assertIn("Balance de Criminalidad 2026", simple.edition_sources(2024, 2025, 2026))
+        rows = {r[0]: r for r in simple.INDICATORS}
+        crime = simple.edition_indicator(rows["crime_rate"], {"crime_rate": 2026})
+        self.assertEqual((crime[4], crime[5]), (2026, rows["crime_rate"][5].replace("2025", "2026")))
 
 
 if __name__ == "__main__":

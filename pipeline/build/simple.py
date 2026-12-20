@@ -33,7 +33,7 @@ from ..sources._spain import CCAA
 from ..sources.ine_ipva import change_since_base
 from ..sources.ispa import ALCALDES
 
-REQUIRES = ["gisco_lau", "ine_series", "ispa", "sepe_paro", "interior_municipales", "ine_ipva", "ine", "ine_balance", "ine_migration", "ine_employment", "ine_dirce", "ine_gini", "ine_income_sources", "setelec_cobertura", "ss_afiliados", "aeat_irpf", "counties.json", "projection.json", "infrastructure.json",
+REQUIRES = ["gisco_lau", "interior_crime", "ine_series", "ispa", "sepe_paro", "interior_municipales", "ine_ipva", "ine", "ine_balance", "ine_migration", "ine_employment", "ine_dirce", "ine_gini", "ine_income_sources", "setelec_cobertura", "ss_afiliados", "aeat_irpf", "counties.json", "projection.json", "infrastructure.json",
             "wonders.json"]
 PRODUCES = ["simple.json", "simple_more.json"]
 
@@ -719,10 +719,13 @@ def edition_indicator(row: tuple, edition: dict) -> tuple:
     return (key, label, unit, fmt, new, src.replace(str(year), str(new)), higher, icon)
 
 
-def edition_sources(emp_year: int, dirce_year: int) -> str:
-    """SOURCES with the years of the census activity tables and of the company directory taken from their data."""
+def edition_sources(emp_year: int, dirce_year: int, crime_year: int = 2025) -> str:
+    """SOURCES with the years of the census activity tables, the company directory and the crime closing taken from
+    their data."""
     return (SOURCES.replace("relación con la actividad 2024", f"relación con la actividad {int(emp_year)}")
-            .replace("Directorio Central de Empresas 2025", f"Directorio Central de Empresas {int(dirce_year)}"))
+            .replace("Directorio Central de Empresas 2025", f"Directorio Central de Empresas {int(dirce_year)}")
+            .replace("Ministerio del Interior (Balance de Criminalidad 2025)",
+                     f"Ministerio del Interior (Balance de Criminalidad {int(crime_year)})"))
 
 
 def build() -> None:
@@ -753,8 +756,9 @@ def build() -> None:
     eterms = employment_terms(emp)
     census_unemp = {c: unemployment_rate([c], eterms) for c in eterms if eterms[c][1] > 0}
     gini_doc, mix_doc = load_interim("ine_gini"), load_interim("ine_income_sources")
+    crime_year = int((load_interim("interior_crime").get("years") or [2025])[-1])
     edition = {"census_unemployment": emp["year"], "gini": gini_doc["year"], "pensions_income": mix_doc["year"],
-               "companies": dirce["year"]}
+               "companies": dirce["year"], "crime_rate": crime_year}
     indicators = [edition_indicator(i, edition) for i in indicators]
     gini_idx, p80p20 = atlas_gini(gini_doc)
     pensions = {c: m["pensions"] for c, m in mix_doc["municipalities"].items() if m.get("pensions") is not None}
@@ -887,7 +891,7 @@ def build() -> None:
 
     vintage = load_interim_payload("ine_series")["vintage"]
     doc = {
-        "meta": {"sources": edition_sources(emp["year"], dirce["year"]) + ispa_credit(ispa) + " " + interior_credit(interior) + " " + broadband_credit(cov) + " " + affiliates_credit(aff) + " " + irpf_credit(irpf) + " " + LIMITS_CREDIT,
+        "meta": {"sources": edition_sources(emp["year"], dirce["year"], crime_year) + ispa_credit(ispa) + " " + interior_credit(interior) + " " + broadband_credit(cov) + " " + affiliates_credit(aff) + " " + irpf_credit(irpf) + " " + LIMITS_CREDIT,
                  "points_sources": "Aeropuertos: OurAirports (dominio público). Puertos: Natural Earth (dominio público). "
                                    "Patrimonio Mundial: Wikidata (CC0).",
                  "years": {"income": 2024, "population": 2026, "series": [2015, 2024], "mayor_pay": ispa["ano"], "turnout_2023": 2023, "rent_change": int(ipva["latest"]), "interior_balance": 2024, "census_unemployment": int(emp["year"]), "companies": int(dirce["year"]), "gini": int(gini_doc["year"]), "pensions_income": int(mix_doc["year"]),

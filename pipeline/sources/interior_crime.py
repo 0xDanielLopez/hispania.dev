@@ -13,16 +13,50 @@ from __future__ import annotations
 
 import csv
 import re
+import urllib.request
+from datetime import date
 
+from ..core import fetch
 from ..core.source import Source, SourceInfo
 
 BASE = "https://estadisticasdecriminalidad.ses.mir.es/sec/jaxiPx/files/_px/es/csv_bdsc/DatosBalanceAnt/l0/{id}.csv_bdsc?nocab=1"
 LEGAL_URL = "https://estadisticasdecriminalidad.ses.mir.es/publico/portalestadistico/avisoLegal.html"
 # year -> (municipalities, provinces, CCAA) closing table ids
-TABLES = {
-    "2025": ("1509012", "1509011", "1509010"),
-    "2024": ("1409012", "1409011", "1409010"),
-}
+# The closing of a year is a new set of three tables (municipalities, provinces, communities) whose ids follow the
+# year: 1509012, 1509011 and 1509010 for 2025, 14090xx for 2024. The newest closing found is published with the one
+# before it; FLOOR_YEAR is the newest known when this was written.
+FLOOR_YEAR = 2025
+MIN_ROWS = {"muni": 380, "prov": 50, "ccaa": 18}  # rows with the latest year (427, 53 and 20 in the 2025 closing)
+
+
+def table_ids(year: int) -> tuple[str, str, str]:
+    return tuple(f"{year - 2010}{t}" for t in ("09012", "09011", "09010"))
+
+
+def table_served(table: str, timeout: int = 30) -> bool:
+    """True if the portal serves the CSV of `table`. An HTML page or any error means no."""
+    try:
+        req = fetch._request(BASE.format(id=table), "GET", {"Range": "bytes=0-1023"})
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            ctype = (r.headers.get("Content-Type") or "").lower()
+            head = r.read(1024).decode("utf-8-sig", errors="replace")
+        return "html" not in ctype and "<html" not in head.lower() and ";" in head
+    except Exception:  # noqa: BLE001 - a failed probe must never break the fetch
+        return False
+
+
+def latest_year(offline: bool, cached: list[int], today: date | None = None, served=table_served) -> int:
+    """Year of the newest closing to fetch: a newer one only when its three tables are served, else the newest cached
+    (never below FLOOR_YEAR). Offline: the newest cached."""
+    newest = max([y for y in cached if y >= FLOOR_YEAR] or [FLOOR_YEAR])
+    if offline:
+        return newest
+    for y in range((today or date.today()).year, newest, -1):
+        if all(served(t) for t in table_ids(y)):
+            return y
+    return newest
+
+
 LEVELS = ("muni", "prov", "ccaa")
 HEADER_FIRST = {"muni": "Geografía", "prov": "Provincias", "ccaa": "Comunidades autónomas"}
 PERIOD_RE = re.compile(r"^enero-diciembre (\d{4})$")
@@ -188,31 +222,45 @@ class InteriorCrime(Source):
     )
 
     def _file(self, year, level):
-        return f"{TABLES[year][LEVELS.index(level)]}.csv"
+        return f"{table_ids(int(year))[LEVELS.index(level)]}.csv"
+
+    def _cached_years(self) -> list[int]:
+        """Years whose three tables are all cached."""
+        names = {p.name for p in self.raw_dir.glob("*.csv")}
+        found = {int(n[:2]) + 2010 for n in names if re.fullmatch(r"\d{2}0901[012]\.csv", n)}
+        return sorted(y for y in found if all(f"{t}.csv" in names for t in table_ids(y)))
 
     def fetch(self, force=False):
-        for year in TABLES:
+        latest = latest_year(self.offline, self._cached_years())
+        for year in (latest, latest - 1):
             for level in LEVELS:
-                self.download(BASE.format(id=TABLES[year][LEVELS.index(level)]), self._file(year, level), force=force, expect_binary=False)
+                table = table_ids(year)[LEVELS.index(level)]
+                self.download(BASE.format(id=table), f"{table}.csv", force=force, expect_binary=False)
 
     def process(self):
+        cached = [y for y in self._cached_years() if y >= FLOOR_YEAR]
+        latest_n = max(cached or [FLOOR_YEAR])
+        latest, previous = str(latest_n), str(latest_n - 1)
         parsed = {}
         files = []
-        for year in TABLES:
+        for year in (latest, previous):
             for level in LEVELS:
                 rel = self._file(year, level)
                 files.append(rel)
                 parsed[(year, level)] = parse_table(read_rows(self.raw_dir / rel, level), level)
-        latest, previous = "2025", "2024"
+        for level in LEVELS:  # a closing with other periods (a quarter, say) must not publish an empty layer
+            rows = sum(1 for rec in parsed[(latest, level)][0].values() if (rec.get(latest) or {}).get("total") is not None)
+            if rows < MIN_ROWS[level]:
+                raise ValueError(f"interior_crime: {rows} {level} rows with enero-diciembre {latest}, expected {MIN_ROWS[level]}+")
         out: dict = {
-            "vintage": "Balance de Criminalidad, enero-diciembre 2025 y 2024 (cierres)",
+            "vintage": f"Balance de Criminalidad, enero-diciembre {latest} y {previous} (cierres)",
             "years": [previous, latest],
             "typologies": [{"key": k, "label": lab} for k, lab, _ in TYPOLOGIES],
             "municipalities": parsed[(latest, "muni")][0],
             "islands": parsed[(latest, "muni")][1],
             "provinces": parsed[(latest, "prov")][0],
             "ccaa": parsed[(latest, "ccaa")][0],
-            "revisions_vs_2024_closing": {
+            f"revisions_vs_{previous}_closing": {
                 lvl: revisions(parsed[(previous, lvl)][0], parsed[(latest, lvl)][0], previous) for lvl in LEVELS
             },
             "_files": files,

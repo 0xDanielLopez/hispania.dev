@@ -82,8 +82,9 @@ def build_safety(crime: dict, ine_m: dict, lau: dict, abbr_by_code: dict, retrie
         "typologies": [{**t, "additive": t["key"] not in NON_ADDITIVE} for t in crime["typologies"]],
         "note": ("Hechos conocidos por las fuerzas de seguridad en cada año, no condenas ni personas. Solo hay municipios de más "
                  "de 20.000 habitantes. La población es la del Censo anual a 1 de enero de 2026 (INE), no la de cada año de los "
-                 "hechos, y no incluye a quien visita o trabaja en el municipio. Las cifras de 2024 son las que el cierre de "
-                 "2025 publica de nuevo, y pueden diferir del cierre de 2024."),
+                 "hechos, y no incluye a quien visita o trabaja en el municipio. "
+                 f"Las cifras de {years[0]} son las que el cierre de {years[-1]} publica de nuevo, y pueden diferir del "
+                 f"cierre de {years[0]}."),
         "attribution": [_attr("interior_crime", "infracciones penales por tipo, municipio, provincia y comunidad",
                               "Ministerio del Interior, Portal Estadístico de Criminalidad, Balance de Criminalidad"),
                         {"data": "población", "source": "INE: Censo anual de población 2026",
@@ -178,7 +179,7 @@ def build() -> None:
         write_web(name, doc)
     nat = safety["national"]
     print(f"    safety: {len(safety['municipalities'])} towns, {len(safety['provinces'])} provinces, {len(safety['ccaa'])} CCAA; "
-          f"national total 2025 {nat['2025']['total']:,}")
+          f"national total {safety['years'][-1]} {nat[safety['years'][-1]]['total']:,}")
     print(f"    boja: {len(boja['years'])} years, {sum(boja['by_year_section'][y].get('1', 0) for y in boja['years'])} general provisions; "
           f"{len(boja['by_organisation'])} bodies; others {boja['by_organisation'][-1]['name'][:20] if boja['by_organisation'] else '-'}")
     print(f"    contracts_junta: {len(junta['provinces'])} provinces, {len(junta['organs'])} bodies, years {junta['years']}")
