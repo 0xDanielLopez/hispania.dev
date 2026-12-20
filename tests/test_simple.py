@@ -178,6 +178,12 @@ class EditionLabels(unittest.TestCase):
         for key in ("census_unemployment", "pensions_income", "companies"):
             self.assertIn(str(rows[key][4]), rows[key][5], key)  # the year to replace is in the source text
 
+    def test_the_companies_rate_uses_the_population_of_the_dirce_year(self):
+        series = {"municipalities": {"41091": {"pop": {"2024": 1, "2025": 2, "2026": 3}}}}
+        self.assertEqual(simple.dirce_pop_year({"year": 2025}, series), "2025")
+        self.assertEqual(simple.dirce_pop_year({"year": 2026}, series), "2026")
+        self.assertEqual(simple.dirce_pop_year({"year": 2027}, series), "2026")  # not in the series yet: the newest before
+
     def test_sources_follow_the_years(self):
         self.assertEqual(simple.edition_sources(2024, 2025), simple.SOURCES)
         text = simple.edition_sources(2025, 2026)

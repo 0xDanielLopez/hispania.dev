@@ -2567,7 +2567,7 @@ function companiesLine(i, v) {
   if (!m) return '';
   const n = m.count[i], row = (k) => `<li><span>${DIRCE_LABELS[k]} (% de las empresas)</span><b>${esc(isNum(m.rate[k][i]) ? NF1.format(m.rate[k][i]) + ' %' : NA)}</b></li>`;
   return `<ul class="kv m-pov"><li><span>Empresas</span><b>${esc(isNum(n) ? NF0.format(n) : NA)}</b></li>${m.keys.map(row).join('')}</ul>`
-    + `<p class="cap">Empresas activas a 1 de enero de ${m.year}. Cada empresa cuenta en el municipio de su sede, no donde tiene sus locales. No incluye agricultura ni pesca, administración pública, comunidades de propietarios ni servicio doméstico. Los grupos solo se publican en municipios de unos 1.000 habitantes o más: en los demás, o si el INE oculta la cifra, sale sin dato. Por 1.000 habitantes: empresas entre habitantes de 2025. España: ${esc(NF1.format(m.nation.commerce))} % comercio, transporte y hostelería, ${esc(NF1.format(m.nation.industry))} % industria, ${esc(NF1.format(m.nation.construction))} % construcción. INE, tabla 4721.</p>`;
+    + `<p class="cap">Empresas activas a 1 de enero de ${m.year}. Cada empresa cuenta en el municipio de su sede, no donde tiene sus locales. No incluye agricultura ni pesca, administración pública, comunidades de propietarios ni servicio doméstico. Los grupos solo se publican en municipios de unos 1.000 habitantes o más: en los demás, o si el INE oculta la cifra, sale sin dato. Por 1.000 habitantes: empresas entre habitantes de ${m.year}. España: ${esc(NF1.format(m.nation.commerce))} % comercio, transporte y hostelería, ${esc(NF1.format(m.nation.industry))} % industria, ${esc(NF1.format(m.nation.construction))} % construcción. INE, tabla 4721.</p>`;
 }
 function mayorLine(i, v) {
   if (st.key !== 'mayor_pay' || !isNum(v)) return '';

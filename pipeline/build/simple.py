@@ -449,7 +449,16 @@ def employment_more(rows: list[list], emp: dict, terms: dict) -> dict:
 
 
 DIRCE_GROUPS = ("commerce", "industry", "construction")  # panel shares: comercio, transporte y hostelería, industria, construcción
-DIRCE_YEAR = "2025"
+DIRCE_YEAR = "2025"  # floor: ine_dirce takes the newest period of its table, and the population follows it
+
+
+def dirce_pop_year(dirce: dict, series: dict) -> str:
+    """Population year for the companies rate: the year of the DIRCE period when the census series has it, else the
+    newest series year before it (never below DIRCE_YEAR)."""
+    year = str(dirce.get("year") or DIRCE_YEAR)
+    sample = next(iter(series["municipalities"].values()), {}).get("pop") or {}
+    known = sorted(y for y in sample if DIRCE_YEAR <= y <= year)
+    return year if year in sample else (known[-1] if known else DIRCE_YEAR)
 
 
 def dirce_terms(dirce: dict, series: dict, codes) -> tuple[dict[str, tuple[int, int]], list[str]]:
@@ -459,10 +468,11 @@ def dirce_terms(dirce: dict, series: dict, codes) -> tuple[dict[str, tuple[int, 
     codes = set(codes)
     ms = dirce["municipalities"]
     outside = sorted(c for c in ms if c not in codes)
+    pop_year = dirce_pop_year(dirce, series)
     out = {}
     for c in codes:
         n = (ms.get(c) or {}).get("total")
-        pop = (((series["municipalities"].get(c) or {}).get("pop")) or {}).get(DIRCE_YEAR)
+        pop = (((series["municipalities"].get(c) or {}).get("pop")) or {}).get(pop_year)
         if n is not None and pop:
             out[c] = (n, pop)
     return out, outside
