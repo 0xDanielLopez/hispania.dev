@@ -44,6 +44,9 @@ RAW = "bd_SERPAVI_2011-2024.xlsx"
 SHEET = "Municipios"
 YEARS = list(range(2011, 2025))
 ID_COLUMNS = {"A": "CPRO", "B": "NPRO", "C": "CUMUN", "D": "NMUN"}
+PROVINCE_SHEET = "Provincias"  # one row per province, the same 20 fields a year: the ministry's own province medians
+PROVINCE_ID_COLUMNS = {"A": "CPRO", "B": "LITPRO"}
+PROVINCES = 52  # 50 provinces, Ceuta and Melilla
 # File field (without the _YY year) -> key here, kind. The order is the file's own, repeated once per year.
 FIELDS = {
     "BI_ALVHEPCO_TVC": ("n_flat", "int"), "BI_ALVHEPCO_TVU": ("n_house", "int"),
@@ -90,15 +93,15 @@ def parse_value(text, kind: str):
     return round(v, 2 if kind == "eur" else 1)
 
 
-def columns(header: dict) -> dict:
-    """Column letter -> (year, key, kind), after checking the header: the four id columns, then every field of FIELDS for every
+def columns(header: dict, ids: dict = ID_COLUMNS) -> dict:
+    """Column letter -> (year, key, kind), after checking the header: the id columns (`ids`), then every field of FIELDS for every
     year of YEARS, each exactly once. Anything else in the header is an error (a format change to look at)."""
-    for col, head in ID_COLUMNS.items():
+    for col, head in ids.items():
         if (header.get(col) or "").strip() != head:
             raise ValueError(f"serpavi: column {col} is {header.get(col)!r}, expected {head!r}")
     out, seen = {}, set()
     for col, head in header.items():
-        if col in ID_COLUMNS:
+        if col in ids:
             continue
         m = re.fullmatch(r"([A-Z0-9_]+)_(\d{2})", (head or "").strip())
         if not m or m.group(1) not in FIELDS or 2000 + int(m.group(2)) not in YEARS:
@@ -146,6 +149,30 @@ def parse_rows(rows, bad_counts: list | None = None) -> dict:
     return towns
 
 
+def parse_provinces(rows) -> dict:
+    """{province code: {"name", "years": {year: {key: value}}}} from the sheet Provincias: the ministry's medians for the whole
+    province (not a mean of the municipalities). Same header check and cells as parse_rows; a count that is not a whole number
+    is an error here (none in the 2011-2024 file)."""
+    it = iter(rows)
+    cols = columns(next(it, {}), PROVINCE_ID_COLUMNS)
+    out: dict[str, dict] = {}
+    for row in it:
+        if not any((v or "").strip() for v in row.values()):
+            continue
+        code = (row.get("A") or "").strip()
+        if not re.fullmatch(r"\d{2}", code) or not 1 <= int(code) <= PROVINCES:
+            raise ValueError(f"serpavi: bad province code {code!r}")
+        if code in out:
+            raise ValueError(f"serpavi: province {code} twice")
+        years: dict[int, dict] = {}
+        for col, (year, key, kind) in cols.items():
+            v = parse_value(row.get(col), kind)
+            if v is not None:
+                years.setdefault(year, {})[key] = v
+        out[code] = {"name": (row.get("B") or "").strip(), "years": {y: years[y] for y in sorted(years)}}
+    return out
+
+
 def drop_known_defects(towns: dict) -> list:
     """Removes the median and percentiles of KNOWN_DEFECTS; returns [[code, year, measure, type], ...] for what was there."""
     dropped = []
@@ -162,10 +189,16 @@ def drop_known_defects(towns: dict) -> list:
     return dropped
 
 
-def verify(towns: dict) -> None:
+def verify(towns: dict, provinces: dict | None = None) -> None:
     if len(towns) < MIN_MUNICIPALITIES:
         raise ValueError(f"serpavi: only {len(towns)} municipalities (expected about 8,099)")
-    for code, t in towns.items():
+    if provinces is not None:
+        if len(provinces) != PROVINCES:
+            raise ValueError(f"serpavi: {len(provinces)} provinces (expected {PROVINCES})")
+        unpriced = sorted(c for c, p in provinces.items() if p["years"].get(YEARS[-1], {}).get("m2_flat") is None)
+        if unpriced:
+            raise ValueError(f"serpavi: provinces without a flat rent in {YEARS[-1]}: {unpriced}")
+    for code, t in list(towns.items()) + [("p" + c, p) for c, p in (provinces or {}).items()]:
         for year, y in t["years"].items():
             for kind in ("flat", "house"):
                 n, med = y.get("n_" + kind), y.get("m2_" + kind)
@@ -198,7 +231,8 @@ class Serpavi(Source):
         "declaraciones de la renta y del catastro. Solo se publica con 10 viviendas o más de cada tipo: celda vacía = sin dato, "
         "nunca 0. País Vasco y Navarra llegan tarde (Navarra 2021, Gipuzkoa 2022, Álava y Bizkaia 2024). Son alquileres "
         "declarados en vigor, no precios de anuncios.",
-        used_for=["Pendiente (19-12-2026): alquiler por m2 de cada municipio, en nivel, junto al índice de variación del INE"],
+        used_for=["Ficha del municipio (Servicios y cuentas): alquiler mensual por m2 de pisos y casas y del piso entero, último año, "
+                  "con la mediana de su provincia (alquiler.json); en nivel, aparte de la subida del índice del INE (IPVA)"],
     )
 
     def fetch(self, force: bool = False):
@@ -210,8 +244,9 @@ class Serpavi(Source):
             raise FileNotFoundError("no SERPAVI file in data/raw/serpavi - run: uv run python -m pipeline fetch serpavi")
         bad: list = []
         towns = parse_rows(_xlsx_rows(path, SHEET), bad)
+        provinces = parse_provinces(_xlsx_rows(path, PROVINCE_SHEET))
         dropped = drop_known_defects(towns)
-        verify(towns)
+        verify(towns, provinces)
         priced = {y: sum(1 for t in towns.values() if t["years"].get(y, {}).get("m2_flat") is not None) for y in YEARS}
         fdate = file_date(path)
         print(f"    {len(towns)} municipalities; with a flat rent per m2: {priced[YEARS[0]]} in {YEARS[0]}, "
@@ -219,6 +254,6 @@ class Serpavi(Source):
         return {
             "vintage": f"SERPAVI, base de datos {YEARS[0]}-{YEARS[-1]}",
             "_files": [RAW], "years": YEARS, "file_date": fdate, "attribution": attribution(fdate),
-            "municipalities": towns,
+            "municipalities": towns, "provinces": provinces,
             "coverage": {"municipalities": len(towns), "priced_flat": priced, "bad_counts": bad, "dropped": dropped},
         }

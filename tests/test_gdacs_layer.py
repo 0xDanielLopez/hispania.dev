@@ -56,7 +56,7 @@ class GdacsLayerTest(unittest.TestCase):
         v = re.search(r"lucide-sprite\.svg\?v=(\d+)", HTML).group(1)
         self.assertEqual(v, "9")
         self.assertIn(f"const ICONS = 'icons/lucide-sprite.svg?v={v}#i-'", JS)
-        self.assertRegex(HTML, r"home/home\.js\?v=(8[8-9]|9\d)")
+        self.assertRegex(HTML, r"home/home\.js\?v=(8[8-9]|9\d|[1-9]\d\d)")
 
 
 if __name__ == "__main__":

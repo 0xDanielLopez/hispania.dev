@@ -1,7 +1,8 @@
-// Municipality fact blocks (plants, hospitals, payment period, debt, budget, IBI, vehicles, municipal elections) shared by the front-page panel (home.js) and the full page (simple.js).
+// Municipality fact blocks (plants, hospitals, payment period, debt, budget, IBI, vehicles, rent, municipal elections) shared by the front-page panel (home.js) and the full page (simple.js).
 // Pure renderers: they take the loaded file and return HTML; each caller owns its loading and its state.
 const NF0 = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0, useGrouping: 'always' });
 const NF1 = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: 'always' });
+const NF2 = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' });
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const isNum = (v) => v != null && !Number.isNaN(v);
 export const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -9,7 +10,7 @@ export const monthLabel = (m) => { const a = /^(\d{4})-(\d{2})$/.exec(m || ''); 
 export const trEur = (v) => (isNum(v) ? (v >= 1e6 ? NF1.format(v / 1e6) + ' M€' : NF0.format(v) + ' €') : 'Sin dato');
 const elDot = (c) => `<i class="el-dot" style="background:${esc(c)}"></i>`;
 // file name -> data/<file>.json
-export const FACT_FILES = { nuclear: 'nucleares', hosp: 'hospitales', pmp: 'pmp', deuda: 'deuda_viva', conprel: 'conprel', ibi: 'ibi', veh: 'vehiculos', elec: 'elecciones' };
+export const FACT_FILES = { nuclear: 'nucleares', hosp: 'hospitales', pmp: 'pmp', deuda: 'deuda_viva', conprel: 'conprel', ibi: 'ibi', veh: 'vehiculos', alq: 'alquiler', elec: 'elecciones' };
 
 export function nuclearHTML(d, code) {
   const n = d.near && d.near[code], it = n && d.items[n[1]];
@@ -90,6 +91,21 @@ export function vehHTML(d, code) {
   const el = isNum(o.e) ? `; ${esc(NF0.format(o.e))} vehículos electrificados` : '';
   const fleet = isNum(m.fleet_note_per_1000) && o.k > m.fleet_note_per_1000 ? '. Cuenta dónde está domiciliado cada vehículo, también los de empresas, no dónde circula' : '';
   return `<p class="cap m-extra m-veh">🚗 Vehículos domiciliados ${esc(d.year)}: <b>${esc(NF0.format(o.c))} turismos</b>, ${esc(NF0.format(o.k))} por 1.000 habitantes${nat}${age}${el}${fleet}</p>`;
+}
+
+// Rent of main homes (SERPAVI, Ministerio de Vivienda): flats per m2 against the median of the province, the whole flat, houses per m2.
+// Rents declared in force that year (tax returns), not asking prices; a level in euros, not the INE index of the rise (rent_change)
+export function alqHTML(d, code) {
+  const o = d.municipios && d.municipios[code]; if (!o) return '';
+  const pv = d.provincias && d.provincias[String(code).slice(0, 2)], parts = [];
+  if (isNum(o.m)) {
+    const why = [isNum(o.n) ? `${esc(NF0.format(o.n))} pisos alquilados` : '', pv && isNum(pv.m) ? `provincia: ${esc(NF2.format(pv.m))} €/m²` : ''].filter(Boolean);
+    const whole = isNum(o.r) ? `, <b>${esc(NF0.format(o.r))} €</b> al mes el piso entero` : '';
+    parts.push(`pisos <b>${esc(NF2.format(o.m))} €/m² al mes</b>${why.length ? ` (${why.join('; ')})` : ''}${whole}`);
+  }
+  if (isNum(o.u)) parts.push(`casas <b>${esc(NF2.format(o.u))} €/m²${isNum(o.m) ? '' : ' al mes'}</b>`);
+  if (!parts.length) return '';
+  return `<p class="cap m-extra m-alq">🏘️ Alquiler mediano de vivienda habitual ${esc(d.year)}: ${parts.join('; ')}. Según la declaración de la renta: no son precios de anuncios</p>`;
 }
 
 // y = the municipal election year to show ('2023' or '2019')

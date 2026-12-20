@@ -52,6 +52,24 @@ VALMADRID = row(("50", "Zaragoza", "50275", "Valmadrid"), {
     2022: {"n_flat": "103.38323643410851", "n_house": "1", **{k: "" for k, _ in S.FIELDS.values() if not k.startswith("n_")}},
     2023: {"n_flat": "0", "n_house": "1"}})
 
+# Sheet Provincias: A-B ids, then the same 20 fields a year from column C (checked 20-12-2026). Sevilla 2024, verbatim.
+PHEAD = {"A": "CPRO", "B": "LITPRO"}
+PCOL = {}
+for i, (y, f) in enumerate((y, f) for y in range(11, 25) for f in S.FIELDS):
+    PHEAD[letters(3 + i)] = f"{f}_{y}"
+    PCOL[(2000 + y, S.FIELDS[f][0])] = letters(3 + i)
+SEVILLA_2024 = {"n_flat": "51837", "n_house": "10848", "m2_flat": "8.3620689655172402", "m2_flat_p25": "6.4102564102564097",
+                "m2_flat_p75": "10.563380281690142", "m2_house": "4.6951630114566276", "rent_flat": "610.41089107960863",
+                "rent_flat_p25": "489.72500000000002", "rent_flat_p75": "772.4755722070845"}
+
+
+def prow(code, name, years):
+    r = {"A": code, "B": name}
+    for y, cells in years.items():
+        for k, v in cells.items():
+            r[PCOL[(y, k)]] = v
+    return r
+
 
 class Parse(unittest.TestCase):
     def test_values(self):
@@ -102,6 +120,18 @@ class Parse(unittest.TestCase):
         with self.assertRaises(ValueError):
             S.parse_rows([HEAD] + many)
 
+    def test_provinces(self):
+        p = S.parse_provinces([PHEAD, prow("41", "Sevilla", {2024: SEVILLA_2024}), {}, prow("01", "Araba/Álava", {})])
+        self.assertEqual(p["41"]["name"], "Sevilla")
+        self.assertEqual(p["41"]["years"][2024]["m2_flat"], 8.36)
+        self.assertEqual(p["41"]["years"][2024]["rent_flat"], 610.41)
+        self.assertNotIn("m2_house_p25", p["41"]["years"][2024])  # absent cell: left out, never 0
+        self.assertEqual(p["01"]["years"], {})
+        for rows in ([PHEAD, prow("53", "x", {})], [PHEAD, prow("4", "x", {})], [PHEAD, prow("41", "a", {}), prow("41", "b", {})],
+                     [HEAD, prow("41", "Sevilla", {})]):
+            with self.assertRaises(ValueError):
+                S.parse_provinces(rows)
+
 
 class Verify(unittest.TestCase):
     def towns(self):
@@ -127,6 +157,21 @@ class Verify(unittest.TestCase):
         for what, t in cases:
             with self.assertRaises(ValueError, msg=what):
                 S.verify(t)
+
+    def provinces(self):
+        base = S.parse_provinces([PHEAD, prow("41", "Sevilla", {2024: SEVILLA_2024})])["41"]
+        return {f"{i:02d}": copy.deepcopy(base) for i in range(1, S.PROVINCES + 1)}
+
+    def test_provinces(self):
+        S.verify(self.towns(), self.provinces())
+        cases = []
+        p = self.provinces(); p.pop("52"); cases.append(("51 provinces", p))
+        p = self.provinces(); del p["07"]["years"][2024]["m2_flat"]; cases.append(("a province without a flat rent in 2024", p))
+        p = self.provinces(); p["08"]["years"][2024]["rent_flat"] = 480.0; cases.append(("province median below p25", p))
+        p = self.provinces(); p["09"]["years"][2024]["m2_flat"] = 0.2; cases.append(("province rent per m2 out of range", p))
+        for what, p in cases:
+            with self.assertRaises(ValueError, msg=what):
+                S.verify(self.towns(), p)
 
     def test_known_defect_navarra_2022_rent_of_the_flat(self):
         # Pamplona as parsed from the file (rounded): 2022 median below its p25; 2023 coherent

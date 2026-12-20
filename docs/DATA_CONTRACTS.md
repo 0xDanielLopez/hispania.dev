@@ -1548,6 +1548,33 @@ year back to 2021; header checked cell by cell; only population, cars, total fle
 - Licence: the general conditions of the datos.gob.es aviso legal (the licence of the DGT dataset in the catalogue, read 18-12-2026): reuse allowed, also commercial; do not distort the
   information, cite the source, mention the date of the last update (the attribution carries the date the workbook was saved) and do not suggest the DGT endorses it.
 
+### alquiler.json
+Rent of main homes in every municipality, last year of the file (Ministerio de Vivienda y Agenda Urbana, SERPAVI). Source `serpavi`
+(`pipeline/sources/serpavi.py`: one workbook for 2011-2024, sheets Municipios and Provincias, header checked column by column), builder
+`pipeline/build/alquiler.py` (`uv run python -m pipeline fetch serpavi`, `process serpavi`, `build alquiler`). About 125 kB.
+
+```jsonc
+{
+  "meta": {"source", "attribution": "Fuente: Ministerio de Vivienda y Agenda Urbana, Sistema Estatal de Referencia del Precio del Alquiler de Vivienda (SERPAVI), base de datos 2011-2024 (fichero actualizado el ...).", "license", "url", "note"},
+  "year": 2024,
+  "provincias": {"41": {"m": 8.36}},                              // the ministry's median of the province (sheet Provincias), never a mean of the municipalities
+  "municipios": {"41091": {"m": 9.17, "r": 668, "n": 34668, "u": 6.04}, "41001": {"u": 2.57}}
+  // INE code -> m: monthly rent per m2 of flats (median, EUR), r: monthly rent of the whole flat (median, whole EUR), n: let flats behind m and r,
+  //             u: monthly rent per m2 of houses (median, EUR)
+}
+```
+
+- Rents declared in force that year (personal income tax returns crossed with the cadastre, main homes, lets to relatives left out): stock of contracts, not asking prices
+  of new listings, so lower than the listing portals. A level in euros: `rent_change` of `simple.json` (INE IPVA) is how much rent went up since 2015, another thing.
+- The ministry publishes a price only from 10 dwellings of a type: a key without a figure is left out, never 0, and a municipality with no flat and no house price in the
+  last year is not in the file (3,346 of 8,099 in 2024: 2,555 with flats, 791 with houses only). `r` and `n` only come with `m`. País Vasco and Navarra arrive late
+  (Navarra 2021, Gipuzkoa 2022, Álava and Bizkaia 2024).
+- The fetch check (`serpavi.verify`): at least 8,000 municipalities and 2,400 with a flat price in the last year, 52 provinces each with a flat price in the last year, every
+  price from 10 dwellings or more, rent per m2 0.5-40 EUR, every median between its percentiles (the two known defects of the file are dropped and listed). The builder check
+  (`alquiler.check`): 2,400-4,000 municipalities, known INE codes, rents per m2 0.5-40 EUR, whole flat 50-5,000 EUR, 52 provinces, the attribution.
+- Licence: the legal notice of the ministry (read 19-12-2026): reuse allowed, also commercial; do not distort the information, cite the source and mention the date of the
+  last update of the documents (the attribution carries the date the workbook was saved).
+
 ### deuda_viva.json
 
 Deuda viva of every town hall at 31 December, in euros (Ministerio de Hacienda, Central de Información). Source `hacienda_deuda_viva`
