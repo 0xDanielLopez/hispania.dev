@@ -1,0 +1,9 @@
+# Download relay of the weekly data refresh (.github/workflows/datos.yml): see src/index.js. Deploy by hand:
+# cd descargas && npx wrangler deploy. Secret DESCARGA_TOKEN (wrangler secret put; the same value is the repository
+# secret HISPANIA_RELAY_TOKEN). No workers.dev address, no preview URLs: only the route of the own domain.
+name = "spain-strategy-map-descargas"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = false
+preview_urls = false
+routes = [{ pattern = "hispania.dev/api/descarga*", zone_name = "hispania.dev" }]  # the * also matches the ?url= query (an exact pattern does not); src/index.js answers 404 to any other path

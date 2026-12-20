@@ -311,7 +311,9 @@ las pocas descargas que necesita (`tools/datos_r2.py`; las claves van en secreto
 nada comprueba que esa copia reconstruye exactamente lo publicado. Después baja, procesa solo lo que cambió,
 reconstruye lo que depende de ello y pasa `check`, una guarda (solo pueden cambiar `web/data` y `data/reference`) y
 todos los tests; sube al bucket lo nuevo y publica. Una fuente que falla se queda con sus datos anteriores y la
-ejecución acaba en rojo.
+ejecución acaba en rojo. Dos servidores oficiales (el del paro del SEPE y la API del BOJA) cortan las conexiones de
+los runners de GitHub: el runner los pide a través de un Worker propio (`descargas/`, en `hispania.dev/api/descarga`,
+con token y solo para esos dos servidores).
 
 Si trabajas con el pipeline en tu máquina, trae antes lo último del bucket y súbelo al terminar (con `R2_ACCOUNT_ID`,
 `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` y `R2_BUCKET` en el entorno):

@@ -65,11 +65,15 @@ jobs:
           CACHE: ${{ steps.due.outputs.cache }}
         run: python tools/datos_r2.py bajar --manifiestos --raw "$CACHE"
       # The pipeline is standard library only: no install step. guardia reads refrescar's report either way.
+      # Two official servers drop GitHub's connections: the pipeline asks them through the site's download relay
+      # (descargas/, pipeline/core/fetch.py RELAY_HOSTS).
       - name: Refresh
         id: refresh
         continue-on-error: true
         env:
           SOLO: ${{ github.event.inputs.fuentes }}
+          HISPANIA_RELAY_URL: https://hispania.dev/api/descarga
+          HISPANIA_RELAY_TOKEN: ${{ secrets.HISPANIA_RELAY_TOKEN }}
         run: python tools/fuentes_semanal.py refrescar --solo "$SOLO"
       - name: Guard
         id: guard

@@ -21,9 +21,11 @@ import hashlib
 import http.client
 import itertools
 import json
+import os
 import ssl
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
@@ -59,8 +61,25 @@ def file_digest(path: Path, algo: str) -> str:
     return h.hexdigest()
 
 
+# Two official servers drop the connections of GitHub's runners (they answer from other networks); there the weekly
+# workflow (.github/workflows/datos.yml) asks them through the download relay of the site (descargas/src/index.js,
+# which allows these same hosts). Off unless both variables are set, which only that workflow does. The manifest
+# keeps citing the official address.
+RELAY_HOSTS = frozenset({"sede.sepe.gob.es", "datos.juntadeandalucia.es"})
+
+
+def _relay() -> tuple[str, str]:
+    return os.environ.get("HISPANIA_RELAY_URL", ""), os.environ.get("HISPANIA_RELAY_TOKEN", "")
+
+
 def _request(url: str, method: str = "GET", headers: dict | None = None) -> urllib.request.Request:
-    return urllib.request.Request(url, method=method, headers={"User-Agent": USER_AGENT, **(headers or {})})
+    headers = {"User-Agent": USER_AGENT, **(headers or {})}
+    relay, token = _relay()
+    if not (relay and token and urllib.parse.urlsplit(url).hostname in RELAY_HOSTS):
+        return urllib.request.Request(url, method=method, headers=headers)
+    req = urllib.request.Request(relay + "?url=" + urllib.parse.quote(url, safe=""), method=method, headers=headers)
+    req.add_unredirected_header("Authorization", "Bearer " + token)  # never copied to a redirect's target
+    return req
 
 
 def _retryable(exc: BaseException) -> bool:

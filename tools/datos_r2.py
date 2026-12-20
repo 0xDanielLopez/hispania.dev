@@ -35,6 +35,7 @@ environment (GitHub secrets in the workflow; ~/.secrets/hispania-r2.env on the m
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import datetime as dt
 import hashlib
 import hmac
@@ -56,6 +57,7 @@ EMPTY_SHA = hashlib.sha256(b"").hexdigest()
 UNSIGNED = "UNSIGNED-PAYLOAD"
 BLOCK = 1 << 20
 ATTEMPTS = 4
+PARALLEL = 8  # downloads at once in bajar
 
 
 # ------------------------------------------------------------------ AWS signature version 4 (what R2's S3 API asks)
@@ -363,7 +365,8 @@ def cmd_bajar(bucket: Bucket, raw_ids, interim: bool, data: Path = DATA, manifes
               + ", ".join(kept))
         todo = [k for k in todo if source_of(k) not in ahead]
     print(f"bajar: {len(todo)} files, {_mb(sum(index['files'][k]['bytes'] for k in todo))}")
-    for i, k in enumerate(todo, 1):
+
+    def one(k: str) -> str:
         dest = data / k
         dest.parent.mkdir(parents=True, exist_ok=True)
         tmp = dest.with_name(dest.name + ".part")
@@ -373,8 +376,13 @@ def cmd_bajar(bucket: Bucket, raw_ids, interim: bool, data: Path = DATA, manifes
             tmp.unlink()
             raise RuntimeError(f"{k}: sha256 {got[:12]} is not the index's {index['files'][k]['sha256'][:12]}")
         tmp.replace(dest)
-        hasher(k, dest)
-        print(f"  [{i}/{len(todo)}] {k}", flush=True)
+        return k
+
+    # one HTTPS connection per file costs a few round trips: several at once (a runner copies about 1,000 files)
+    with concurrent.futures.ThreadPoolExecutor(PARALLEL) as pool:
+        for i, k in enumerate(pool.map(one, todo), 1):
+            hasher(k, data / k)
+            print(f"  [{i}/{len(todo)}] {k}", flush=True)
     hasher.save()
     return len(todo)
 

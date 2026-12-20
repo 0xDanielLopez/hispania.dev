@@ -19,6 +19,7 @@ import urllib.parse
 import urllib.request
 from datetime import date
 
+from ..core import fetch
 from ..core.source import Source, SourceInfo
 
 API = "https://datos.juntadeandalucia.es/api/v0/boja/get/search_pagination"
@@ -89,7 +90,7 @@ def merge(into: dict, other: dict) -> None:
 def _get(url: str, tries: int = 4) -> dict:
     for n in range(1, tries + 1):
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+            req = fetch._request(url, headers={"User-Agent": USER_AGENT})  # through the relay on the weekly runner
             with urllib.request.urlopen(req, timeout=60) as r:
                 return json.loads(r.read())
         except (urllib.error.URLError, TimeoutError, ConnectionError, json.JSONDecodeError):
