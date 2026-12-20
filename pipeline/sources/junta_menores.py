@@ -15,8 +15,13 @@ Year = the year of the dataset (the Junta publishes one file per year), not the 
 
 from __future__ import annotations
 
+import json
 import re
+import urllib.error
+import urllib.request
+from datetime import date
 
+from ..core import fetch
 from ..core.source import Source, SourceInfo
 
 HOST = "https://www.juntadeandalucia.es/datosabiertos/portal/dataset"
@@ -25,6 +30,15 @@ FILES = {
     2024: ("cdf0e880-0a19-46cf-a09e-856328d85700", "8438488e-9d85-47f7-8820-b8f0ef45f264", "menores_2024_v1_20250420.csv"),
     2025: ("00510697-b39d-4e19-b142-14565baafabd", "5a95ae9f-8842-4944-bcf9-2db6b08f5394", "menores_2025_v1_20260618.csv"),
 }
+API_PACKAGE = "https://www.juntadeandalucia.es/datosabiertos/portal/api/3/action/package_show?id=contratacion-menor-plataforma-de-contratacion-andalucia-{year}"
+FILE_RE = re.compile(r"^menores_(\d{4})_v(\d+)_(\d+)\.csv$")  # a full-year file; a partial one is menores_YYYYMM_...
+
+
+def version_key(name: str) -> tuple[int, int]:
+    """(version, date) of a full-year file name, so that v10 comes after v2."""
+    m = FILE_RE.match(name)
+    return (int(m.group(2)), int(m.group(3))) if m else (-1, -1)
+RES_URL_RE = re.compile(r"/dataset/([0-9a-f-]{36})/resource/([0-9a-f-]{36})/download/([^/?#]+)$")
 LICENSE = "Reconocimiento 4.0 Internacional (CC BY 4.0)"
 LICENSE_URL = "https://creativecommons.org/licenses/by/4.0/deed.es"
 USER_AGENT = "spain-strategy-map/1.0 (open-source map project)"
@@ -42,6 +56,36 @@ NUTS3_TO_INE = {"ES611": "04", "ES612": "11", "ES613": "14", "ES614": "18", "ES6
 PROVINCE_NAMES = {"04": "Almería", "11": "Cádiz", "14": "Córdoba", "18": "Granada", "21": "Huelva", "23": "Jaén", "29": "Málaga", "41": "Sevilla"}
 NO_PROVINCE = "sin_provincia"  # NUTS2/regional code ("ES61") or empty
 OTHER = "otros"  # any other place code (outside Andalucía or invalid)
+
+
+def discover_year(year: int, timeout: int = 30):
+    """(dataset id, resource id, file name) of the full-year CSV the catalogue lists for `year`, else None.
+    Any network, JSON or shape problem gives None: the caller keeps the editions it already knows."""
+    try:
+        req = urllib.request.Request(API_PACKAGE.format(year=year), headers={"User-Agent": USER_AGENT})
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            data = json.load(r)
+        found = []
+        for res in data["result"]["resources"]:
+            if (res.get("format") or "").upper() != "CSV":
+                continue
+            m = RES_URL_RE.search(res.get("url") or "")
+            fm = FILE_RE.match(m.group(3)) if m else None
+            if fm and int(fm.group(1)) == year:
+                found.append((m.group(1), m.group(2), m.group(3)))
+        return max(found, key=lambda t: version_key(t[2])) if found else None
+    except Exception:  # noqa: BLE001 - any network, JSON or shape problem: keep the editions already known
+        return None
+
+
+def known_editions(today: date | None = None, discover=discover_year) -> dict:
+    """FILES (the floor) plus any newer full-year edition the catalogue lists, up to this calendar year."""
+    out = dict(FILES)
+    for y in range(max(FILES) + 1, (today or date.today()).year + 1):
+        found = discover(y)
+        if found:
+            out[y] = found
+    return out
 
 
 def parse_amount(text: str):
@@ -142,18 +186,43 @@ class JuntaMenores(Source):
         used_for=["contracts_junta"],
     )
 
-    def url(self, year: int) -> str:
-        ds, res, name = FILES[year]
+    def url(self, year: int, editions: dict | None = None) -> str:
+        ds, res, name = (editions or FILES)[year]
         return f"{HOST}/{ds}/resource/{res}/download/{name}"
 
+    def _cached(self) -> dict:
+        """year -> (dataset id, file name) of the newest cached full-year file per year (floor files if none)."""
+        out = {}
+        for p in sorted(self.raw_dir.glob("menores_*.csv"), key=lambda p: version_key(p.name)):
+            m = FILE_RE.match(p.name)
+            if m:
+                out[int(m.group(1))] = p.name  # the newest version of the year wins
+        if not out:
+            out = {y: v[2] for y, v in FILES.items()}
+        man = fetch.read_manifest(self.id)
+        res = {}
+        for y, name in out.items():
+            um = RES_URL_RE.search((man.get(name) or {}).get("url") or "")
+            ds = um.group(1) if um else (FILES[y][0] if y in FILES else None)
+            res[y] = (ds, name)
+        return res
+
     def fetch(self, force: bool = False) -> None:
-        for year, (_ds, _res, name) in FILES.items():
-            self.download(self.url(year), name, force=force, headers={"User-Agent": USER_AGENT})
+        if self.offline:
+            ed = {y: (ds, None, name) for y, (ds, name) in self._cached().items()}
+        else:
+            ed = known_editions()
+        for year in sorted(ed)[-2:]:
+            self.download(self.url(year, ed), ed[year][2], force=force, headers={"User-Agent": USER_AGENT})
 
     def process(self) -> dict:
+        cached = self._cached()
+        if len(cached) < 2:
+            raise FileNotFoundError(f"junta_menores needs two full years, found {sorted(cached)} - run fetch")
         years = {}
         files = []
-        for year, (_ds, _res, name) in FILES.items():
+        for year in sorted(cached)[-2:]:
+            ds, name = cached[year]
             agg = aggregate_file(self.raw_dir / name)
             if agg["rows"] == 0:
                 raise ValueError(f"junta_menores {year}: no valid rows")
@@ -170,7 +239,7 @@ class JuntaMenores(Source):
             "band_definition": f"n_band_T = contratos con importe en [T x (1 - 1/15), T): 14.000 a 15.000 y 37.333 a 40.000",
             "license": LICENSE,
             "license_url": LICENSE_URL,
-            "source_urls": {str(y): DATASET_PAGE.format(dataset=FILES[y][0]) for y in FILES},
+            "source_urls": {str(y): DATASET_PAGE.format(dataset=cached[y][0]) for y in sorted(cached)[-2:]},
             "years": years,
             "_files": files,
         }

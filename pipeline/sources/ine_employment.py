@@ -12,12 +12,14 @@ import csv
 
 from ..core.source import Source, SourceInfo
 from .ine import municipal_code, parse_number
+from .ine_dirce import cached_period, probe_period
 
 CSV_URL = "https://www.ine.es/jaxiT3/files/t/es/csv_bdsc/{id}.csv"
 TABLE_URL = "https://www.ine.es/jaxiT3/Tabla.htm?t={id}"
 BIG_TABLE = "67078"  # municipalities of 500 inhabitants or more
 SMALL_TABLE = "67080"  # municipalities of 50 to 500 inhabitants
-YEAR = "2024"
+YEAR = "2024"  # floor: the newest edition known when this was written; a newer one is found alone
+PERIOD_COL = {BIG_TABLE: 4, SMALL_TABLE: 3}
 AGE = "16 y más años"
 HEADERS = {
     BIG_TABLE: ["Municipios de 500 habitantes o más", "Sexo", "Edad", "Relación con la actividad", "Periodo", "Total"],
@@ -87,24 +89,39 @@ class IneEmployment(Source):
     tables = [BIG_TABLE, SMALL_TABLE]
 
     def fetch(self, force=False):
+        # The addresses never change: each file grows a period. Refresh both when the INE lists a newer one in either.
+        urls = {t: CSV_URL.format(id=t) for t in self.tables}
+        if not force and not self.offline and all((self.raw_dir / f"{t}.csv").exists() for t in self.tables):
+            for t in self.tables:
+                remote = probe_period(urls[t], PERIOD_COL[t])
+                if remote is not None and remote > cached_period(self.raw_dir / f"{t}.csv", PERIOD_COL[t], YEAR):
+                    force = True
         for t in self.tables:
-            self.download(CSV_URL.format(id=t), f"{t}.csv", force=force, expect_binary=False)
+            dest = self.raw_dir / f"{t}.csv"
+            try:
+                self.download(urls[t], f"{t}.csv", force=force, expect_binary=False)
+            except Exception as exc:
+                if not (force and dest.exists()):
+                    raise
+                print(f"    newer edition of {t} not downloaded ({exc}); keeping the cached file")
 
     def process(self):
-        big = parse_activity(read_rows(self.raw_dir / f"{BIG_TABLE}.csv", BIG_TABLE), BIG_TABLE)
-        small = parse_activity(read_rows(self.raw_dir / f"{SMALL_TABLE}.csv", SMALL_TABLE), SMALL_TABLE)
+        # One period for both tables: the newest both files hold, never older than YEAR.
+        year = min(cached_period(self.raw_dir / f"{t}.csv", PERIOD_COL[t], YEAR) for t in self.tables)
+        big = parse_activity(read_rows(self.raw_dir / f"{BIG_TABLE}.csv", BIG_TABLE), BIG_TABLE, year)
+        small = parse_activity(read_rows(self.raw_dir / f"{SMALL_TABLE}.csv", SMALL_TABLE), SMALL_TABLE, year)
         munis = {c: (big.get(c) or small[c]) for c in sorted(set(big) | set(small))}
         if len(munis) < MIN_MUNICIPALITIES:
             raise ValueError(f"only {len(munis)} municipalities in INE tables {BIG_TABLE}/{SMALL_TABLE} (expected about 7,560)")
         full = sum(1 for m in munis.values() if None not in (m.get("employed"), m.get("unemployed")))
         return {
-            "vintage": f"INE: Censo anual de población, relación con la actividad {YEAR}",
+            "vintage": f"INE: Censo anual de población, relación con la actividad {year}",
             "_files": [f"{t}.csv" for t in self.tables],
-            "year": int(YEAR),
+            "year": int(year),
             "tables": {
-                BIG_TABLE: {"title": "Censo: relación con la actividad, municipios de 500 habitantes o más", "period": YEAR,
+                BIG_TABLE: {"title": "Censo: relación con la actividad, municipios de 500 habitantes o más", "period": year,
                             "url": TABLE_URL.format(id=BIG_TABLE)},
-                SMALL_TABLE: {"title": "Censo: relación con la actividad, municipios de 50 a 500 habitantes", "period": YEAR,
+                SMALL_TABLE: {"title": "Censo: relación con la actividad, municipios de 50 a 500 habitantes", "period": year,
                               "url": TABLE_URL.format(id=SMALL_TABLE)}},
             "municipalities": munis,
             "coverage": {"big": len(big), "small": len(small), "overlap": len(set(big) & set(small)),

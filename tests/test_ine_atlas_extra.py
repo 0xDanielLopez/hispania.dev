@@ -110,3 +110,86 @@ A_KEYS = simple.MIX_KEYS
 
 if __name__ == "__main__":
     unittest.main()
+
+
+HEAD = (
+    "Municipios;Distritos;Secciones;Indicadores de renta media;Periodo;Total\n"
+    "01001 Alegría;;;Índice de Gini;{new};27,2\n"
+    "01001 Alegría;;;Índice de Gini;2024;27,4\n"
+    "01001 Alegría;01;;Índice de Gini;2099;1\n"
+    "01001 Alegría;;;Índice de Gini;2023;27,"
+)
+
+
+class _Resp:
+    def __init__(self, body, ctype="text/csv"):
+        self.body, self.headers = body, {"Content-Type": ctype}
+
+    def read(self, n=-1):
+        return self.body
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+class Edition(unittest.TestCase):
+    def _src(self, tmp, year="2024"):
+        from unittest import mock
+        src = A.IneGini()
+        raw = pathlib.Path(tmp)
+        (raw / "37677.csv").write_text(HEAD.format(new=year), encoding="utf-8")
+        p = mock.patch.object(A._AtlasTable, "raw_dir", new_callable=mock.PropertyMock, return_value=raw)
+        p.start()
+        self.addCleanup(p.stop)
+        return src
+
+    def test_newest_period_ignores_districts_and_cut_line(self):
+        self.assertEqual(A.newest_period(HEAD.format(new="2025").encode()), "2025")
+
+    def test_remote_newer_triggers_download(self):
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as t:
+            src = self._src(t)
+            with mock.patch("urllib.request.urlopen", return_value=_Resp(HEAD.format(new="2025").encode())), \
+                    mock.patch.object(A.Source, "download") as dl:
+                src.fetch()
+            dl.assert_called_once()
+            self.assertTrue(dl.call_args.kwargs["force"])
+
+    def test_nothing_newer_keeps_floor(self):
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as t:
+            src = self._src(t)
+            with mock.patch("urllib.request.urlopen", return_value=_Resp(HEAD.format(new="2024").encode())), \
+                    mock.patch.object(A.Source, "download") as dl:
+                src.fetch()
+            dl.assert_not_called()
+
+    def test_probe_failure_or_html_keeps_cached(self):
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as t:
+            src = self._src(t)
+            with mock.patch("urllib.request.urlopen", side_effect=OSError("boom")), \
+                    mock.patch.object(A.Source, "download") as dl:
+                src.fetch()
+            with mock.patch("urllib.request.urlopen", return_value=_Resp(b"<html>", "text/html")), \
+                    mock.patch.object(A.Source, "download") as dl2:
+                src.fetch()
+            dl.assert_not_called()
+            dl2.assert_not_called()
+
+    def test_offline_uses_cache_without_probe(self):
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as t:
+            src = self._src(t, year="2025")
+            with mock.patch.object(A.fetch, "OFFLINE", True), mock.patch("urllib.request.urlopen") as uo:
+                src.fetch()
+            uo.assert_not_called()
+            self.assertEqual(src._year(), "2025")
+
+    def test_year_never_below_floor(self):
+        with tempfile.TemporaryDirectory() as t:
+            self.assertEqual(self._src(t, year="2020")._year(), A.YEAR)

@@ -9,7 +9,10 @@ read line by line (hundreds of MB). A blank or secret cell is None (never 0).
 from __future__ import annotations
 
 import csv
+import re
+import urllib.request
 
+from ..core import fetch
 from ..core.source import Source, SourceInfo
 from .ine import municipal_code, parse_number
 
@@ -17,7 +20,9 @@ CSV_URL = "https://www.ine.es/jaxiT3/files/t/es/csv_bdsc/{id}.csv"
 TABLE_URL = "https://www.ine.es/jaxiT3/Tabla.htm?t={id}"
 GINI_TABLE = "37677"
 MIX_TABLE = "30825"
-YEAR = "2024"
+YEAR = "2024"  # floor: the newest period known when this was written
+HEAD_BYTES = 65536
+PERIOD_RE = re.compile(r"^\d{4}$")
 HEADERS = {
     GINI_TABLE: ["Municipios", "Distritos", "Secciones", "Indicadores de renta media", "Periodo", "Total"],
     MIX_TABLE: ["Municipios", "Distritos", "Secciones", "Distribución por fuente de ingresos", "Periodo", "Total"],
@@ -63,22 +68,71 @@ def parse_atlas(rows, table: str, year: str = YEAR) -> dict[str, dict[str, float
     return out
 
 
+def newest_period(head: bytes) -> str | None:
+    """Newest period in the first bytes of a table CSV. The INE lists the newest period first inside each municipality."""
+    best = None
+    for line in head.decode("utf-8-sig", errors="replace").splitlines()[1:-1]:  # the last line may be cut
+        cells = line.split(";")
+        if len(cells) == 6 and cells[1] == "" and cells[2] == "" and PERIOD_RE.match(cells[4].strip()):
+            best = max(best or "", cells[4].strip())
+    return best
+
+
+def cached_period(path) -> str | None:
+    try:
+        with open(path, "rb") as f:
+            return newest_period(f.read(HEAD_BYTES))
+    except OSError:
+        return None
+
+
+def remote_period(table: str, timeout: int = 30) -> str | None:
+    """Newest period the INE serves today (ranged GET of the file head); None on any failure or an HTML answer."""
+    try:
+        req = fetch._request(CSV_URL.format(id=table), "GET", {"Range": f"bytes=0-{HEAD_BYTES - 1}"})
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            if (r.headers.get("Content-Type") or "").lower().startswith("text/html"):
+                return None
+            return newest_period(r.read(HEAD_BYTES))
+    except Exception:
+        return None
+
+
 class _AtlasTable(Source):
     table = ""
 
+    def _csv(self):
+        return self.raw_dir / f"{self.table}.csv"
+
+    def _year(self) -> str:
+        """Newest period in the cached file, never below the floor YEAR."""
+        return max(YEAR, cached_period(self._csv()) or "")
+
     def fetch(self, force=False):
-        self.download(CSV_URL.format(id=self.table), f"{self.table}.csv", force=force, expect_binary=False)
+        url, rel = CSV_URL.format(id=self.table), f"{self.table}.csv"
+        if not force and self._csv().exists() and not fetch.OFFLINE:
+            # The file holds every period under one URL: re-download only when the INE serves a newer one.
+            newer = remote_period(self.table)
+            if newer and newer > self._year():
+                print(f"    INE table {self.table}: new period {newer}")
+                try:
+                    self.download(url, rel, force=True, expect_binary=False)
+                except Exception as exc:  # keep the cached edition
+                    print(f"    ! {self.table}: refresh failed ({exc}); keeping the cached file")
+            return
+        self.download(url, rel, force=force, expect_binary=False)
 
     def _process(self, title: str):
-        munis = parse_atlas(read_rows(self.raw_dir / f"{self.table}.csv", self.table), self.table)
+        year = self._year()
+        munis = parse_atlas(read_rows(self._csv(), self.table), self.table, year)
         if len(munis) < MIN_MUNICIPALITIES[self.table]:
             raise ValueError(f"only {len(munis)} municipalities in INE table {self.table}")
         keys = list((GINI_LABELS if self.table == GINI_TABLE else MIX_LABELS).values())
         return {
-            "vintage": f"INE: Atlas de distribución de renta de los hogares {YEAR}, tabla {self.table}",
+            "vintage": f"INE: Atlas de distribución de renta de los hogares {year}, tabla {self.table}",
             "_files": [f"{self.table}.csv"],
-            "year": int(YEAR),
-            "tables": {self.table: {"title": title, "period": YEAR, "url": TABLE_URL.format(id=self.table)}},
+            "year": int(year),
+            "tables": {self.table: {"title": title, "period": year, "url": TABLE_URL.format(id=self.table)}},
             "municipalities": dict(sorted(munis.items())),
             "coverage": {"municipalities": len(munis),
                          **{k: sum(1 for m in munis.values() if m.get(k) is not None) for k in keys}},

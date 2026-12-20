@@ -302,10 +302,11 @@ uv run python -m pipeline serve [--port 8765]         # sirve web/
 ### Actualización semanal
 
 Las fuentes cuyos datos cambian en origen se actualizan solas: el workflow `.github/workflows/datos.yml` corre cada
-martes en GitHub Actions. `tools/fuentes_semanal.py` dice cuáles (`POLICY`: 9 cada semana, 9 cada mes, 4 cada
-trimestre) y por qué las demás no (`FUERA`: ediciones fijas, año escrito en el código, ficheros revisados a mano o
-datos de personas). Las tres fuentes de tablas grandes del INE (3,9 GB) solo se vuelven a bajar si el servidor dice
-que han cambiado (`Last-Modified`). Los embalses tienen su propio workflow (`embalses.yml`, lunes y jueves).
+martes en GitHub Actions. `tools/fuentes_semanal.py` dice cuáles (`POLICY`: 9 cada semana, 15 cada mes, 6 cada
+trimestre) y por qué las demás no (`FUERA`: ediciones fijas, ficheros revisados a mano, datos de personas o una
+edición nueva cuyo nombre no se puede adivinar). Las fuentes con el año en su fichero o en su tabla buscan solas la
+edición más nueva (prueban la del año siguiente o leen el último periodo de la tabla). Las siete fuentes de tablas
+grandes del INE (4,6 GB) solo se vuelven a bajar si el servidor dice que han cambiado (`Last-Modified`). Los embalses tienen su propio workflow (`embalses.yml`, lunes y jueves).
 
 El runner no tiene `data/`: copia de un bucket privado de Cloudflare R2 los ficheros intermedios, los manifiestos y
 las pocas descargas que necesita (`tools/datos_r2.py`; las claves van en secretos del repositorio). Antes de bajar

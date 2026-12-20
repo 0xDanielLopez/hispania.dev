@@ -163,5 +163,27 @@ class SimpleSeries(unittest.TestCase):
         self.assertIsNone(simple_series._round(None, 1))
 
 
+
+class EditionLabels(unittest.TestCase):
+    """INE indicators whose source picks the newest period by itself name the year of their data."""
+
+    def test_rows_follow_the_year_of_the_data(self):
+        rows = {r[0]: r for r in simple.INDICATORS}
+        same = simple.edition_indicator(rows["gini"], {"gini": rows["gini"][4]})
+        self.assertIs(same, rows["gini"])
+        newer = simple.edition_indicator(rows["gini"], {"gini": rows["gini"][4] + 1})
+        self.assertEqual(newer[4], rows["gini"][4] + 1)
+        self.assertIn(str(rows["gini"][4] + 1), newer[5])
+        self.assertNotIn(str(rows["gini"][4]), newer[5])
+        for key in ("census_unemployment", "pensions_income", "companies"):
+            self.assertIn(str(rows[key][4]), rows[key][5], key)  # the year to replace is in the source text
+
+    def test_sources_follow_the_years(self):
+        self.assertEqual(simple.edition_sources(2024, 2025), simple.SOURCES)
+        text = simple.edition_sources(2025, 2026)
+        self.assertIn("relación con la actividad 2025", text)
+        self.assertIn("Directorio Central de Empresas 2026", text)
+
+
 if __name__ == "__main__":
     unittest.main()

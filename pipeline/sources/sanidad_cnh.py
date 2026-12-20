@@ -25,17 +25,25 @@ from __future__ import annotations
 
 import json
 import re
+import urllib.error
+import urllib.request
 import xml.etree.ElementTree as ET
 import zipfile
 
+from datetime import date
+
+from ..core import fetch
 from ..core.paths import INTERIM
 from ..core.source import Source, SourceInfo
 from .ine_sections import _xlsx_rows
 
-URL = "https://www.sanidad.gob.es/estadEstudios/estadisticas/sisInfSanSNS/ofertaRecursos/hospitales/docs/CNH_2025.xlsx"
+URL_TEMPLATE = "https://www.sanidad.gob.es/estadEstudios/estadisticas/sisInfSanSNS/ofertaRecursos/hospitales/docs/CNH_{year}.xlsx"
+FLOOR_YEAR = 2025  # newest edition known in the code; discovery never goes below it
+URL = URL_TEMPLATE.format(year=FLOOR_YEAR)
 HOME_URL = "https://www.sanidad.gob.es/estadEstudios/estadisticas/sisInfSanSNS/ofertaRecursos/hospitales/home.htm"
 LEGAL_URL = "https://www.sanidad.gob.es/avisoLegal/home.htm"
-FILE = "CNH_2025.xlsx"
+FILE = f"CNH_{FLOOR_YEAR}.xlsx"
+FILE_RE = re.compile(r"^CNH_(\d{4})\.xlsx$")
 SHEET = "DIRECTORIO DE HOSPITALES"
 CATALOGUE = "Catálogo Nacional de Hospitales 2025"
 AS_OF = "2024-12-31"
@@ -54,6 +62,39 @@ CLASS_NAME = {
     "otros": "Otros centros con internamiento",
 }
 CODE_RE = re.compile(r"^\d{6}$")
+
+
+def edition_labels(year: int) -> dict:
+    """Texts that depend on the edition: the catalogue of year N lists the hospitals running on 31 December of N-1."""
+    return {"catalogue": f"Catálogo Nacional de Hospitales {year}", "as_of": f"{year - 1}-12-31",
+            "as_of_label": f"31 de diciembre de {year - 1}"}
+
+
+def edition_served(url: str, timeout: int = 30) -> bool:
+    """True if the ministry serves a spreadsheet at `url`. A missing file answers 404 or an HTML page: both mean no."""
+    if not fetch.url_exists(url, timeout):
+        return False
+    try:
+        with urllib.request.urlopen(fetch._request(url, "GET", {"Range": "bytes=0-0"}), timeout=timeout) as r:
+            return r.status in (200, 206) and "html" not in (r.headers.get("Content-Type") or "").lower()
+    except (urllib.error.URLError, TimeoutError, ConnectionError, OSError):
+        return False
+
+
+def edition_to_fetch(offline: bool, cached: list[int], today: date | None = None) -> int:
+    """Year of the edition to fetch: the newest one the ministry serves (this year or the next, never below the floor).
+    Offline: the newest cached one. A probe that fails counts as "not served", so the floor is the safe answer."""
+    newest = max([y for y in cached if y >= FLOOR_YEAR] or [FLOOR_YEAR])
+    if offline:
+        return newest
+    top = (today or date.today()).year + 1
+    for y in range(top, newest, -1):
+        try:
+            if edition_served(URL_TEMPLATE.format(year=y)):
+                return y
+        except Exception:  # noqa: BLE001 - discovery must never fail the fetch
+            continue
+    return newest
 
 
 def dependency(code: str) -> str | None:
@@ -141,13 +182,22 @@ class SanidadCnh(Source):
         used_for=["Capa de hospitales"],
     )
 
+    def _cached_years(self) -> list[int]:
+        return sorted(int(m.group(1)) for p in self.raw_dir.glob("CNH_*.xlsx") if (m := FILE_RE.match(p.name)))
+
     def fetch(self, force: bool = False):
-        self.download(URL, FILE, force=force, expect_binary=True)
+        year = edition_to_fetch(self.offline, self._cached_years())
+        self.download(URL_TEMPLATE.format(year=year), f"CNH_{year}.xlsx", force=force, expect_binary=True)
 
     def process(self) -> dict:
-        path = self.raw_dir / FILE
-        if not path.exists():
-            raise FileNotFoundError(f"{path} missing - run: uv run python -m pipeline fetch sanidad_cnh")
+        years = [y for y in self._cached_years() if y >= FLOOR_YEAR]
+        if not years:
+            raise FileNotFoundError(f"no CNH_<year>.xlsx in {self.raw_dir} - run: uv run python -m pipeline fetch sanidad_cnh")
+        year = years[-1]
+        file = f"CNH_{year}.xlsx"
+        path = self.raw_dir / file
+        lab = edition_labels(year)
+        catalogue, as_of, as_of_label = lab["catalogue"], lab["as_of"], lab["as_of_label"]
         known = {m["code"] for m in json.loads((INTERIM / "gisco_lau.json").read_text(encoding="utf-8"))["data"]["municipalities"]}
         out = parse_hospitals(_xlsx_rows(path, SHEET), known)
         n = len(out["hospitals"])
@@ -156,9 +206,9 @@ class SanidadCnh(Source):
         print(f"    {n} hospitals, {sum(h['beds'] or 0 for h in out['hospitals']):,} beds; {out['stats']}")
         saved = file_date(path)
         return {
-            "vintage": f"{CATALOGUE} (a {AS_OF_LABEL})",
-            "_files": [FILE],
-            "catalogue": CATALOGUE, "as_of": AS_OF, "as_of_label": AS_OF_LABEL, "file_date": saved,
+            "vintage": f"{catalogue} (a {as_of_label})",
+            "_files": [file],
+            "catalogue": catalogue, "as_of": as_of, "as_of_label": as_of_label, "file_date": saved,
             "classes": CLASS_NAME,
             **out,
         }

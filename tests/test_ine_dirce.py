@@ -99,3 +99,53 @@ class Rates(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Edition(unittest.TestCase):
+    """The CSV address never changes and the file lists every period: the newest one is read from the data."""
+
+    def test_newest_period_floor_and_newer(self):
+        rows = [["", "", "", "Total", "2024", "1"], ["", "", "", "Total", "2025", "1"]]
+        self.assertEqual(D.newest_period(rows, 4, "2025"), "2025")
+        self.assertEqual(D.newest_period(rows + [["", "", "", "Total", "2026", "1"]], 4, "2025"), "2026")
+        self.assertEqual(D.newest_period([], 4, "2025"), "2025")
+
+    def _fake(self, body=b"", ctype="text/csv", error=None):
+        import unittest.mock as m
+        resp = m.MagicMock()
+        resp.headers = {"Content-Type": ctype}
+        resp.read.return_value = body
+        resp.__enter__.return_value = resp
+        return m.patch("urllib.request.urlopen", side_effect=error) if error else m.patch("urllib.request.urlopen", return_value=resp)
+
+    def test_probe_reads_newest_and_fails_safe(self):
+        head = "Totales;Provincias;Municipios;Grupos CNAE;Periodo;Total\n"
+        body = (head + "Total Nacional;;;Total;2026;1\nTotal Nacional;;;Total;2025;1\nTotal Nacional;;;Tot").encode()
+        with self._fake(body):
+            self.assertEqual(D.probe_period("http://x/a.csv", 4), "2026")
+        with self._fake(b"<html>", ctype="text/html"):
+            self.assertIsNone(D.probe_period("http://x/a.csv", 4))
+        with self._fake(error=OSError("boom")):
+            self.assertIsNone(D.probe_period("http://x/a.csv", 4))
+
+    def _fetch(self, remote, cached=True, offline=False):
+        import unittest.mock as m
+        with tempfile.TemporaryDirectory() as d:
+            src = D.IneDirce()
+            raw = pathlib.Path(d)
+            if cached:
+                (raw / "4721.csv").write_text("a;b;c;d;Periodo;f\nx;;;Total;2025;1\n", encoding="utf-8")
+            with m.patch.object(D.IneDirce, "raw_dir", raw), m.patch.object(D.IneDirce, "offline", offline), \
+                    m.patch.object(D, "probe_period", return_value=remote), m.patch.object(D.IneDirce, "download") as dl:
+                src.fetch()
+            return dl.call_args.kwargs["force"]
+
+    def test_fetch_refreshes_only_for_a_newer_edition(self):
+        self.assertTrue(self._fetch("2026"))  # newer found
+        self.assertFalse(self._fetch("2025"))  # nothing newer: the floor
+        self.assertFalse(self._fetch(None))  # probe failed: the floor
+        self.assertFalse(self._fetch("2026", offline=True))  # offline: cached
+        self.assertFalse(self._fetch("2026", cached=False))  # nothing cached: plain download (gets the newest anyway)
+
+    def test_process_uses_newest_cached_period(self):
+        self.assertEqual(D.cached_period(pathlib.Path("/nonexistent/x.csv"), 4, "2025"), "2025")

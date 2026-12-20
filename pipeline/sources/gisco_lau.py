@@ -1,14 +1,46 @@
 """Spanish municipalities from the Eurostat GISCO LAU 2024 boundaries (1:1 million)."""
 
 import json
+import re
+import urllib.error
+import urllib.request
+from datetime import date
 
+from ..core import fetch
 from ..core.geo import geojson_rings
 from ..core.source import Source, SourceInfo
 from ._spain import CCAA, PROVINCE_TO_CCAA
 
-URL = "https://gisco-services.ec.europa.eu/distribution/v2/lau/geojson/LAU_RG_01M_2024_4326.geojson"
-FILE = "LAU_RG_01M_2024_4326.geojson"
+URL = "https://gisco-services.ec.europa.eu/distribution/v2/lau/geojson/LAU_RG_01M_{year}_4326.geojson"
+FILE = "LAU_RG_01M_{year}_4326.geojson"
+FLOOR_YEAR = 2024  # newest edition known when this was written; never go below it
 MIN_MUNICIPALITIES = 8100
+
+
+def edition_served(url: str, timeout: int = 30) -> bool:
+    """True if the publisher serves a data file at `url`; a text/html answer counts as missing."""
+    if not fetch.url_exists(url, timeout):
+        return False
+    try:
+        with urllib.request.urlopen(fetch._request(url, "GET", {"Range": "bytes=0-0"}), timeout=timeout) as r:
+            return r.status in (200, 206) and "html" not in (r.headers.get("Content-Type") or "").lower()
+    except (urllib.error.URLError, TimeoutError, ConnectionError):
+        return False
+
+
+def newest_year(offline: bool, cached: list[int], today: date | None = None) -> int:
+    """Edition year to fetch. Never below FLOOR_YEAR nor below the newest cached edition. Offline: newest cached.
+    Online: a newer year (up to next year) the publisher serves; a failed probe counts as "not served"."""
+    newest = max([y for y in cached if y >= FLOOR_YEAR] or [FLOOR_YEAR])
+    if offline:
+        return newest
+    for y in range((today or date.today()).year + 1, newest, -1):
+        try:
+            if edition_served(URL.format(year=y)):
+                return y
+        except Exception:  # noqa: BLE001 - a failed probe must never break the fetch
+            continue
+    return newest
 
 
 def iter_features(text: str):
@@ -64,11 +96,18 @@ class GiscoLau(Source):
         used_for=["Mapa: tierra y agua", "Límites de las comunidades autónomas", "Búsqueda de municipios"],
     )
 
+    def _cached_years(self) -> list[int]:
+        pat = re.compile(FILE.format(year=r"(\d{4})") + "$")
+        return sorted(int(m.group(1)) for p in self.raw_dir.glob("LAU_RG_01M_*_4326.geojson") if (m := pat.match(p.name)))
+
     def fetch(self, force=False):
-        self.download(URL, FILE, force=force)
+        y = newest_year(self.offline, self._cached_years())
+        self.download(URL.format(year=y), FILE.format(year=y), force=force)
 
     def process(self):
-        text = (self.raw_dir / FILE).read_text(encoding="utf-8")
+        year = max([y for y in self._cached_years() if y >= FLOOR_YEAR] or [FLOOR_YEAR])
+        file = FILE.format(year=year)
+        text = (self.raw_dir / file).read_text(encoding="utf-8")
         munis = parse_spanish_municipalities(text)
         del text
         if len(munis) < MIN_MUNICIPALITIES:
@@ -77,8 +116,8 @@ class GiscoLau(Source):
         if missing:
             raise ValueError(f"no municipalities for provinces {missing}")
         return {
-            "vintage": "GISCO LAU 2024 (1:1 millón)",
-            "_files": [FILE],
+            "vintage": f"GISCO LAU {year} (1:1 millón)",
+            "_files": [file],
             "municipalities": munis,
             "ccaa": CCAA,
         }

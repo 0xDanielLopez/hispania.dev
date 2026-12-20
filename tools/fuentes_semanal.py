@@ -80,10 +80,19 @@ POLICY = {
     "ourairports": ("forzar", "mensual"),
     "tdtchannels": ("forzar", "mensual"),
     "wikidata_heritage": ("forzar", "mensual"),
+    # these find their newest edition or period by themselves (20-12-2026); the INE ones go through HEAD_CHECK
+    "auf": ("descubre", "mensual"),
+    "ine_dirce": ("forzar", "mensual"),
+    "ine_employment": ("forzar", "mensual"),
+    "ine_gini": ("forzar", "mensual"),
+    "ine_income_sources": ("forzar", "mensual"),
+    "sanidad_cnh": ("descubre", "mensual"),
     "hacienda_conprel_programas": ("forzar", "trimestral"),
     "ine": ("forzar", "trimestral"),
     "ine_age": ("forzar", "trimestral"),
     "ine_migration": ("forzar", "trimestral"),
+    "gisco_lau": ("descubre", "trimestral"),
+    "junta_menores": ("descubre", "trimestral"),
 }
 
 # Raw folders that builders read directly (not through data/interim), so `build --force` needs them on the runner:
@@ -93,31 +102,23 @@ BUILD_RAW = ("boe_sueldos", "dera_hidrografia", "gencat_mossos", "ide_sevilla_ap
              "ide_sevilla_carril_bici", "ine_ipva", "ine_salarios", "ine_sections", "ispa", "natural_earth")
 
 _FIXED = "fixed release or history: it does not change upstream"
-_YEAR = "the edition or year is written in the code: a new one needs a code change"
 _HAND = "a file received or typed by hand, checked by a person"
 FUERA = {
-    "aeat_irpf": _YEAR,
+    "aeat_irpf": "the pages of each edition have names that cannot be predicted (a hash): a new edition needs a code change",
     "atlas_elecciones_republica": _FIXED,
-    "auf": _YEAR,
     "boe_sueldos": _HAND,
     "etopo": _FIXED,
     "gencat_mossos": _HAND,
-    "gisco_lau": _YEAR,
     "gppd": _FIXED,
-    "hacienda_conprel": _YEAR,
-    "hacienda_sepg": _YEAR,
-    "ine_dirce": _YEAR,
-    "ine_employment": _YEAR,
-    "ine_gini": _YEAR,
-    "ine_income_sources": _YEAR,
+    "hacienda_conprel": "the newest year is first a provisional advance at the same address as the final one: a person chooses",
+    "hacienda_sepg": _HAND,
     "ine_salarios": _HAND,
-    "interior_crime": _YEAR,
+    "interior_crime": "builders and texts read fixed years (lenses, explorer, transparency): a new edition needs a code change",
     "interior_fallecidos": _FIXED,
     "interior_historia_votos": _FIXED,
     "interior_municipales": _FIXED,
     "interior_municipales_1979": _FIXED,
     "ispa": "pay of named officials: a person reviews each update",
-    "junta_menores": _YEAR,
     "mapspainhist_censos": _FIXED,
     "miteco_aguas_bano": _HAND,
     "miteco_embalses": "refreshed by its own workflow, embalses.yml (Monday and Thursday)",
@@ -127,9 +128,8 @@ FUERA = {
     "natural_earth_infra": _FIXED,
     "nucleares": _HAND,
     "ohm_historia": _FIXED,
-    "sanidad_cnh": _YEAR,
-    "serpavi": _YEAR,
-    "setelec_cobertura": _YEAR,
+    "serpavi": "the name of a new file cannot be predicted and there is no listing to read: a new one needs a code change",
+    "setelec_cobertura": "the file name changes with each edition and its period is checked in the code: a new one needs a code change",
     "wikidata_personajes": "people: a person reviews each update",
     "worldcover": _FIXED,
 }
@@ -167,10 +167,10 @@ def _read(path: Path) -> dict:
         return {}
 
 
-# Sources made of a fixed list of big INE tables (3.9 GB in all): a HEAD per file says whether the server has a newer
+# Sources made of a fixed list of big INE tables (4.6 GB in all): a HEAD per file says whether the server has a newer
 # copy than the one downloaded (INE sends Last-Modified, checked 20-12-2026), so an unchanged quarter costs 9 requests
 # and not an hour of downloads. Only for these: a source whose list of files grows (a new year) needs its fetch.
-HEAD_CHECK = frozenset({"ine", "ine_age", "ine_migration"})
+HEAD_CHECK = frozenset({"ine", "ine_age", "ine_migration", "ine_dirce", "ine_employment", "ine_gini", "ine_income_sources"})
 
 
 def _last_modified(url: str) -> dt.datetime | None:

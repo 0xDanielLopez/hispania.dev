@@ -103,3 +103,31 @@ def row_(code):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Edition(unittest.TestCase):
+    """The CSV addresses never change and each file lists every period: refresh when either lists a newer one."""
+
+    def _fetch(self, remote_big, remote_small, offline=False):
+        import unittest.mock as m
+        with tempfile.TemporaryDirectory() as d:
+            raw = pathlib.Path(d)
+            (raw / "67078.csv").write_text("h\nx;Total;16 y más años;Total;2024;1\n", encoding="utf-8")
+            (raw / "67080.csv").write_text("h\nx;Total;Total;2024;1\n", encoding="utf-8")
+            probe = lambda url, col, *a: remote_big if "67078" in url else remote_small
+            with m.patch.object(E.IneEmployment, "raw_dir", raw), m.patch.object(E.IneEmployment, "offline", offline), \
+                    m.patch.object(E, "probe_period", side_effect=probe), m.patch.object(E.IneEmployment, "download") as dl:
+                E.IneEmployment().fetch()
+            return [c.kwargs["force"] for c in dl.call_args_list]
+
+    def test_newest_found(self):
+        self.assertEqual(self._fetch("2025", "2024"), [True, True])
+
+    def test_nothing_newer_is_the_floor(self):
+        self.assertEqual(self._fetch("2024", "2024"), [False, False])
+
+    def test_probe_failure_is_the_floor(self):
+        self.assertEqual(self._fetch(None, None), [False, False])
+
+    def test_offline_uses_cached(self):
+        self.assertEqual(self._fetch("2025", "2025", offline=True), [False, False])

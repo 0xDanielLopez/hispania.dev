@@ -5,13 +5,18 @@ from __future__ import annotations
 import posixpath
 import re
 import unicodedata
+import urllib.error
+import urllib.request
 import zipfile
 import xml.etree.ElementTree as ET
+from datetime import date
 
+from ..core import fetch
 from ..core.source import Source, SourceInfo
 
-URL = "https://www.ine.es/metodologia/iu/AmbitosterritorialesIU2026.xlsx"
-FILE = "AmbitosterritorialesIU2026.xlsx"
+URL = "https://www.ine.es/metodologia/iu/AmbitosterritorialesIU{year}.xlsx"
+FILE = "AmbitosterritorialesIU{year}.xlsx"
+FLOOR_YEAR = 2026  # newest edition known when this was written; never go below it
 SHEET = "Areas_Urbanas_Funcionales"
 EXPECTED_AUF = 68
 MIN_ROWS = 1900
@@ -109,6 +114,32 @@ def parse_auf(rows: list[list[str]]) -> tuple[list[dict], list[dict]]:
     return out, dups
 
 
+def edition_served(url: str, timeout: int = 30) -> bool:
+    """True if the publisher serves a data file at `url`; a text/html answer counts as missing."""
+    if not fetch.url_exists(url, timeout):
+        return False
+    try:
+        with urllib.request.urlopen(fetch._request(url, "GET", {"Range": "bytes=0-0"}), timeout=timeout) as r:
+            return r.status in (200, 206) and "html" not in (r.headers.get("Content-Type") or "").lower()
+    except (urllib.error.URLError, TimeoutError, ConnectionError):
+        return False
+
+
+def newest_year(offline: bool, cached: list[int], today: date | None = None) -> int:
+    """Edition year to fetch. Never below FLOOR_YEAR nor below the newest cached edition. Offline: newest cached.
+    Online: a newer year (up to next year) the publisher serves; a failed probe counts as "not served"."""
+    newest = max([y for y in cached if y >= FLOOR_YEAR] or [FLOOR_YEAR])
+    if offline:
+        return newest
+    for y in range((today or date.today()).year + 1, newest, -1):
+        try:
+            if edition_served(URL.format(year=y)):
+                return y
+        except Exception:  # noqa: BLE001 - a failed probe must never break the fetch
+            continue
+    return newest
+
+
 class Auf(Source):
     info = SourceInfo(
         id="auf",
@@ -122,19 +153,26 @@ class Auf(Source):
         used_for=["Portada: capa del tiempo (una previsión por área urbana)", "Enlaces antiguos a una ciudad (?scope=)"],
     )
 
+    def _cached_years(self) -> list[int]:
+        pat = re.compile(FILE.format(year=r"(\d{4})") + "$")
+        return sorted(int(m.group(1)) for p in self.raw_dir.glob("AmbitosterritorialesIU*.xlsx") if (m := pat.match(p.name)))
+
     def fetch(self, force=False):
-        self.download(URL, FILE, force=force, expect_binary=True)
+        y = newest_year(self.offline, self._cached_years())
+        self.download(URL.format(year=y), FILE.format(year=y), force=force, expect_binary=True)
 
     def process(self):
-        cities, dups = parse_auf(read_sheet(self.raw_dir / FILE))
+        year = max([y for y in self._cached_years() if y >= FLOOR_YEAR] or [FLOOR_YEAR])
+        file = FILE.format(year=year)
+        cities, dups = parse_auf(read_sheet(self.raw_dir / file))
         members = [m for c in cities for m in c["members"]]
         if len(cities) != EXPECTED_AUF:
             raise ValueError(f"{len(cities)} AUF, expected {EXPECTED_AUF}")
         if len(members) + len(dups) < MIN_ROWS:
             raise ValueError(f"only {len(members) + len(dups)} AUF member rows (expected about 1,996)")
         return {
-            "vintage": "INE, Áreas urbanas funcionales 2026",
-            "_files": [FILE],
+            "vintage": f"INE, Áreas urbanas funcionales {year}",
+            "_files": [file],
             "cities": cities,
             "duplicates": dups,
         }

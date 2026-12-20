@@ -5,6 +5,8 @@ Synthetic rows only (invented hospitals, phone numbers and e-mails that must nev
 import tempfile
 import unittest
 import zipfile
+from datetime import date
+from unittest import mock
 from pathlib import Path
 
 from pipeline.build import hospitales, lenses
@@ -206,3 +208,37 @@ class MergedHospitalFieldsTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class EditionDiscoveryTest(unittest.TestCase):
+    def test_newest_served_edition_wins(self):
+        with mock.patch.object(cnh, "edition_served", side_effect=lambda u: u.endswith("CNH_2026.xlsx")):
+            self.assertEqual(cnh.edition_to_fetch(False, [2025], date(2026, 12, 1)), 2026)
+
+    def test_nothing_newer_gives_the_floor(self):
+        with mock.patch.object(cnh, "edition_served", return_value=False):
+            self.assertEqual(cnh.edition_to_fetch(False, [2025], date(2026, 12, 1)), cnh.FLOOR_YEAR)
+
+    def test_probe_failure_gives_the_floor(self):
+        with mock.patch.object(cnh, "edition_served", side_effect=OSError("boom")):
+            self.assertEqual(cnh.edition_to_fetch(False, [], date(2026, 12, 1)), cnh.FLOOR_YEAR)
+
+    def test_probe_failure_keeps_the_newest_cached(self):
+        with mock.patch.object(cnh, "edition_served", side_effect=OSError("boom")):
+            self.assertEqual(cnh.edition_to_fetch(False, [2025, 2026], date(2027, 3, 1)), 2026)
+
+    def test_html_answer_is_missing(self):
+        resp = mock.MagicMock(status=206, headers={"Content-Type": "text/html; charset=iso-8859-1"})
+        resp.__enter__.return_value = resp
+        with mock.patch.object(cnh.fetch, "url_exists", return_value=True), mock.patch.object(cnh.urllib.request, "urlopen", return_value=resp):
+            self.assertFalse(cnh.edition_served("https://example.invalid/CNH_2026.xlsx"))
+
+    def test_offline_uses_newest_cached(self):
+        with mock.patch.object(cnh, "edition_served") as probe:
+            self.assertEqual(cnh.edition_to_fetch(True, [2025, 2026]), 2026)
+            self.assertEqual(cnh.edition_to_fetch(True, []), cnh.FLOOR_YEAR)
+            probe.assert_not_called()
+
+    def test_labels_follow_the_year(self):
+        self.assertEqual(cnh.edition_labels(2025), {"catalogue": "Catálogo Nacional de Hospitales 2025", "as_of": "2024-12-31", "as_of_label": "31 de diciembre de 2024"})
+        self.assertEqual(cnh.edition_labels(2026)["as_of"], "2025-12-31")

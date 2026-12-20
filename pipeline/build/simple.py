@@ -708,6 +708,23 @@ def irpf_credit(irpf: dict) -> str:
     return f"Estadística de los declarantes del IRPF por municipios, ejercicio {irpf['year']}. Origen de los datos: Agencia Tributaria (AEAT)." + (f" Última actualización: {dates}." if dates else "")
 
 
+def edition_indicator(row: tuple, edition: dict) -> tuple:
+    """An indicator row with the year of its data. Some INE sources take the newest period of their table by themselves
+    (pipeline/sources/ine_dirce.py, ine_employment.py, ine_atlas_extra.py): the year of the row and the year in its
+    source text follow the data."""
+    key, label, unit, fmt, year, src, higher, icon = row
+    if key not in edition or int(edition[key]) == year:
+        return row
+    new = int(edition[key])
+    return (key, label, unit, fmt, new, src.replace(str(year), str(new)), higher, icon)
+
+
+def edition_sources(emp_year: int, dirce_year: int) -> str:
+    """SOURCES with the years of the census activity tables and of the company directory taken from their data."""
+    return (SOURCES.replace("relación con la actividad 2024", f"relación con la actividad {int(emp_year)}")
+            .replace("Directorio Central de Empresas 2025", f"Directorio Central de Empresas {int(dirce_year)}"))
+
+
 def build() -> None:
     ispa = load_interim("ispa")
     aff = load_interim("ss_afiliados")
@@ -736,6 +753,9 @@ def build() -> None:
     eterms = employment_terms(emp)
     census_unemp = {c: unemployment_rate([c], eterms) for c in eterms if eterms[c][1] > 0}
     gini_doc, mix_doc = load_interim("ine_gini"), load_interim("ine_income_sources")
+    edition = {"census_unemployment": emp["year"], "gini": gini_doc["year"], "pensions_income": mix_doc["year"],
+               "companies": dirce["year"]}
+    indicators = [edition_indicator(i, edition) for i in indicators]
     gini_idx, p80p20 = atlas_gini(gini_doc)
     pensions = {c: m["pensions"] for c, m in mix_doc["municipalities"].items() if m.get("pensions") is not None}
     external = {"gini": gini_idx, "pensions_income": pensions, "mayor_pay": mayor_pay, "turnout_2023": turnout, "rent_change": rent, "single_households": single, "under18": under18,
@@ -867,7 +887,7 @@ def build() -> None:
 
     vintage = load_interim_payload("ine_series")["vintage"]
     doc = {
-        "meta": {"sources": SOURCES + ispa_credit(ispa) + " " + interior_credit(interior) + " " + broadband_credit(cov) + " " + affiliates_credit(aff) + " " + irpf_credit(irpf) + " " + LIMITS_CREDIT,
+        "meta": {"sources": edition_sources(emp["year"], dirce["year"]) + ispa_credit(ispa) + " " + interior_credit(interior) + " " + broadband_credit(cov) + " " + affiliates_credit(aff) + " " + irpf_credit(irpf) + " " + LIMITS_CREDIT,
                  "points_sources": "Aeropuertos: OurAirports (dominio público). Puertos: Natural Earth (dominio público). "
                                    "Patrimonio Mundial: Wikidata (CC0).",
                  "years": {"income": 2024, "population": 2026, "series": [2015, 2024], "mayor_pay": ispa["ano"], "turnout_2023": 2023, "rent_change": int(ipva["latest"]), "interior_balance": 2024, "census_unemployment": int(emp["year"]), "companies": int(dirce["year"]), "gini": int(gini_doc["year"]), "pensions_income": int(mix_doc["year"]),
