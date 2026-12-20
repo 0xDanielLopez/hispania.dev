@@ -48,6 +48,8 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:  # run as `python tools/fuentes_semanal.py`: the pipeline package lives in ROOT
+    sys.path.insert(0, str(ROOT))
 RAW = ROOT / "data" / "raw"
 REPORT = ROOT / "out" / "fuentes_semanal.json"  # out/ is git-ignored
 SITE = "https://hispania.dev/"

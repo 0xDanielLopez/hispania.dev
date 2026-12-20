@@ -117,6 +117,17 @@ class HeadCheck(unittest.TestCase):
                     self.assertTrue(entry["url"].startswith("https://www.ine.es/jaxiT3/files/t/"), sid)
 
 
+class AsAScript(unittest.TestCase):
+    def test_the_pipeline_package_is_found_when_run_as_a_script(self):
+        # the workflow runs `python tools/fuentes_semanal.py`; -I drops the current folder from the path, as there
+        import subprocess
+        import sys
+        code = ("import runpy; runpy.run_path('tools/fuentes_semanal.py', run_name='script'); "
+                "import pipeline.core.fetch; print('ok')")
+        r = subprocess.run([sys.executable, "-I", "-c", code], cwd=ROOT, capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.stdout.strip(), "ok", r.stderr[-400:])
+
+
 class Recovery(unittest.TestCase):
     PUB = [{"id": "sepe_paro", "files": [{"file": "p.csv", "sha256": "old", "retrieved": "2026-12-01"}]},
            {"id": "ine", "files": [{"file": "x.csv", "sha256": "9", "retrieved": "2026-01-01"}]}]
