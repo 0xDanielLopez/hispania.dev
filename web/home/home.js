@@ -257,15 +257,19 @@ function buildLabels() {
 }
 function updateLabels() {
   const key = st.key, b = breaks(key);
+  // all the writes, then all the widths, then the selected mark: a width read after each write forced one layout per label
+  // (most of the 0.9 s of setIndicator on a slow phone); the widths are read before 'on' changes, as they always were
   LABELS.forEach((L) => {
     if (PS.on || TE.on || EL.on) { // Personajes / Terrorismo / Municipales: the name only, no value of the indicator (the dot has the colour of the map)
       L.el.innerHTML = `<i style="background:${palette[(PS.on ? PS.data : TE.on ? TE.data : elReady()) ? colors[L.i] : 5]}"></i>${esc(ROWS[L.i][1])}`;
-      L.el.style.display = ''; L.w = L.el.offsetWidth; L.el.classList.toggle('on', st.sel === L.i); return;
+    } else {
+      const v = val(L.i, key), k = !isNum(v) ? 5 : bucketOf(v, b);
+      L.el.innerHTML = `<i style="background:${palette[k]}"></i>${esc(ROWS[L.i][1])}<span>· ${esc(fmt(v, key))}</span>`;
     }
-    const v = val(L.i, key), k = !isNum(v) ? 5 : bucketOf(v, b);
-    L.el.innerHTML = `<i style="background:${palette[k]}"></i>${esc(ROWS[L.i][1])}<span>· ${esc(fmt(v, key))}</span>`;
-    L.el.style.display = ''; L.w = L.el.offsetWidth; L.el.classList.toggle('on', st.sel === L.i);
+    L.el.style.display = '';
   });
+  LABELS.forEach((L) => { L.w = L.el.offsetWidth; });
+  LABELS.forEach((L) => L.el.classList.toggle('on', st.sel === L.i));
 }
 function bucketOf(v, b) { if (!isNum(v)) return 5; let k = 0; for (let i = 0; i < 4; i++) if (v >= b[i]) k++; return k; }
 // UI rectangles (map-relative) are read once per placeMarks/placeLabels call, before any style is written: reading them per mark forced a layout per group.
@@ -2021,7 +2025,7 @@ function setWeather(on) {
   else { WX.data = null; WX.err = false; WX.chips.forEach((c) => c.el.remove()); WX.chips = []; WX.tomorrow = false; wxNote(); if (WX.panel) { WX.panel = false; renderPanel(); } renderAttr(); schedule(true); }
 }
 document.addEventListener('visibilitychange', () => { if (!st.layers.weather) return; clearTimeout(WX.timer); WX.timer = 0; if (!document.hidden) pollWeather(); });
-function redraw() { if (HS.on) { drawHist(); drawTop(); return; } drawBase(); drawTop(); placeMarks(); placeLabels(); }
+function redraw() { if (!colors) return; /* nothing to draw before the first setIndicator() (a wheel during the start) */ if (HS.on) { drawHist(); drawTop(); return; } drawBase(); drawTop(); placeMarks(); placeLabels(); }
 function schedule(full) { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; if (full) redraw(); else { drawTop(); } }); }
 function resize() {
   const w = map.clientWidth, h = map.clientHeight; if (!w || !colors) return;
@@ -2033,6 +2037,7 @@ function resize() {
 /* hit test */
 const probe = document.createElement('canvas').getContext('2d');
 function hitAt(px, py) {
+  if (booting || !PATHS) return -1; // the outlines are still being built (boot() yields between slices)
   const [x, y] = toMap(px, py);
   for (let i = 0; i < N; i++) { const o = i * 4; if (x < BBOX[o] || x > BBOX[o + 2] || y < BBOX[o + 1] || y > BBOX[o + 3] || !PATHS[i]) continue; if (probe.isPointInPath(PATHS[i], x, y)) return i; }
   let best = -1, bd = 144;
@@ -2136,6 +2141,7 @@ function legendCard(title, src) {
 }
 function renderLegend() {
   aireLegend(); mixLegend(); reservoirsLegend();
+  $('lcard').classList.remove('pre'); // invisible on a computer until its first content (home.css .lcard.pre)
   $('legend').classList.remove('lga');
   $('legend').classList.toggle('el', !!((EL.on && elReady() || PS.on && PS.data || TE.on && TE.data) && !SC.on && !HS.on));
   if (TE.on && TE.data && !SC.on && !HS.on) { legendCard('Terrorismo', ''); $('legend').innerHTML = teLegendHTML(); return; }
@@ -2258,6 +2264,9 @@ function fitBoth() {
   const f = frame(), fw = Math.max(1, W - pads().l - pads().r), fh = Math.max(1, H - pads().t - pads().b);
   view.k = Math.max(1, Math.min(12, Math.min(fw / ((x1 - x0) * 1.5), fh / ((y1 - y0) * 1.5)) / f.s0)); view.cx = (x0 + x1) / 2; view.cy = (y0 + y1) / 2; clamp();
 }
+// The panel at rest is written again on every setIndicator(); the same HTML is not written twice (new nodes with the same text
+// count as a new, later LCP, and nothing would change on screen anyway).
+function idleBody(body, html) { const t = document.createElement('template'); t.innerHTML = html; if (t.innerHTML !== body.innerHTML) body.innerHTML = html; }
 function renderPanel() {
   shellSync();
   if (HS.on) { histPanel(); return; }
@@ -2279,7 +2288,7 @@ function renderPanel() {
     const hi = list.slice(0, 5), lo = list.slice(-5).reverse(), mx = Math.max(...list.map((x) => Math.abs(x.v))) || 1;
     const rows = (a, cls) => a.map((x) => `<li class="row"><span>${esc(x.n)}</span><div class="track ${cls}"><i style="width:${Math.max(3, Math.abs(x.v) / mx * 100)}%"></i></div><span class="row-v">${esc(fmt(x.v, key))}</span></li>`).join('');
     const lists = isMedian(key) && key === 'mayor_pay' ? '<p class="cap">Las provincias van por la mediana de sus municipios y muchas empatan en 0 €, por eso no hay lista de las 5 con menos.</p>' : partial(key) || yearOn(key) ? (partial(key) ? `<p class="cap">Este dato solo existe para ${esc(NF0.format(nWithData(key)))} municipios, no para todos. Por eso no hay lista de provincias.</p>` : '') : `<div class="bars"><h3>Las 5 provincias con más</h3><ul>${rows(hi, 'hi')}</ul><h3>Las 5 con menos</h3><ul>${rows(lo, 'lo')}</ul></div>`;
-    body.innerHTML = `<div class="eyebrow">${esc(SHORT[key])}</div><h2 class="p-h">${esc(head)}</h2><p class="p-sub">Haz clic en un municipio o en una etiqueta para ver su ficha.</p>${lists}`;
+    idleBody(body, `<div class="eyebrow">${esc(SHORT[key])}</div><h2 class="p-h">${esc(head)}</h2><p class="p-sub">Haz clic en un municipio o en una etiqueta para ver su ficha.</p>${lists}`);
     syncCaret(); renderAttr(); return;
   }
   if (SC.on && st.sel != null && st.cmp == null) { scPanel(); return; }
@@ -2325,6 +2334,7 @@ function lazyWatch() {
 function panelFacts(code, prov) { const lz = !lazyOk(code) && lazyPending() ? `<div class="m-lazy" data-lz="${esc(code)}"></div>` : ''; const h = nuclearLine(code) + hospLine(code) + pmpLine(code) + dvLine(code) + cpLine(code) + fuelLine(prov) + elecLine(code) + persBlock(code); return lz + (h ? `<div class="m-facts">${h}</div>` : ''); }
 function renderAttr() {
   aireLegend(); mixLegend(); reservoirsLegend();
+  $('attr').hidden = false; // hidden until its first content (mapa.html): empty, it sat at the top of the panel and moved down when filled
   if (EL.on && st.sel == null && !SC.on) { // the election view credits its own source and the municipal limits (GISCO asks for it on every view of the map)
     const lim = ((D.meta && D.meta.sources || '').match(/Límites municipales:[^.]*\./) || [''])[0];
     $('attr').innerHTML = elecAttrHTML() + (lim ? ' ' + esc(lim) : ''); return;
@@ -2578,7 +2588,9 @@ function mayorLine(i, v) {
   // table is not in the data, so pay above the cap would read as a breach. The caps stay in the Sueldos view.
   return out.length ? `<p class="cap m-extra">${out.map(esc).join('<br>')}</p>` : '';
 }
-$('snav').addEventListener('click', (e) => { const a = e.target.closest('#m-transp, #m-elec'); if (!a) return; e.preventDefault(); closeNav(); wantPush(); if (a.id === 'm-transp') openTransp(); else openElec('c2023'); });
+$('snav').addEventListener('click', (e) => { const a = e.target.closest('#m-transp, #m-elec'); if (!a) return; e.preventDefault(); closeNav();
+  if (booting) { history.replaceState(history.state, '', a.getAttribute('href')); return; } // the start is not done: its applyHash() opens the view
+  wantPush(); if (a.id === 'm-transp') openTransp(); else openElec('c2023'); });
 $('pbody').addEventListener('click', (e) => {
   if (!V.on) return;
   if (V.kind === 'transp') {
@@ -3141,6 +3153,7 @@ function searchRank(n, nq) {
   return n.includes(nq) ? 2 : 9;
 }
 function search(q) {
+  if (booting) return []; // the start is still building the map (boot() yields): a pick now would be undone by its applyHash()
   const nq = norm(q.trim()); if (!nq) return []; const out = [];
   ROWS.forEach((r, i) => { const rank = searchRank(norm(r[1]), nq); if (rank < 9) out.push([rank, -(r[4] || 0), i]); });
   return out.sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, 8).map((x) => x[2]);
@@ -3161,7 +3174,7 @@ function qPaint() {
 }
 function qClose() { qlist.hidden = true; qAct = -1; input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); }
 function qChoose(i) { closeNav(); qClose(); input.value = ''; select(CODES[i]); input.blur(); focusPanelHead(); announce(ROWS[i][1] + ': datos en el panel'); }
-input.addEventListener('input', () => { results = search(input.value); qAct = -1; qPaint(); });
+input.addEventListener('input', () => { if (booting) return; results = search(input.value); qAct = -1; qPaint(); }); // boot() runs it once the data is in
 input.addEventListener('keydown', (e) => {
   if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && results.length && !qlist.hidden) { e.preventDefault(); qAct = e.key === 'ArrowDown' ? (qAct + 1) % results.length : (qAct <= 0 ? results.length - 1 : qAct - 1); qPaint(); }
   else if (e.key === 'Enter' && results.length) { e.preventDefault(); qChoose(results[qAct >= 0 ? qAct : 0]); }
@@ -3955,22 +3968,42 @@ function scPanel() {
 }
 const LOAD_NOTE = 'Cargando el mapa…'; // index.html ships #note with this text so a slow connection shows it before the data arrives
 function loadNoteOff() { const n = $('note'); if (n && n.textContent === LOAD_NOTE) { n.hidden = true; n.textContent = ''; } }
+// A yield between the stages of the start (a long task of 0.8 s on a slow phone before: PageSpeed TBT 270 ms)
+// (none while the tab is hidden: nobody to answer, and a background tab throttles timers to 1 a second)
+const tick = () => (document.hidden ? Promise.resolve() : globalThis.scheduler && scheduler.yield ? scheduler.yield() : new Promise((ok) => setTimeout(ok, 0)));
 async function boot() {
   const r = await fetch(dataURL('../data/simple.json')); D = await r.json();
   ROWS = D.munis.rows; N = ROWS.length; D.munis.cols.forEach((c, i) => (COL[c] = i));
   IND = D.indicators; IND.forEach((i) => (IND_BY[i.key] = i)); D.provinces.forEach((p) => (PROV[p.code] = p));
   CODES = ROWS.map((r) => r[0]); CODES.forEach((c, i) => (IDX[c] = i));
   CENT = D.munis_centroid; SW = D.shapes.w; SH = D.shapes.h; Object.assign(VB, { x: 0, y: 0, w: SW, h: SH }); YEARS = D.series.years; LAST = YEARS.length - 1;
-  PATHS = new Array(N); BBOX = new Float32Array(N * 4); const re = /-?\d+(?:\.\d+)?/g;
-  for (let i = 0; i < N; i++) {
-    const d = D.shapes.munis[CODES[i]]; if (!d) { PATHS[i] = null; BBOX.set([1e9, 1e9, -1e9, -1e9], i * 4); continue; }
-    PATHS[i] = new Path2D(d); const nums = d.match(re); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-    for (let k = 0; k + 1 < nums.length; k += 2) { const x = +nums[k], y = +nums[k + 1]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-    BBOX.set([x0, y0, x1, y1], i * 4);
+  // The panel at rest first, before the outlines and the labels (most of the start): on a computer its heading is the largest text
+  // (PageSpeed's LCP). A plain load only: a hash may open another view, which applyHash() draws below. setIndicator() writes the
+  // same panel again later, and idleBody() leaves it alone when nothing changed.
+  // (the layers panel state is left to the first real shellSync(): it opens or folds by width once the menu exists)
+  if (!location.hash || location.hash === '#') { st.key = 'income'; st.yi = LAST; renderPanel(); lcState.el = undefined; lcState.sel = undefined; }
+  await tick();
+  // the outlines in slices, a task each; PATHS and BBOX are set only when complete, so code that waits for them (!PATHS) still waits
+  const paths = new Array(N), bbox = new Float32Array(N * 4), re = /-?\d+(?:\.\d+)?/g;
+  for (let s0 = 0; s0 < N; s0 += 1000) {
+    for (let i = s0; i < Math.min(N, s0 + 1000); i++) {
+      const d = D.shapes.munis[CODES[i]]; if (!d) { paths[i] = null; bbox.set([1e9, 1e9, -1e9, -1e9], i * 4); continue; }
+      paths[i] = new Path2D(d); const nums = d.match(re); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+      for (let k = 0; k + 1 < nums.length; k += 2) { const x = +nums[k], y = +nums[k + 1]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      bbox.set([x0, y0, x1, y1], i * 4);
+    }
+    await tick();
   }
+  PATHS = paths; BBOX = bbox;
   const a = D.provinces_bbox['35'], b = D.provinces_bbox['38'], pad = 8;
   CANARY = [Math.min(a[0], b[0]) - pad, Math.min(a[1], b[1]) - pad, Math.max(a[2], b[2]) + pad, Math.max(a[3], b[3]) + pad];
-  buildLabels(); buildMarks(); buildLayerMenu(); st.yi = LAST; setIndicator('income'); resize(); scIndex().then(() => { if (st.sel != null && !SC.on) renderPanel(); }).catch(() => {}); applyHash(); booting = false; writeHash(); loadNoteOff();
+  ov.classList.add('boot'); buildLabels(); buildMarks(); buildLayerMenu(); await tick(); // pills hidden until placed (home.css #ov.boot)
+  st.yi = LAST; setIndicator('income');
+  // a frame before the first draw: the legend just filled the phone card, and its observer measures the new height (DOCKH) while
+  // W is still 0, so the map is drawn once with it instead of twice (100 ms at most: no frames come while the tab is hidden)
+  if (!document.hidden) await new Promise((ok) => { requestAnimationFrame(() => setTimeout(ok, 0)); setTimeout(ok, 100); });
+  ov.classList.remove('boot'); resize(); scIndex().then(() => { if (st.sel != null && !SC.on) renderPanel(); }).catch(() => {}); applyHash(); booting = false; writeHash(); loadNoteOff();
+  if (input.value.trim()) { results = search(input.value); qAct = -1; qPaint(); } // typed during the start
 }
 /* Capas panel: groups with a filter, a coloured dot with a Lucide icon per layer, and the real count of capas.json (nothing is printed when a count is not known) */
 const LAYER_LIVE = ['trains', 'planes']; // opt-in: they cost network, so "Mostrar todo" leaves them off
@@ -4027,7 +4060,7 @@ function applyTheme(t, save) {
   const dark = t === 'dark', b = $('theme');
   b.setAttribute('aria-label', dark ? 'Cambiar al tema claro' : 'Cambiar al tema oscuro'); b.title = b.getAttribute('aria-label');
   const tc = $('tcolor'); if (tc) tc.setAttribute('content', dark ? '#101214' : '#f7f8f6');
-  if (D) { renderLegend(); if (W) redraw(); }
+  if (D && colors) { renderLegend(); if (W) redraw(); } // not before the first setIndicator() (no palette yet)
 }
 $('theme').addEventListener('click', () => applyTheme(rootEl.getAttribute('data-theme') === 'dark' ? 'light' : 'dark', true));
 applyTheme(rootEl.getAttribute('data-theme') === 'light' ? 'light' : 'dark', false);

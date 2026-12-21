@@ -59,9 +59,9 @@
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <meta name="apple-mobile-web-app-title" content="hispania.dev">
   <link rel="preload" href="fonts/geist/Geist-Variable.woff2?v=1" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="home/home.css?v=64">
+  <link rel="stylesheet" href="home/home.css?v=65">
   <link rel="preload" href="data/simple.json?v=62" as="fetch" crossorigin>
-  <script type="module" src="home/home.js?v=102&d=62"></script>
+  <script type="module" src="home/home.js?v=103&d=62"></script>
   <link rel="stylesheet" href="buzon/buzon.css">
   <link rel="stylesheet" href="buzon/colores.css">
   <!-- visits without cookies (same three as the shell pages, see tools/shell.py and PRIVACY.md) -->
@@ -139,11 +139,11 @@
 <div class="yr" id="yr" hidden><button id="play" aria-label="Reproducir los años">▶</button><input type="range" id="yrr" min="0" max="9" step="1" value="9" aria-label="Año"><b id="yrbig">2024</b></div>
 <div class="bar" id="bar"></div>
 </div>
-<section class="lcard" id="lcard" aria-label="Leyenda">
+<section class="lcard pre" id="lcard" aria-label="Leyenda">
 <button type="button" class="lc-h" id="lchead" aria-expanded="true" aria-controls="lcbody"><span class="lc-t" id="lctitle">Leyenda</span><svg class="ic chev" aria-hidden="true"><use href="icons/lucide-sprite.svg?v=9#i-chevron-down"/></svg></button>
 <div class="lc-b" id="lcbody"><ul class="legend" id="legend"></ul><p class="lc-m" id="lcmed" hidden></p><p class="lc-s" id="lcsrc" hidden></p></div>
 </section>
-<aside class="panel" id="panel"><button class="p-head" id="phead" aria-controls="pbody" aria-expanded="false"><span id="ptitle">España de un vistazo</span><span id="pval"></span><span id="pcar">▴</span></button><div class="p-body" id="pbody"></div><p class="attr" id="attr"></p></aside>
+<aside class="panel" id="panel"><button class="p-head" id="phead" aria-controls="pbody" aria-expanded="false"><span id="ptitle">España de un vistazo</span><span id="pval"></span><span id="pcar">▴</span></button><div class="p-body" id="pbody"></div><p class="attr" id="attr" hidden></p></aside>
 </main>
 <div class="menu" id="mmenu" hidden></div>
 <script src="buzon/buzon.js" defer data-web="spainmap" data-variante="a" data-sitekey="0x4AAAAAAGsUZVIYIFXis7hp" data-api="https://hispania.dev/api/sugerencias" data-fuente="si" data-pie=".sfoot"></script>

@@ -21,6 +21,7 @@ button,input{font:inherit;color:inherit}
 .ov{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .pill{z-index:2;position:absolute;left:0;top:0;display:flex;align-items:center;gap:6px;height:24px;padding:0 10px 0 8px;background:var(--surface);border:1px solid var(--line);border-radius:999px;box-shadow:0 2px 6px var(--shadow);font-size:12px;font-weight:600;white-space:nowrap;cursor:pointer;pointer-events:auto;will-change:transform}
 .pill:hover,.pill.on{border-color:var(--accent);background:var(--accent-soft)}
+#ov.boot .pill{visibility:hidden} /* mapa.html: built during the start, shown once placed (boot() removes .boot before the first draw) */
 .pill i{width:10px;height:10px;border-radius:50%;border:1px solid rgba(22,33,31,.35);flex:none}
 .pill span{font-weight:500;color:var(--muted)}
 .mk{position:absolute;left:0;top:0;z-index:3;will-change:transform}
@@ -543,6 +544,7 @@ body.nav-open .side{transform:none;visibility:visible;transition:transform .2s,v
 .dock .pobrow{flex:1 0 100%}
 #yr{position:static;margin:0}
 .lcard{position:absolute;right:12px;bottom:12px;width:360px;z-index:24;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 28px var(--shadow)}
+@media (min-width:1100px){.lcard.pre{visibility:hidden}} /* computer: hidden until its first content (it grew from 102 to 320 px: CLS 0.047); a phone keeps it, folded in the dock (painted later it would be the LCP) */
 .lc-h{display:flex;align-items:center;gap:8px;width:100%;min-height:42px;padding:0 12px;border:0;background:none;cursor:pointer;text-align:left;font:600 13.5px/1.25 var(--head);color:var(--ink)}
 .lc-t{flex:1;min-width:0}
 .lc-h .chev{flex:none;width:16px;height:16px;transition:transform .15s}

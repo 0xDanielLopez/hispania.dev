@@ -88,5 +88,43 @@ class IdleStartTest(unittest.TestCase):
         self.assertRegex(HTML, r'<body>\s*<a class="skip" href="#map">Saltar al mapa</a>\s*<script>[^<]*location\.hash[^<]*p-idle')
 
 
+    def test_start_is_split_and_moves_nothing(self):
+        """PageSpeed 93/93 (21-12): one long start on a slow phone (TBT 270 ms) and the legend card growing on a computer (CLS 0.047)."""
+        boot = JS[JS.index("async function boot() {"):JS.index("/* Capas panel: groups")]
+        self.assertIn("const tick = () =>", JS)
+        self.assertEqual(boot.count("await tick();"), 3)
+        self.assertIn("PATHS = paths; BBOX = bbox;", boot)  # set only when complete: code that waits for !PATHS still waits
+        self.assertNotIn("PATHS = new Array(N)", boot)
+        self.assertIn("lcState.el = undefined; lcState.sel = undefined;", boot)  # the early panel leaves the layers panel to the first real shellSync()
+        self.assertIn("requestAnimationFrame(() => setTimeout(ok, 0)); setTimeout(ok, 100);", boot)  # one draw on a phone, not two
+        self.assertLess(boot.index("setIndicator('income');"), boot.index("requestAnimationFrame"))
+        self.assertLess(boot.index("requestAnimationFrame"), boot.index("resize();"))
+        self.assertIn("if (booting || !PATHS) return -1;", JS)
+        self.assertIn("function redraw() { if (!colors) return;", JS)
+        self.assertIn("if (booting) return []; // the start", JS)
+        self.assertIn("idleBody(body, `<div class=\"eyebrow\">", JS)
+        # labels: all writes, then all widths (one layout), then the selected mark
+        ul = JS[JS.index("function updateLabels() {"):JS.index("function bucketOf(")]
+        self.assertNotIn("L.w = L.el.offsetWidth; L.el.classList", ul)
+        self.assertLess(ul.index("L.el.style.display = '';"), ul.index("LABELS.forEach((L) => { L.w = L.el.offsetWidth; });"))
+        self.assertLess(ul.index("L.w = L.el.offsetWidth"), ul.index("classList.toggle('on'"))
+        # legend hidden on a computer only (on a phone it would be the late LCP), attribution hidden until written
+        self.assertIn('<section class="lcard pre" id="lcard"', HTML)
+        self.assertIn("@media (min-width:1100px){.lcard.pre{visibility:hidden}}", CSS)
+        self.assertIn("$('lcard').classList.remove('pre');", JS)
+        self.assertIn('<p class="attr" id="attr" hidden></p>', HTML)
+        self.assertIn("$('attr').hidden = false;", JS)
+        # review 21-12: nothing half-built is shown or clickable, and nothing done during the start is lost
+        self.assertIn("ov.classList.add('boot'); buildLabels();", boot)  # the pills pile up unplaced until the first draw
+        self.assertIn("ov.classList.remove('boot'); resize();", boot)
+        self.assertIn("#ov.boot .pill{visibility:hidden}", CSS)
+        self.assertIn("const tick = () => (document.hidden ? Promise.resolve()", JS)  # a background tab does not crawl
+        self.assertIn("if (!document.hidden) await new Promise", boot)
+        self.assertIn("input.addEventListener('input', () => { if (booting) return;", JS)
+        self.assertIn("if (input.value.trim()) { results = search(input.value);", boot)  # typed during the start
+        self.assertIn("if (D && colors) { renderLegend();", JS)  # theme before the first setIndicator
+        self.assertIn("if (booting) { history.replaceState(history.state, '', a.getAttribute('href')); return; }", JS)
+
+
 if __name__ == "__main__":
     unittest.main()
