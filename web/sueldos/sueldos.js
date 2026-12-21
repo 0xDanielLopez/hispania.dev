@@ -1,5 +1,5 @@
 // Sueldos públicos (web/sueldos.html#m=<código INE>): the mayor's pay by municipality (canvas map) and, below, the legal cap by size and the other public pay tables.
-// Data: data/simple.json (shapes + municipalities, mayor_pay / mayor_ded) and data/sueldos.json (groups, notes, aggregates). Both carry the data version of the page
+// Data: data/mapa_municipios.json (what this page reads of simple.json: shapes + municipalities, mayor_pay / mayor_ded) and data/sueldos.json (groups, notes, aggregates). Both carry the data version of the page
 // (sueldos.js?v=N&d=D -> data/x.json?v=D), the same D the map page uses, so the browser cache is shared.
 // Guard: the mayor's pay is per town hall; ISPA publishes no names and none is added here.
 import { shell } from '../shell/shell.js?v=1';
@@ -80,7 +80,7 @@ function prepare() {
 const cls = (v) => v === 0 ? 0 : v <= BRK[1] ? 1 : v <= BRK[2] ? 2 : v <= BRK[3] ? 3 : 4;
 
 // First paint without the data: the head of the page and the title of the map block, the markup page() writes, with the figures to come.
-// simple.json is 1 MB; while the page waited for it to paint anything, PageSpeed mobile counted it in the LCP (7.5 s). page() writes it all again.
+// The municipality data (simple.json, 1 MB, then mapa_municipios.json, 0.4 MB) is big; while the page waited for it to paint anything, PageSpeed mobile counted it in the LCP (7.5 s). page() writes it all again.
 const HEAD = `<a class="back" href="./">Volver a España</a><p class="eyebrow">Informe de España</p><h1 id="h-sueldos">Sueldos públicos</h1>
 <p class="lede">Cuánto cobra el alcalde de cada municipio y, debajo, lo que fija el Estado para el resto de puestos. Euros brutos al año; cada cifra con su fuente y su año.</p>`;
 const KPI_L = ['Alcalde, mediana', 'Alcalde, el más alto', 'Alcaldes con 0 € percibidos', 'Presidente del Gobierno', 'Salario medio, administración pública'];
@@ -184,12 +184,12 @@ function wire() {
   addEventListener('hashchange', onNav);
 }
 
-// simple.json is requested once the skeleton has painted (as the home page does): preloaded in parallel, its 1 MB counted in the LCP of the phone.
+// mapa_municipios.json is requested once the skeleton has painted (as the home page does): preloaded in parallel, its 1 MB counted in the LCP of the phone.
 const afterPaint = () => new Promise((ok) => (document.hidden ? ok() : requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(ok, 0))))); // a background tab paints nothing: do not wait there
 async function start() {
   skeleton();
   await afterPaint();
-  try { [SI, S] = await Promise.all([getJSON('../data/simple.json'), getJSON('../data/sueldos.json')]); }
+  try { [SI, S] = await Promise.all([getJSON('../data/mapa_municipios.json'), getJSON('../data/sueldos.json')]); }
   catch (e) { $('app').innerHTML = `<p class="wrap errmsg" role="alert">No se han podido cargar los datos de sueldos (${esc(e.message)}). Recarga la página o vuelve a <a href="./">España</a>.</p>`; return; }
   try {
     M = SI.shapes; G = Object.fromEntries(S.grupos.map((g) => [g.id, g])); SRC = Object.fromEntries(S.meta.sources.map((s) => [s.id, s])); AL = S.alcaldes;

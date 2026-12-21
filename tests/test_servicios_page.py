@@ -56,6 +56,7 @@ class ServiciosPageTest(unittest.TestCase):
         self.assertEqual(d, _d(HTML, "servicios/servicios.js"))
         # simple.json (1 MB) is NOT preloaded: the page paints its head first and requests it after that paint (PageSpeed mobile LCP 7.4-10 s while it waited)
         self.assertNotIn('rel="preload" href="data/simple.json', HTML)
+        self.assertNotIn('rel="preload" href="data/mapa_municipios.json', HTML)  # its 0.4 MB the same
         self.assertRegex(JS, r"skeleton\(\);\s*await afterPaint\(\);")
 
     def test_data_loaded_with_version_and_error_message(self):
@@ -110,7 +111,7 @@ class ServiciosPageTest(unittest.TestCase):
         self.assertIn("Nada de personas", JS)
 
     def test_data_has_what_the_page_reads(self):
-        simple = json.loads((WEB / "data" / "simple.json").read_text(encoding="utf-8"))
+        simple = json.loads((WEB / "data" / "mapa_municipios.json").read_text(encoding="utf-8"))
         for c in ("code", "name", "province", "ccaa", "population"):
             self.assertIn(c, simple["munis"]["cols"])
         for k in ("w", "h", "munis", "from_world"):

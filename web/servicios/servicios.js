@@ -1,5 +1,5 @@
 // Servicios (web/servicios.html#m=<código INE> o #n=<id de central>): the 848 hospitals and the nuclear sites on the municipal map, with a card, and a table by comunidad below.
-// Data: data/simple.json (shapes, municipalities, population), data/hospitales.json and data/nucleares.json. All carry the data version of the page
+// Data: data/mapa_municipios.json (what this page reads of simple.json: shapes, municipalities, population), data/hospitales.json and data/nucleares.json. All carry the data version of the page
 // (servicios.js?v=N&d=D -> data/x.json?v=D), the same D the map page uses, so the browser cache is shared.
 // Guard: only bodies (hospitals, power plants) and municipalities; no persons. A plant's power is that of its reactors in operation (mw_live); El Cabril is a store, with no zones.
 // Distances are straight lines between municipality centres (hospitales.meta.distance).
@@ -147,7 +147,7 @@ function nucBody() {
 }
 
 // First paint without the data: the head of the page and the title of the map block, the markup page() writes, with the figures to come.
-// simple.json is 1 MB; while the page waited for it to paint anything, PageSpeed mobile counted it in the LCP. page() writes it all again.
+// The municipality data (simple.json, 1 MB, then mapa_municipios.json, 0.4 MB) is big; while the page waited for it to paint anything, PageSpeed mobile counted it in the LCP. page() writes it all again.
 const HEAD = `<a class="back" href="./">Volver a España</a><p class="eyebrow">Informe de España</p><h1 id="h-servicios">Servicios</h1>
 <p class="lede">Dónde están los hospitales con internamiento y cuántas camas tienen, y dónde están las centrales nucleares con sus zonas de 10 y 30 km. Cada hospital se dibuja en el centro de su municipio.</p>`;
 const KPI_L = ['Hospitales', 'Camas', 'Camas por 1.000 habitantes', 'Camas en hospitales públicos', 'Centrales nucleares'];
@@ -311,12 +311,12 @@ function wire() {
   addEventListener('hashchange', onNav);
 }
 
-// simple.json is requested once the skeleton has painted (as the home page does): preloaded in parallel, its 1 MB counted in the LCP of the phone.
+// mapa_municipios.json is requested once the skeleton has painted (as the home page does): preloaded in parallel, its 1 MB counted in the LCP of the phone.
 const afterPaint = () => new Promise((ok) => (document.hidden ? ok() : requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(ok, 0))))); // a background tab paints nothing: do not wait there
 async function start() {
   skeleton();
   await afterPaint();
-  try { [SI, HO, NU] = await Promise.all([getJSON('../data/simple.json'), getJSON('../data/hospitales.json'), getJSON('../data/nucleares.json')]); }
+  try { [SI, HO, NU] = await Promise.all([getJSON('../data/mapa_municipios.json'), getJSON('../data/hospitales.json'), getJSON('../data/nucleares.json')]); }
   catch (e) { $('app').innerHTML = `<p class="wrap errmsg" role="alert">No se han podido cargar los datos de servicios (${esc(e.message)}). Recarga la página o vuelve a <a href="./">España</a>.</p>`; return; }
   try {
     M = SI.shapes; prepare(); page(); footer();

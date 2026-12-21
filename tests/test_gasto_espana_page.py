@@ -52,9 +52,9 @@ class GastoEspanaPageTest(unittest.TestCase):
         self.assertIn('<meta name="twitter:card" content="summary_large_image">', HTML)
         self.assertIn('<meta name="twitter:image"', HTML)
 
-    def test_reads_only_simple_and_gasto_municipios(self):
+    def test_reads_only_mapa_municipios_and_gasto_municipios(self):
         links = set(re.findall(r"""['"`]((?:\.\./)?data/[A-Za-z0-9_/.-]+\.json)""", JS))
-        self.assertEqual(links, {"../data/simple.json", "../data/gasto_municipios.json"})
+        self.assertEqual(links, {"../data/mapa_municipios.json", "../data/gasto_municipios.json"})
         self.assertIn("searchParams.set('v', DATA_V)", JS)
         self.assertIn("Cargando", HTML)
         self.assertIn('role="alert"', JS)
@@ -65,6 +65,7 @@ class GastoEspanaPageTest(unittest.TestCase):
         self.assertEqual(d, _d(HTML, "gasto-espana/gasto-espana.js"))
         # simple.json (1 MB) is NOT preloaded: the page paints its head first and requests it after that paint (PageSpeed mobile LCP 7.4-10 s while it waited)
         self.assertNotIn('rel="preload" href="data/simple.json', HTML)
+        self.assertNotIn('rel="preload" href="data/mapa_municipios.json', HTML)  # its 0.4 MB the same
         self.assertRegex(JS, r"skeleton\(\);\s*await afterPaint\(\);")
 
     def test_hash_state(self):
@@ -175,7 +176,7 @@ console.log(JSON.stringify(out));
         sev = g["municipios"]["41091"]
         for k in ("nofin", "pol", "pop", "pc"):
             self.assertIn(k, sev)
-        simple = json.loads((WEB / "data" / "simple.json").read_text(encoding="utf-8"))
+        simple = json.loads((WEB / "data" / "mapa_municipios.json").read_text(encoding="utf-8"))
         for c in ("code", "name", "province", "population"):
             self.assertIn(c, simple["munis"]["cols"])
         for k in ("w", "h", "munis"):

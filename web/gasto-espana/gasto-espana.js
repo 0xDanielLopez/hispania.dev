@@ -1,5 +1,5 @@
 // Gasto de España (web/gasto-espana.html#m=<código INE>&p=<política>): the municipal map coloured by the weight of one política de gasto in each Ayuntamiento's spending, with a card per municipality.
-// Data: data/simple.json (shapes, names, provinces, population) and data/gasto_municipios.json (spending 2024), both with the data version of the page
+// Data: data/mapa_municipios.json (what this page reads of simple.json: shapes, names, provinces, population) and data/gasto_municipios.json (spending 2024), both with the data version of the page
 // (gasto-espana.js?v=N&d=D -> data/x.json?v=D), the same D the map page uses, so the browser cache is shared.
 // Guard: only bodies (Ayuntamientos and their organismos) and numbers; no persons, and no list of municipalities ordered by an amount (the search lists by name; the colours group, they do not rank).
 // Pure parts (exported, no DOM): de100, r1, classify, splitPols. The page starts only where there is a document.
@@ -97,7 +97,7 @@ function ficha(c) {
 }
 
 // First paint without the data: the head of the page, the markup page() writes, with the year to come (figure spaces: the width of the digits).
-// simple.json is 1 MB; while the page waited for it to paint anything, PageSpeed mobile counted it in the LCP. page() writes it all again.
+// The municipality data (simple.json, 1 MB, then mapa_municipios.json, 0.4 MB) is big; while the page waited for it to paint anything, PageSpeed mobile counted it in the LCP. page() writes it all again.
 const head = (year) => `<a class="back" href="./">Volver a España</a><p class="eyebrow">Informe de España</p><h1 id="h-gasto-es">En qué gastan los ayuntamientos</h1><p class="lede">Reparto del gasto no financiero de ${year} por política de gasto. Elige una política, mira el mapa y pulsa un municipio para ver su reparto completo.</p>`;
 function skeleton() {
   if ($('app').querySelector('.band')) return; // the HTML already carries it (tests/test_skeletons.py keeps the two equal)
@@ -248,12 +248,12 @@ function wire() {
   addEventListener('hashchange', onNav);
 }
 
-// simple.json is requested once the skeleton has painted (as the home page does): preloaded in parallel, its 1 MB counted in the LCP of the phone.
+// mapa_municipios.json is requested once the skeleton has painted (as the home page does): preloaded in parallel, its 1 MB counted in the LCP of the phone.
 const afterPaint = () => new Promise((ok) => (document.hidden ? ok() : requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(ok, 0))))); // a background tab paints nothing: do not wait there
 async function start() {
   skeleton();
   await afterPaint();
-  try { [SI, GM] = await Promise.all([getJSON('../data/simple.json'), getJSON('../data/gasto_municipios.json')]); }
+  try { [SI, GM] = await Promise.all([getJSON('../data/mapa_municipios.json'), getJSON('../data/gasto_municipios.json')]); }
   catch (e) { $('app').innerHTML = `<p class="wrap errmsg" role="alert">No se han podido cargar los datos del gasto (${esc(e.message)}). Recarga la página o vuelve a <a href="./">España</a>.</p>`; return; }
   try {
     prepare(); await tick();

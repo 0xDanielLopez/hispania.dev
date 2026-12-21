@@ -55,7 +55,7 @@ class PersonajesPageTest(unittest.TestCase):
 
     def test_js_links_resolve(self):
         links = set(re.findall(r"""['"`]((?:\.\./)?data/[A-Za-z0-9_/.-]+\.json)""", JS))
-        self.assertEqual({"../data/simple.json", "../data/personajes.json"}, links)
+        self.assertEqual({"../data/mapa_municipios.json", "../data/personajes.json"}, links)
         for l in links:
             self.assertTrue((WEB / "personajes" / l).resolve().is_file(), f"personajes.js points to a missing file: {l}")
 
@@ -65,6 +65,7 @@ class PersonajesPageTest(unittest.TestCase):
         self.assertEqual(d, _d(HTML, "personajes/personajes.js"))
         # simple.json (1 MB) is NOT preloaded: the page paints its head first and requests it after that paint (PageSpeed mobile LCP 7.4-10 s while it waited)
         self.assertNotIn('rel="preload" href="data/simple.json', HTML)
+        self.assertNotIn('rel="preload" href="data/mapa_municipios.json', HTML)  # its 0.4 MB the same
         self.assertRegex(JS, r"skeleton\(\);\s*await afterPaint\(\);")
 
     def test_data_loaded_with_version_and_error_message(self):
@@ -117,7 +118,7 @@ class PersonajesPageTest(unittest.TestCase):
         self.assertEqual(hits, [])
 
     def test_data_has_what_the_page_reads(self):
-        simple = json.loads((WEB / "data" / "simple.json").read_text(encoding="utf-8"))
+        simple = json.loads((WEB / "data" / "mapa_municipios.json").read_text(encoding="utf-8"))
         for c in ("code", "name", "province", "ccaa", "population"):
             self.assertIn(c, simple["munis"]["cols"])
         for code in ("51001", "52001"):

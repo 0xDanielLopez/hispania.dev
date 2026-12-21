@@ -1381,6 +1381,26 @@ sidebar. The browser loads it lazily, on the first focus of the box, so the fron
 - `check` (FAIL level): the same number of rows and the same codes in the same order as `simple.json`; each row equals the first 5 columns of its `simple.json` row; every province code is in `provinces`;
   41091 is "Sevilla" with a population over 600000.
 
+### mapa_municipios.json (what the map pages read of simple.json)
+
+Builder `pipeline/build/mapa_municipios.py` (`uv run python -m pipeline build mapa_municipios`; reads `simple.json` only, so it needs no download). Purpose: the
+pages sueldos, servicios, gasto-espana and personajes paint their map from it, 0.4 MB compressed, not from the 1 MB of `simple.json` (PageSpeed mobile Speed
+Index 2.8-3.7 s while they waited for the whole file). Deterministic, a projection of `simple.json` and nothing new.
+
+```jsonc
+{ "provinces": [{"code": "41", "name": "Sevilla", "ccaa": "01", "ccaa_name": "Andalucía", "population": 1950000}],
+  "munis": {"cols": ["code", "name", "province", "ccaa", "population", "mayor_pay"], "rows": [["41091", "Sevilla", "41", "01", 700002, 90000]], "mayor_ded": "ep-s"},
+  "shapes": {"w": 1000, "h": 919, "munis": {"41091": "M..."}, "from_world": {"s": 0.88, "dx": -70.5, "dy": -70.5}},
+  "munis_centroid": {"41091": [512.3, 801.9]} }
+```
+
+- `provinces` = `simple.json` `provinces` without `values`. `munis.rows` = the columns of `cols` taken from `simple.json` `munis.rows`, same order (the first five
+  are those of `buscar.json`: the search box of the shell ranks by the fifth). `mayor_ded`, `shapes` and `munis_centroid` as in `simple.json`.
+- A page that starts reading another column or field of `simple.json` adds it to `COLS` (or the projection): `tests/test_mapa_municipios.py` reads the four
+  pages and fails if one reads something the file lacks.
+- `check` (FAIL level): the file equals its projection of the current `simple.json` (rebuilt after it); more than 8000 rows; 41091 is "Sevilla" with a
+  population over 600000 and an outline.
+
 ### municipios_geo.json (municipality outlines in lon/lat)
 
 Builder `pipeline/build/municipios_geo.py` (`uv run python -m pipeline build municipios_geo`; reads the interim `gisco_lau` and `simple.json`). Purpose: the municipality layer of the MapLibre map, in plain WGS84.

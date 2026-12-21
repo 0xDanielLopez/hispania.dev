@@ -1,5 +1,5 @@
 // Personajes (web/personajes.html#m=<código INE>): people with a Wikipedia article born in each municipality (canvas map coloured by how many are listed) and, beside it, the card with their names.
-// Data: data/simple.json (shapes, municipalities, provinces) and data/personajes.json (Wikidata, CC0). Both carry the data version of the page
+// Data: data/mapa_municipios.json (what this page reads of simple.json: shapes, municipalities, provinces) and data/personajes.json (Wikidata, CC0). Both carry the data version of the page
 // (personajes.js?v=N&d=D -> data/x.json?v=D), the same D the map page uses, so the browser cache is shared.
 // Guard: only name, years, occupation, link to Wikipedia and the number of Wikipedias ("fama"); no photos, nothing new about people. The names come from the JSON, none is written here.
 import { shell } from '../shell/shell.js?v=1';
@@ -92,7 +92,7 @@ function footer() {
 }
 
 // First paint without the data: the head of the page and the title of the map block, the markup page() writes, with the figures to come.
-// simple.json is 1 MB; while the page waited for it to paint anything, PageSpeed mobile counted it in the LCP. page() writes it all again.
+// The municipality data (simple.json, 1 MB, then mapa_municipios.json, 0.4 MB) is big; while the page waited for it to paint anything, PageSpeed mobile counted it in the LCP. page() writes it all again.
 const HEAD = `<a class="back" href="./">Volver a España</a><p class="eyebrow">Informe de España</p><h1 id="h-personajes">Personajes</h1>
 <p class="lede">Personas con artículo en Wikipedia nacidas en cada municipio. Elige un municipio en el mapa y verás quiénes son, con sus años y su oficio. Solo se cuentan y se nombran, sin valoración.</p>`;
 const KPI_L = ['Personas', 'Municipios con alguna', 'Vivas', 'Entradas listadas', 'Municipios en el tope'];
@@ -212,12 +212,12 @@ function wire() {
   addEventListener('hashchange', onNav);
 }
 
-// simple.json is requested once the skeleton has painted (as the home page does): preloaded in parallel, its 1 MB counted in the LCP of the phone.
+// mapa_municipios.json is requested once the skeleton has painted (as the home page does): preloaded in parallel, its 1 MB counted in the LCP of the phone.
 const afterPaint = () => new Promise((ok) => (document.hidden ? ok() : requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(ok, 0))))); // a background tab paints nothing: do not wait there
 async function start() {
   skeleton();
   await afterPaint();
-  try { [SI, P] = await Promise.all([getJSON('../data/simple.json'), getJSON('../data/personajes.json')]); }
+  try { [SI, P] = await Promise.all([getJSON('../data/mapa_municipios.json'), getJSON('../data/personajes.json')]); }
   catch (e) { $('app').innerHTML = `<p class="wrap errmsg" role="alert">No se han podido cargar los datos de personajes (${esc(e.message)}). Recarga la página o vuelve a <a href="./">España</a>.</p>`; return; }
   try {
     M = SI.shapes; prepare();
