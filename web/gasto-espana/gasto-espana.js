@@ -257,12 +257,13 @@ async function start() {
   catch (e) { $('app').innerHTML = `<p class="wrap errmsg" role="alert">No se han podido cargar los datos del gasto (${esc(e.message)}). Recarga la página o vuelve a <a href="./">España</a>.</p>`; return; }
   try {
     prepare(); await tick();
-    page(); await tick();
     await shapes(); await tick();
+    // page() to the first draw in one task: painted in between, the legend and the card move the map box (CLS 0.095 mobile)
+    page();
     cv = $('cv'); ctx = cv.getContext('2d'); tt = $('tt');
     const hs = hashState();
     curPol = hs.p || (POLCODES.includes(DEF_POL) ? DEF_POL : POLCODES[0]); $('pol').value = curPol;
-    size(); doClassify(); legend(); await tick(); sel = hs.m || DEF_MUNI; draw(); $('fi').innerHTML = ficha(sel); wire();
+    size(); doClassify(); legend(); sel = hs.m || DEF_MUNI; draw(); $('fi').innerHTML = ficha(sel); wire();
   } catch (e) { $('app').innerHTML = `<p class="wrap errmsg" role="alert">No se ha podido mostrar la página del gasto (${esc(e.message)}). Recarga la página o vuelve a <a href="./">España</a>.</p>`; return; }
   try { // the sidebar search picks a municipality as a click on the map does; it reuses the rows already loaded
     SH = (await import('../shell/shell.js?v=1')).shell;

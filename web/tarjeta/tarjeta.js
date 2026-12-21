@@ -103,7 +103,7 @@ function drawReal(R, x, y, w, h, fill, stroke) {
   fitText('Superficie ' + dec(R.km2, R.km2 < 0.1 ? 2 : 1) + ' km²', x + w, by + 6, Math.min(300, x + w - (sx + width(dec(L, L < 0.1 ? 2 : L < 1 ? 1 : 0) + ' km', sw, '600') + 24)), 24, '700', DARK, 'right');
 }
 let MINI = null;
-const miniPaths = () => MINI || (MINI = ROWS.map((r) => (M.shapes[r[0]] ? new Path2D(M.shapes[r[0]]) : null))); // the 8,000 outlines of the position map: built in their own task before the first render
+const miniPaths = () => MINI || (MINI = ROWS.map((r) => (M.shapes[r[0]] ? new Path2D(M.shapes[r[0]]) : null))); // the 8,000 outlines of the position map: built in their own task before page()
 function drawMini(c, x, y, w, base, dot) {
   const h = w * M.h / M.w; miniPaths();
   const s = w / M.w; ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.fillStyle = base; MINI.forEach((p) => p && ctx.fill(p));
@@ -225,8 +225,9 @@ const afterPaint = () => new Promise((ok) => (document.hidden ? ok() : requestAn
   catch (e) { $('app').innerHTML = `<p class="wrap errmsg" role="alert">No se han podido cargar los datos de la tarjeta (${esc(e.message)}). Recarga la página o vuelve a <a href="./">España</a>.</p>`; return; }
   try {
     prepare(); await tick();
-    code = codeFromHash(); page(); footer(); await tick();
     miniPaths(); await tick();
+    // page() and render() in one task: painted in between, the card filled by render() moves the block (CLS 0.06 desktop)
+    code = codeFromHash(); page(); footer();
     render(); linkShell();
     addEventListener('popstate', onNav); addEventListener('hashchange', onNav);
     await tick(); fillList();

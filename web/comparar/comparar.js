@@ -168,7 +168,8 @@ async function boot() {
   catch (e) { $('app').innerHTML = `<p class="wrap errmsg" role="alert">No se han podido cargar los datos (${esc(e.message)}). Recarga la página o vuelve a <a href="./">España</a>.</p>`; return; }
   try {
     prepare(); await tick();
-    page(); footer(); await tick();
+    // page() and render() in one task: painted in between, the KPIs filled by render() push the block down (CLS 0.40 desktop)
+    page(); footer();
     const pm = {}; Object.keys(PROV).forEach((c) => (pm[c] = PROV[c].name));
     shell.setRows(ROWS, pm); shell.onPick((code) => { if (IDX[code] == null) return; A = code; render(); history.pushState(null, '', '#m=' + A + '&c=' + B); });
     const p = pairFromHash(); A = p.a; B = p.b; render();
