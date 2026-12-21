@@ -772,7 +772,7 @@ function showCard(root, code) {
   // the strip draws with the income series at once; the other four series fill in when simple_series.json arrives (no focus, scroll or open state is touched)
   const fillSeries = () => {
     const el = $('changes-strip'); if (dead || !el) return;
-    el.innerHTML = changesInner(changesCtx(code), code, row, name); if (SER !== undefined || shardOf(code)) el.removeAttribute('aria-busy');
+    morph(el, changesInner(changesCtx(code), code, row, name)); if (SER !== undefined || shardOf(code)) el.removeAttribute('aria-busy');
   };
   // fills the MORE lines in place (the articles, scroll, focus and open/closed state stay as they are)
   const fillMore = () => {
@@ -867,8 +867,26 @@ function preRoute() {
 // Paints the head and the strip from the province shard when it comes before simple.json (the usual case: tens of kB against about
 // 1 MB; municipio.html preloads it from the hash); route() then keeps them and showCard adds the rest below. Without a shard, or if
 // simple.json came first, it does nothing and the card paints as before.
-// Resolves once that head has painted (or at once when there is nothing to paint): boot() asks for simple.json only then.
-const painted = () => new Promise((ok) => (document.hidden ? ok() : requestAnimationFrame(() => setTimeout(ok, 0))));
+// Resolves once that head is on screen (or at once when there is nothing to paint): boot() asks for simple.json only then. "On
+// screen" is the largest-contentful-paint entry of that paint, which comes after the frame is shown (a requestAnimationFrame
+// callback runs before it: simple.json started 10 ms before the paint and PageSpeed chained it into the LCP); two frames and
+// 50 ms when no such entry comes.
+const painted = () => new Promise((ok) => {
+  if (document.hidden) { ok(); return; }
+  let done = false, po = null;
+  const fin = () => { if (done) return; done = true; if (po) po.disconnect(); ok(); };
+  const t0 = performance.now();
+  try { po = new PerformanceObserver((l) => { if (l.getEntries().some((e) => e.startTime >= t0)) fin(); }); po.observe({ type: 'largest-contentful-paint' }); } catch (_) { po = null; }
+  requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(fin, 50)));
+});
+// Puts html into el changing only the direct children that differ: lines that stay the same keep their nodes, so a later fill
+// (the series, the dates of simple_more.json) does not paint them again (a repaint of the same lines counted as a new, later LCP).
+function morph(el, html) {
+  const t = document.createElement('template'); t.innerHTML = html;
+  const nw = [...t.content.children], old = [...el.children];
+  if (nw.length !== old.length) { el.innerHTML = html; return; }
+  nw.forEach((n, i) => { if (!n.isEqualNode(old[i])) old[i].replaceWith(n); });
+}
 function earlyCard(root) {
   const h = parseHash();
   if (!h.m || !/^\d{5}$/.test(h.m)) return Promise.resolve();
