@@ -7,6 +7,8 @@ const DATA_V = new URL(import.meta.url).searchParams.get('d') || new URL(import.
 const dataURL = (p) => { const u = new URL(p, import.meta.url); if (DATA_V) u.searchParams.set('v', DATA_V); return u; };
 const getJSON = (p) => fetch(dataURL(p)).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
 const $ = (id) => document.getElementById(id);
+// Lets the browser paint and handle input between two chunks of work (scheduler.yield() when present).
+const tick = () => (globalThis.scheduler && scheduler.yield ? scheduler.yield() : new Promise((ok) => setTimeout(ok, 0)));
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const grp = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 const dec = (n, d = 1) => { const [i, f] = Math.abs(Number(n)).toFixed(d).split('.'); const s = Number(n) < 0 && Number(i + (f || '')) !== 0 ? '-' : ''; return s + i.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (f ? ',' + f : ''); };
@@ -75,8 +77,9 @@ function prepare() {
   const polSet = new Set(); Object.values(MUNIS).forEach((m) => Object.keys(m.pol).forEach((k) => polSet.add(k)));
   POLCODES = [...polSet].filter((k) => NAMES[k] && k.length === 2).sort();
   ALL = Object.keys(SI.shapes.munis);
-  INDEX = ALL.map((c) => ({ c, n: norm(nameOf(c)), l: label(c) }));
 }
+// The list the search filters is built on first use (the first key typed), not while the data arrives.
+const index = () => INDEX || (INDEX = ALL.map((c) => ({ c, n: norm(nameOf(c)), l: label(c) })));
 
 function bars(c) {
   const m = MUNIS[c], { pos, neg } = splitPols(m.pol, m.nofin), max = pos.length ? pos[0].p : 1;
@@ -97,6 +100,7 @@ function ficha(c) {
 // simple.json is 1 MB; while the page waited for it to paint anything, PageSpeed mobile counted it in the LCP. page() writes it all again.
 const head = (year) => `<a class="back" href="./">Volver a España</a><p class="eyebrow">Informe de España</p><h1 id="h-gasto-es">En qué gastan los ayuntamientos</h1><p class="lede">Reparto del gasto no financiero de ${year} por política de gasto. Elige una política, mira el mapa y pulsa un municipio para ver su reparto completo.</p>`;
 function skeleton() {
+  if ($('app').querySelector('.band')) return; // the HTML already carries it (tests/test_skeletons.py keeps the two equal)
   $('app').innerHTML = `<section class="band" aria-labelledby="h-gasto-es"><div class="wrap">${head('\u2007\u2007\u2007\u2007')}</div></section>
 <p class="wrap loading">Cargando el gasto…</p>`;
 }
@@ -124,14 +128,18 @@ function page() {
   $('fuentes').hidden = false;
 }
 
-function shapes() {
+// 8,000 outlines: the Path2D and the bounding box of each one are built in slices of 1,500, with a yield between them.
+async function shapes() {
   paths = {}; bbox = {}; allPath = new Path2D();
-  ALL.forEach((c) => {
+  for (let s = 0; s < ALL.length; s += 1500) {
+    if (s) await tick();
+    ALL.slice(s, s + 1500).forEach((c) => {
     const d = SI.shapes.munis[c], p = new Path2D(d); paths[c] = p; allPath.addPath(p);
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; const re = /(-?[\d.]+) (-?[\d.]+)/g; let r;
     while ((r = re.exec(d))) { const x = +r[1], y = +r[2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
     bbox[c] = [x0, y0, x1, y1];
-  });
+    });
+  }
 }
 function doClassify() { const r = classify(MUNIS, curPol); breaks = r.breaks; cls = r.cls; binCount = r.bins; }
 function legend() {
@@ -208,7 +216,7 @@ function suggest() {
   const t = norm($('q').value.trim()); act = -1;
   if (!t) { items = []; return render(); }
   const a = [], b = [];
-  for (const it of INDEX) { const i = it.n.indexOf(t); if (i === 0) a.push(it); else if (i > 0) b.push(it); }
+  for (const it of index()) { const i = it.n.indexOf(t); if (i === 0) a.push(it); else if (i > 0) b.push(it); }
   const f = (x, y) => x.n.localeCompare(y.n, 'es') || x.l.localeCompare(y.l, 'es');
   items = a.sort(f).concat(b.sort(f)).slice(0, 8); render();
 }
@@ -248,11 +256,13 @@ async function start() {
   try { [SI, GM] = await Promise.all([getJSON('../data/simple.json'), getJSON('../data/gasto_municipios.json')]); }
   catch (e) { $('app').innerHTML = `<p class="wrap errmsg" role="alert">No se han podido cargar los datos del gasto (${esc(e.message)}). Recarga la página o vuelve a <a href="./">España</a>.</p>`; return; }
   try {
-    prepare(); page(); shapes();
+    prepare(); await tick();
+    page(); await tick();
+    await shapes(); await tick();
     cv = $('cv'); ctx = cv.getContext('2d'); tt = $('tt');
     const hs = hashState();
     curPol = hs.p || (POLCODES.includes(DEF_POL) ? DEF_POL : POLCODES[0]); $('pol').value = curPol;
-    size(); doClassify(); legend(); sel = hs.m || DEF_MUNI; draw(); $('fi').innerHTML = ficha(sel); wire();
+    size(); doClassify(); legend(); await tick(); sel = hs.m || DEF_MUNI; draw(); $('fi').innerHTML = ficha(sel); wire();
   } catch (e) { $('app').innerHTML = `<p class="wrap errmsg" role="alert">No se ha podido mostrar la página del gasto (${esc(e.message)}). Recarga la página o vuelve a <a href="./">España</a>.</p>`; return; }
   try { // the sidebar search picks a municipality as a click on the map does; it reuses the rows already loaded
     SH = (await import('../shell/shell.js?v=1')).shell;

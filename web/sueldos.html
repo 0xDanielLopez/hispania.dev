@@ -27,10 +27,10 @@
   <meta name="apple-mobile-web-app-title" content="hispania.dev">
   <link rel="stylesheet" href="ciudad/ciudad.css?v=4">
   <link rel="stylesheet" href="informe/informe.css?v=6">
-  <link rel="stylesheet" href="sueldos/sueldos.css?v=4">
+  <link rel="stylesheet" href="sueldos/sueldos.css?v=5">
   <link rel="stylesheet" href="buzon/buzon.css">
   <link rel="stylesheet" href="buzon/colores.css">
-  <!-- seo:ld:start --><script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebPage","@id":"https://hispania.dev/sueldos.html#webpage","url":"https://hispania.dev/sueldos.html","name":"Sueldos públicos","description":"Cuánto cobra el alcalde de cada municipio de España frente al tope legal, y los sueldos del Gobierno, autonomías, policía, justicia y funcionarios.","inLanguage":"es","isPartOf":{"@type":"WebSite","@id":"https://hispania.dev/#website","name":"hispania.dev","url":"https://hispania.dev/"}}]}</script><style>html.sh-js .seo-intro{display:none}html:not(.sh-js) .seo-intro~.loading{display:none}</style><!-- seo:ld:end -->
+  <!-- seo:ld:start --><script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebPage","@id":"https://hispania.dev/sueldos.html#webpage","url":"https://hispania.dev/sueldos.html","name":"Sueldos públicos","description":"Cuánto cobra el alcalde de cada municipio de España frente al tope legal, y los sueldos del Gobierno, autonomías, policía, justicia y funcionarios.","inLanguage":"es","isPartOf":{"@type":"WebSite","@id":"https://hispania.dev/#website","name":"hispania.dev","url":"https://hispania.dev/"}}]}</script><style>html.sh-js .seo-intro{display:none}html:not(.sh-js) .seo-intro~*,html:not(.sh-js) #app .kpis{display:none}</style><!-- seo:ld:end -->
   <!-- shell:head:start -->
   <link rel="preload" href="fonts/geist/Geist-Variable.woff2?v=1" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="shell/shell.css?v=4">
@@ -67,14 +67,16 @@
 <!-- shell:bar:start --><span class="sh-here"><svg class="sh-ic" aria-hidden="true"><use href="icons/lucide-sprite.svg?v=9#i-wallet"/></svg>Sueldos públicos</span><button type="button" class="sh-ib sh-bar-b" id="sh-msearch" aria-label="Buscar municipio"><svg class="sh-ic" aria-hidden="true"><use href="icons/lucide-sprite.svg?v=9#i-search"/></svg></button><button type="button" class="sh-ib sh-bar-b" id="sh-menu" aria-label="Abrir el menú" aria-expanded="false" aria-controls="sh-side"><svg class="sh-ic" aria-hidden="true"><use href="icons/lucide-sprite.svg?v=9#i-menu"/></svg></button><!-- shell:bar:end -->
 </header>
 <main id="app">
-  <!-- seo:intro:start --><div class="wrap seo-intro"><h1>Sueldos públicos</h1><p>Cuánto cobra el alcalde de cada municipio de España frente al tope legal, y los sueldos del Gobierno, autonomías, policía, justicia y funcionarios.</p><p>Esta página necesita JavaScript para mostrar los datos.</p></div><!-- seo:intro:end -->
-  <p class="wrap loading" id="loading">Cargando los sueldos…</p>
+  <section class="band" aria-labelledby="h-sueldos"><div class="wrap"><a class="back" href="./">Volver a España</a><p class="eyebrow">Informe de España</p><h1 id="h-sueldos">Sueldos públicos</h1>
+<p class="lede">Cuánto cobra el alcalde de cada municipio y, debajo, lo que fija el Estado para el resto de puestos. Euros brutos al año; cada cifra con su fuente y su año.</p>
+<ul class="kpis" aria-busy="true"><li><span class="k-l">Alcalde, mediana</span><span class="k-v">…</span><span class="k-s"> </span></li><li><span class="k-l">Alcalde, el más alto</span><span class="k-v">…</span><span class="k-s"> </span></li><li><span class="k-l">Alcaldes con 0 € percibidos</span><span class="k-v">…</span><span class="k-s"> </span></li><li><span class="k-l">Presidente del Gobierno</span><span class="k-v">…</span><span class="k-s"> </span></li><li><span class="k-l">Salario medio, administración pública</span><span class="k-v">…</span><span class="k-s"> </span></li></ul></div></section><!-- seo:intro:start --><div class="wrap seo-intro"><p>Cuánto cobra el alcalde de cada municipio de España frente al tope legal, y los sueldos del Gobierno, autonomías, policía, justicia y funcionarios.</p><p>Esta página necesita JavaScript para mostrar los datos.</p></div><!-- seo:intro:end -->
+<section class="blk" id="mapa" aria-labelledby="h-m"><div class="wrap"><div class="bh"><div><p class="eyebrow">1 · Mapa</p><h2 id="h-m">Lo que cobra el alcalde en cada municipio</h2></div><p class="src">Fuente: ISPA 2024. Licencias: origen: Ministerio para la Transformación Digital.</p></div><p class="loading">Cargando los sueldos…</p></div></section>
 </main>
 <footer class="foot" id="fuentes" hidden>
   <div class="wrap" id="foot"></div>
   <div class="wrap"><p class="foot-code"><a href="https://github.com/0xDanielLopez/hispania.dev" rel="noopener">Código abierto</a> (<a href="https://github.com/0xDanielLopez/hispania.dev/blob/main/LICENSE" rel="noopener">licencia MIT</a>) · <a href="https://github.com/0xDanielLopez/hispania.dev/blob/main/PRIVACY.md" rel="noopener">Privacidad</a></p></div>
 </footer>
-<script type="module" src="sueldos/sueldos.js?v=7&d=62"></script>
+<script type="module" src="sueldos/sueldos.js?v=8&d=62"></script>
 <script src="buzon/buzon.js" defer data-web="spainmap" data-variante="a" data-sitekey="0x4AAAAAAGsUZVIYIFXis7hp" data-api="https://hispania.dev/api/sugerencias" data-fuente="si" data-pie="footer.foot" data-ancla="main#app"></script>
 </body>
 </html>

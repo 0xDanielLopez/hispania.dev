@@ -98,6 +98,7 @@ const HEAD = `<a class="back" href="./">Volver a España</a><p class="eyebrow">I
 const KPI_L = ['Personas', 'Municipios con alguna', 'Vivas', 'Entradas listadas', 'Municipios en el tope'];
 const MAP_H = (src) => bh('1 · Mapa', 'Personajes en el fichero, por municipio de nacimiento', 'h-m', src);
 function skeleton() {
+  if ($('app').querySelector('.band')) return; // the HTML already carries it (tests/test_skeletons.py keeps the two equal)
   const src = '\u00a0'; // the source line holds the query date and the licence, known only with the data
   $('app').innerHTML = `<section class="band" aria-labelledby="h-personajes"><div class="wrap">${HEAD}
 <ul class="kpis" aria-busy="true">${KPI_L.map((l) => kpi(l, '…', '\u00a0')).join('')}</ul></div></section>

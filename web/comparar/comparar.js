@@ -7,6 +7,8 @@ const DATA_V = new URL(import.meta.url).searchParams.get('d') || new URL(import.
 const dataURL = (p) => { const u = new URL(p, import.meta.url); if (DATA_V) u.searchParams.set('v', DATA_V); return u; };
 const getJSON = (p) => fetch(dataURL(p)).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
 const $ = (id) => document.getElementById(id);
+// Lets the browser paint and handle input between two chunks of work (scheduler.yield() when present).
+const tick = () => (globalThis.scheduler && scheduler.yield ? scheduler.yield() : new Promise((ok) => setTimeout(ok, 0)));
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const grp = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 const dec = (n, d) => { const [a, b] = Math.abs(n).toFixed(d).split('.'); return (n < 0 ? '-' : '') + grp(a) + (b ? ',' + b : ''); };
@@ -45,9 +47,12 @@ function prepare() {
 }
 
 // ---- search box: a name (with or without the province) from the list
+// The index and the name map are built once, on first need, and shared by both boxes.
+let SRCH = null;
+const lookup = () => SRCH || (SRCH = (() => { const byOpt = {}; ROWS.forEach((r) => (byOpt[optName(r).toLowerCase()] = r[0])); return { SIDX: buildSearchIndex(ROWS), byOpt }; })());
 function searchBox(inp, get, set, msg) {
-  const SIDX = buildSearchIndex(ROWS), byOpt = {}; ROWS.forEach((r) => (byOpt[optName(r).toLowerCase()] = r[0]));
   inp.addEventListener('change', () => {
+    const { SIDX, byOpt } = lookup();
     const v = inp.value.trim().toLowerCase(); let c = byOpt[v];
     if (!v) { msg.textContent = ''; inp.value = optName(ROWS[IDX[get()]]); return; }
     if (!c) c = bestMatch(ROWS, SIDX, v);
@@ -99,6 +104,7 @@ const HEAD = `<a class="back" href="./">Volver a España</a><p class="eyebrow">I
 <p class="lede">Elige dos municipios y verás sus cifras lado a lado, con una barra por indicador y el municipio que tiene el valor más alto. Es solo una comparación de cifras.</p>`;
 const CMP_H = () => `<div class="bh"><div><p class="eyebrow">Comparar</p><h2 id="h-c">Dos municipios, cifra a cifra</h2></div><p class="src">Fuente: INE y otros organismos; cada indicador con su año abajo, en Fuentes y licencias.</p></div>`;
 function skeleton() {
+  if ($('app').querySelector('.band')) return; // the HTML already carries it (tests/test_skeletons.py keeps the two equal)
   $('app').innerHTML = `<section class="band" aria-labelledby="h-comparar"><div class="wrap">${HEAD}<ul class="kpis" id="kp"></ul></div></section>
 <section class="blk" id="comparar"><div class="wrap">${CMP_H()}<p class="loading">Cargando los municipios…</p></div></section>`;
 }
@@ -111,7 +117,7 @@ function page() {
 <div class="cmpgrid"><div class="cmpbox"><div class="cr ch"><div class="cl">Indicador</div><div class="cv a"><b id="na"></b></div><div class="cv b"><b id="nb"></b></div><div class="cw">Valor más alto</div></div><div id="rows"></div></div>
 <aside class="cmpside"><div class="mapbox gm" id="map"><div class="legend"><span><i class="dt" style="background:${COL.A};box-shadow:0 0 0 1px ${COL.A}"></i>A</span><span><i class="dt" style="background:${COL.B};box-shadow:0 0 0 1px ${COL.B}"></i>B</span></div></div><div class="card sm" id="side" aria-live="polite"></div></aside></div>
 <p class="note">La longitud de cada barra es relativa a la mayor de las dos cifras de esa fila; las rayadas son valores negativos. El puesto es entre los municipios con dato en ese indicador. pp: diferencia entre dos porcentajes. «Sin dato» significa que la fuente no publica la cifra para ese municipio.</p></div></section>
-<datalist id="dl">${ROWS.map((r) => `<option value="${esc(optName(r))}"></option>`).join('')}</datalist>`;
+<datalist id="dl"></datalist>`;
   const msg = $('qm');
   const go = (a, b) => { A = a; B = b; render(); history.pushState(null, '', '#m=' + a + '&c=' + b); };
   const sa = searchBox($('qa'), () => A, (c) => go(c, B), msg), sb = searchBox($('qb'), () => B, (c) => go(A, c), msg);
@@ -119,6 +125,9 @@ function page() {
   addEventListener('themechange', () => { readTheme(); mapv.repaint(); }); // the theme button of the sidebar (shell/shell.js)
   page.sa = sa; page.sb = sb;
 }
+
+// The ~8,100 options of the list are written after the first render, in their own task (the inputs keep their list= attribute).
+function fillList() { $('dl').innerHTML = ROWS.map((r) => `<option value="${esc(optName(r))}"></option>`).join(''); }
 
 function render() {
   const ia = info(A), ib = info(B); page.sa.show(A); page.sb.show(B);
@@ -158,11 +167,13 @@ async function boot() {
   try { S = await getJSON('../data/simple.json'); }
   catch (e) { $('app').innerHTML = `<p class="wrap errmsg" role="alert">No se han podido cargar los datos (${esc(e.message)}). Recarga la página o vuelve a <a href="./">España</a>.</p>`; return; }
   try {
-    prepare(); page(); footer();
+    prepare(); await tick();
+    page(); footer(); await tick();
     const pm = {}; Object.keys(PROV).forEach((c) => (pm[c] = PROV[c].name));
     shell.setRows(ROWS, pm); shell.onPick((code) => { if (IDX[code] == null) return; A = code; render(); history.pushState(null, '', '#m=' + A + '&c=' + B); });
     const p = pairFromHash(); A = p.a; B = p.b; render();
     addEventListener('popstate', onNav); addEventListener('hashchange', onNav);
+    await tick(); fillList();
   } catch (e) { $('app').innerHTML = `<p class="wrap errmsg" role="alert">No se ha podido mostrar la comparación (${esc(e.message)}). Recarga la página o vuelve a <a href="./">España</a>.</p>`; }
 }
 boot();

@@ -28,3 +28,6 @@ html[data-theme="dark"] .tctl input[type=search]::placeholder{color:var(--muted)
 @media (min-width:1100px) and (max-width:1439px){.tgrid{grid-template-columns:minmax(260px,320px) minmax(0,1fr);gap:16px}.tctl{padding:16px}}
 @media (max-width:900px){.tgrid{grid-template-columns:minmax(0,1fr)}.tstage{padding:8px}}
 @media (max-width:420px){.tctl{padding:14px}.tbtn button{padding:0 14px}}
+
+/* Height held only while main#app holds the skeleton from the HTML (p.loading), so the suggestion button after it starts below the first screen and does not move when the data arrives. */
+html.sh-js #app:has(p.loading){min-height:100vh}

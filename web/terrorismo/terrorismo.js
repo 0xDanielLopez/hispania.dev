@@ -186,6 +186,7 @@ const HEAD = (y0, y1) => `<a class="back" href="./">Volver a España</a><p class
 const KPI_L = ['Personas fallecidas', 'En España', 'En el extranjero', 'Municipios con víctimas'];
 const MAP_H = () => bh('1 · Mapa', 'Personas fallecidas por municipio del atentado', 'h-m');
 function skeleton() {
+  if ($('app').querySelector('.band')) return; // the HTML already carries it (tests/test_skeletons.py keeps the two equal)
   $('app').innerHTML = `<section class="band" aria-labelledby="h-terr"><div class="wrap">${HEAD('\u2007\u2007\u2007\u2007', '\u2007\u2007\u2007\u2007')}
 <ul class="kpis" aria-busy="true">${KPI_L.map((l) => kpi(l, '…', '\u00a0')).join('')}</ul></div></section>
 <section class="blk" id="mapa" aria-labelledby="h-m"><div class="wrap">${MAP_H()}<p class="loading">Cargando los datos de terrorismo…</p></div></section>`;

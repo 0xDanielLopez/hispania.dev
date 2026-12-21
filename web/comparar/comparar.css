@@ -31,3 +31,6 @@ html[data-theme="dark"]{--cmp-a:#2cc4b0;--cmp-b:#e8a85a;--cmp-on:#101214;--cmp-a
 .mapbox.gm canvas{touch-action:pan-y}
 .cmpside .name a{color:inherit}.cmpside .name a:hover{color:var(--accent)}
 .errmsg{padding:24px 0}
+
+/* Height held only while main#app holds the skeleton from the HTML (p.loading), so the suggestion button after it starts below the first screen and does not move when the data arrives. */
+html.sh-js #app:has(p.loading){min-height:100vh}

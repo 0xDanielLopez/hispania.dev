@@ -11,6 +11,8 @@ const DATA_V = new URL(import.meta.url).searchParams.get('d') || new URL(import.
 const dataURL = (p) => { const u = new URL(p, import.meta.url); if (DATA_V) u.searchParams.set('v', DATA_V); return u; };
 const getJSON = (p) => fetch(dataURL(p)).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
 const $ = (id) => document.getElementById(id);
+// Lets the browser paint and handle input between two chunks of work (scheduler.yield() when present).
+const tick = () => (globalThis.scheduler && scheduler.yield ? scheduler.yield() : new Promise((ok) => setTimeout(ok, 0)));
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const grp = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 const dec = (n, d) => { const [a, b] = Math.abs(n).toFixed(d).split('.'); return (n < 0 ? '-' : '') + grp(a) + (b ? ',' + b : ''); };
@@ -37,10 +39,11 @@ function prepare() {
   SI.indicators.forEach((i) => { if (KEYS.includes(i.key)) IND[i.key] = i; });
   NAT = {}; KEYS.forEach((k) => (NAT[k] = SI.nation[k] ? SI.nation[k].value : null));
   POP_TOTAL = ROWS.reduce((a, r) => a + r[4], 0);
-  shell.setRows(ROWS, Object.fromEntries(SI.provinces.map((p) => [p.code, p.name])));
-  shell.onPick((c) => goTo(c));
-  SIDX = buildSearchIndex(ROWS); byOpt = {}; ROWS.forEach((r) => (byOpt[optName(r).toLowerCase()] = r[0]));
 }
+// The side search hands its rows and picks to the page once the card is drawn: a pick before page() would find no canvas.
+function linkShell() { shell.setRows(ROWS, Object.fromEntries(SI.provinces.map((p) => [p.code, p.name]))); shell.onPick((c) => goTo(c)); }
+// The search index and the name map are built on first need (the first search), not while the data arrives.
+function lookup() { if (!SIDX) { SIDX = buildSearchIndex(ROWS); byOpt = {}; ROWS.forEach((r) => (byOpt[optName(r).toLowerCase()] = r[0])); } }
 const optName = (r) => `${r[1]} (${M.prov[r[2]].name})`;
 const colOf = (k) => (k === 'population' ? 4 : 5 + KEYS.indexOf(k));
 const valOf = (c, k) => (IDX[c] == null ? null : ROWS[IDX[c]][colOf(k)]);
@@ -100,8 +103,9 @@ function drawReal(R, x, y, w, h, fill, stroke) {
   fitText('Superficie ' + dec(R.km2, R.km2 < 0.1 ? 2 : 1) + ' km²', x + w, by + 6, Math.min(300, x + w - (sx + width(dec(L, L < 0.1 ? 2 : L < 1 ? 1 : 0) + ' km', sw, '600') + 24)), 24, '700', DARK, 'right');
 }
 let MINI = null;
+const miniPaths = () => MINI || (MINI = ROWS.map((r) => (M.shapes[r[0]] ? new Path2D(M.shapes[r[0]]) : null))); // the 8,000 outlines of the position map: built in their own task before the first render
 function drawMini(c, x, y, w, base, dot) {
-  const h = w * M.h / M.w; if (!MINI) MINI = ROWS.map((r) => (M.shapes[r[0]] ? new Path2D(M.shapes[r[0]]) : null));
+  const h = w * M.h / M.w; miniPaths();
   const s = w / M.w; ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.fillStyle = base; MINI.forEach((p) => p && ctx.fill(p));
   ctx.setLineDash([5 / s, 4 / s]); ctx.strokeStyle = '#aeb8b4'; ctx.lineWidth = 1.5 / s; ctx.beginPath(); ctx.roundRect(558, 712, 428, 200, 8); ctx.stroke(); ctx.setLineDash([]);
   const p = M.cent[c]; if (p) { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(p[0], p[1], 20, 0, 7); ctx.fill(); ctx.fillStyle = dot; ctx.beginPath(); ctx.arc(p[0], p[1], 13, 0, 7); ctx.fill(); }
@@ -153,6 +157,7 @@ const head = (n) => `<a class="back" href="./">Volver a España</a><p class="eye
 <p class="lede">Busca un municipio y tendrás una imagen con sus cifras principales, su puesto entre los ${n} municipios y su comparación con España. Descárgala o compártela.</p>`;
 const CARD_H = () => bh('1 · Tarjeta', 'Tarjeta vertical (1080 x 1350 px)', 'h-t', SRC_CARD);
 function skeleton() {
+  if ($('app').querySelector('.band')) return; // the HTML already carries it (tests/test_skeletons.py keeps the two equal)
   $('app').innerHTML = `<section class="band" aria-labelledby="h-tarjeta"><div class="wrap">${head('\u2007\u2008\u2007\u2007\u2007')}<ul class="kpis" id="kp"></ul></div></section>
 <section class="blk" id="tarjeta"><div class="wrap">${CARD_H()}<p class="loading">Cargando la tarjeta…</p></div></section>`;
 }
@@ -166,12 +171,13 @@ function page() {
 <h3>Cómo se lee el puesto</h3><p class="muted" style="font-size:14px">El puesto 1 es el valor más alto entre los municipios con dato en ese indicador. Si un municipio no tiene dato en un indicador, la tarjeta lo dice y no dibuja barra ni puesto.</p></div>
 <div class="tstage v"><canvas id="cv" width="${W}" height="${H}" role="img" aria-label="Tarjeta del municipio"></canvas></div></div></div></section>
 <section class="blk alt" id="cifras"><div class="wrap">${bh('2 · Cifras', 'Las cifras de la tarjeta, en texto', 'h-c', 'Fuente: INE y otras; ver las fuentes al pie')}<div class="tw"><table class="mtab" id="tb"></table></div></div></section>`;
-  $('dl').innerHTML = ROWS.map((r) => `<option value="${esc(optName(r))}"></option>`).join('');
   cv = $('cv'); ctx = cv.getContext('2d'); msg = $('msg'); q = $('q');
   q.addEventListener('change', onSearch);
   q.addEventListener('focus', () => q.select());
   $('dl-png').onclick = download; $('share').onclick = share;
 }
+// The ~8,100 options of the list are written after the first render, in their own task (the input keeps its list= attribute).
+function fillList() { $('dl').innerHTML = ROWS.map((r) => `<option value="${esc(optName(r))}"></option>`).join(''); }
 function footer() {
   $('foot').innerHTML = `<h2>Fuentes y licencias</h2><ul><li>${esc(SI.meta.sources)}</li><li>${esc(SI.meta.shapes_note)} El contorno es el límite municipal de Eurostat GISCO (LAU 2024, 1:1 millón), © EuroGeographics, uso no comercial; la superficie es la de Eurostat GISCO, redondeada a 1 decimal.</li></ul><p>Elaboración propia con datos del INE y otros organismos; el INE no participa ni respalda este mapa. Solo cifras agregadas por municipio, sin datos de personas.</p>`;
   $('foot').parentElement.hidden = false;
@@ -190,7 +196,7 @@ function render() {
 function codeFromHash() { const c = new URLSearchParams(location.hash.slice(1)).get('m'); return c && IDX[c] != null ? c : DEFAULT; }
 function onNav() { const h = location.hash.slice(1); if (h && !new URLSearchParams(h).has('m')) return; const c = codeFromHash(); if (c !== code) { code = c; msg.textContent = ''; render(); } }
 function onSearch() {
-  const v = q.value.trim().toLowerCase(); let c = byOpt[v];
+  lookup(); const v = q.value.trim().toLowerCase(); let c = byOpt[v];
   if (!c && v) c = bestMatch(ROWS, SIDX, v);
   if (!c) { msg.textContent = 'No encuentro ese municipio. Elige uno de la lista.'; return; }
   msg.textContent = ''; goTo(c);
@@ -218,7 +224,11 @@ const afterPaint = () => new Promise((ok) => (document.hidden ? ok() : requestAn
   try { SI = await getJSON('../data/simple.json'); }
   catch (e) { $('app').innerHTML = `<p class="wrap errmsg" role="alert">No se han podido cargar los datos de la tarjeta (${esc(e.message)}). Recarga la página o vuelve a <a href="./">España</a>.</p>`; return; }
   try {
-    prepare(); code = codeFromHash(); page(); footer(); render();
+    prepare(); await tick();
+    code = codeFromHash(); page(); footer(); await tick();
+    miniPaths(); await tick();
+    render(); linkShell();
     addEventListener('popstate', onNav); addEventListener('hashchange', onNav);
+    await tick(); fillList();
   } catch (e) { $('app').innerHTML = `<p class="wrap errmsg" role="alert">No se ha podido mostrar la tarjeta (${esc(e.message)}). Recarga la página o vuelve a <a href="./">España</a>.</p>`; }
 })();

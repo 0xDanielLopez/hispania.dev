@@ -153,6 +153,7 @@ const HEAD = `<a class="back" href="./">Volver a España</a><p class="eyebrow">I
 const KPI_L = ['Hospitales', 'Camas', 'Camas por 1.000 habitantes', 'Camas en hospitales públicos', 'Centrales nucleares'];
 const MAP_H = () => bh('1 · Mapa', 'Hospitales y centrales nucleares', 'h-m', srcLine(['hosp', 'nuc', 'pop']));
 function skeleton() {
+  if ($('app').querySelector('.band')) return; // the HTML already carries it (tests/test_skeletons.py keeps the two equal)
   $('app').innerHTML = `<section class="band" aria-labelledby="h-servicios"><div class="wrap">${HEAD}
 <ul class="kpis" aria-busy="true">${KPI_L.map((l) => kpi(l, '…', '\u00a0')).join('')}</ul></div></section>
 <section class="blk" id="mapa" aria-labelledby="h-m"><div class="wrap">${MAP_H()}<p class="loading">Cargando los servicios…</p></div></section>`;

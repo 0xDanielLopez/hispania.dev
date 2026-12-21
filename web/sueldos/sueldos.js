@@ -86,6 +86,7 @@ const HEAD = `<a class="back" href="./">Volver a España</a><p class="eyebrow">I
 const KPI_L = ['Alcalde, mediana', 'Alcalde, el más alto', 'Alcaldes con 0 € percibidos', 'Presidente del Gobierno', 'Salario medio, administración pública'];
 const MAP_H = () => bh('1 · Mapa', 'Lo que cobra el alcalde en cada municipio', 'h-m', srcLine(['ispa']));
 function skeleton() {
+  if ($('app').querySelector('.band')) return; // the HTML already carries it (tests/test_skeletons.py keeps the two equal)
   $('app').innerHTML = `<section class="band" aria-labelledby="h-sueldos"><div class="wrap">${HEAD}
 <ul class="kpis" aria-busy="true">${KPI_L.map((l) => kpi(l, '…', '\u00a0')).join('')}</ul></div></section>
 <section class="blk" id="mapa" aria-labelledby="h-m"><div class="wrap">${MAP_H()}<p class="loading">Cargando los sueldos…</p></div></section>`;

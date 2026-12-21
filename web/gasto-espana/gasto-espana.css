@@ -64,3 +64,6 @@ body{overflow-x:hidden}
 .band .lede{display:block}
 /* .lay is a .wrap whose own padding drops the side gutter: give it back on desktop and tablets, so the cards never touch the sidebar or the window edge */
 @media (min-width:761px){.lay{padding-left:24px;padding-right:24px}}
+
+/* Height held only while main#app holds the skeleton from the HTML (p.loading), so the suggestion button after it starts below the first screen and does not move when the data arrives. */
+html.sh-js #app:has(p.loading){min-height:100vh}

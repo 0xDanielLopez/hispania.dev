@@ -27,10 +27,10 @@
   <meta name="apple-mobile-web-app-title" content="hispania.dev">
   <link rel="stylesheet" href="ciudad/ciudad.css?v=4">
   <link rel="stylesheet" href="informe/informe.css?v=6">
-  <link rel="stylesheet" href="tarjeta/tarjeta.css?v=2">
+  <link rel="stylesheet" href="tarjeta/tarjeta.css?v=3">
   <link rel="stylesheet" href="buzon/buzon.css">
   <link rel="stylesheet" href="buzon/colores.css">
-  <!-- seo:ld:start --><script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebPage","@id":"https://hispania.dev/tarjeta.html#webpage","url":"https://hispania.dev/tarjeta.html","name":"Tarjeta de Sevilla","description":"La tarjeta de tu municipio: una imagen con sus cifras principales y su puesto entre los municipios de España. Descárgala o compártela.","inLanguage":"es","isPartOf":{"@type":"WebSite","@id":"https://hispania.dev/#website","name":"hispania.dev","url":"https://hispania.dev/"}}]}</script><style>html.sh-js .seo-intro{display:none}html:not(.sh-js) .seo-intro~.loading{display:none}</style><!-- seo:ld:end -->
+  <!-- seo:ld:start --><script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebPage","@id":"https://hispania.dev/tarjeta.html#webpage","url":"https://hispania.dev/tarjeta.html","name":"Tarjeta de Sevilla","description":"La tarjeta de tu municipio: una imagen con sus cifras principales y su puesto entre los municipios de España. Descárgala o compártela.","inLanguage":"es","isPartOf":{"@type":"WebSite","@id":"https://hispania.dev/#website","name":"hispania.dev","url":"https://hispania.dev/"}}]}</script><style>html.sh-js .seo-intro{display:none}html:not(.sh-js) .seo-intro~*,html:not(.sh-js) #app .kpis{display:none}</style><!-- seo:ld:end -->
   <!-- shell:head:start -->
   <link rel="preload" href="fonts/geist/Geist-Variable.woff2?v=1" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="shell/shell.css?v=4">
@@ -67,14 +67,15 @@
 <!-- shell:bar:start --><span class="sh-here"><svg class="sh-ic" aria-hidden="true"><use href="icons/lucide-sprite.svg?v=9#i-share-2"/></svg>Tarjeta para compartir</span><button type="button" class="sh-ib sh-bar-b" id="sh-msearch" aria-label="Buscar municipio"><svg class="sh-ic" aria-hidden="true"><use href="icons/lucide-sprite.svg?v=9#i-search"/></svg></button><button type="button" class="sh-ib sh-bar-b" id="sh-menu" aria-label="Abrir el menú" aria-expanded="false" aria-controls="sh-side"><svg class="sh-ic" aria-hidden="true"><use href="icons/lucide-sprite.svg?v=9#i-menu"/></svg></button><!-- shell:bar:end -->
 </header>
 <main id="app">
-  <!-- seo:intro:start --><div class="wrap seo-intro"><h1>Tarjeta de Sevilla</h1><p>La tarjeta de tu municipio: una imagen con sus cifras principales y su puesto entre los municipios de España. Descárgala o compártela.</p><p>Esta página necesita JavaScript para mostrar los datos.</p></div><!-- seo:intro:end -->
-  <p class="wrap loading" id="loading">Cargando la tarjeta…</p>
+  <section class="band" aria-labelledby="h-tarjeta"><div class="wrap"><a class="back" href="./">Volver a España</a><p class="eyebrow">Informe de España</p><h1 id="h-tarjeta">La tarjeta de tu municipio</h1>
+<p class="lede">Busca un municipio y tendrás una imagen con sus cifras principales, su puesto entre los       municipios y su comparación con España. Descárgala o compártela.</p><ul class="kpis" id="kp"></ul></div></section><!-- seo:intro:start --><div class="wrap seo-intro"><p>La tarjeta de tu municipio: una imagen con sus cifras principales y su puesto entre los municipios de España. Descárgala o compártela.</p><p>Esta página necesita JavaScript para mostrar los datos.</p></div><!-- seo:intro:end -->
+<section class="blk" id="tarjeta"><div class="wrap"><div class="bh"><div><p class="eyebrow">1 · Tarjeta</p><h2 id="h-t">Tarjeta vertical (1080 x 1350 px)</h2></div><p class="src">Fuente: INE y otras; ver la web</p></div><p class="loading">Cargando la tarjeta…</p></div></section>
 </main>
 <footer class="foot" id="fuentes" hidden>
   <div class="wrap" id="foot"></div>
   <div class="wrap"><p class="foot-code"><a href="https://github.com/0xDanielLopez/hispania.dev" rel="noopener">Código abierto</a> (<a href="https://github.com/0xDanielLopez/hispania.dev/blob/main/LICENSE" rel="noopener">licencia MIT</a>) · <a href="https://github.com/0xDanielLopez/hispania.dev/blob/main/PRIVACY.md" rel="noopener">Privacidad</a></p></div>
 </footer>
-<script type="module" src="tarjeta/tarjeta.js?v=10&d=62"></script>
+<script type="module" src="tarjeta/tarjeta.js?v=12&d=62"></script>
 <script src="buzon/buzon.js" defer data-web="spainmap" data-variante="a" data-sitekey="0x4AAAAAAGsUZVIYIFXis7hp" data-api="https://hispania.dev/api/sugerencias" data-fuente="si" data-pie="footer.foot" data-ancla="main#app"></script>
 </body>
 </html>

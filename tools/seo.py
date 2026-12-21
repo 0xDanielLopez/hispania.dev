@@ -11,6 +11,10 @@ never drift from it and carry no new wording:
                                                        rule in the ld block hides the intro then, so with JavaScript the
                                                        page looks as before; without it the intro shows and "Cargando…"
                                                        is hidden. The page script replaces all of <main> as before.
+                                                       SKELETON pages carry in <main> the head of the page itself (see
+                                                       tests/test_skeletons.py): their intro is only the description and
+                                                       the no-JavaScript line, placed right after that head (the one h1),
+                                                       and without JavaScript the rest of <main> is hidden.
 Not <noscript>: text extractors (Mozilla Readability, the one behind WebFetch) drop it; a class rule they do not apply.
 Never people or attack detail here: the text is the page's own title and description (tests/test_seo.py).
 
@@ -38,6 +42,9 @@ INTRO = [
 ]
 NOJS = "Esta página necesita JavaScript para mostrar los datos."
 OWN_NOSCRIPT = {"flota.html"}  # already says it in its own <noscript> (tests/test_flota_page.py), so no second line
+# Pages whose HTML already holds the head of the page (h1, lede, KPI labels) before the script runs: no h1 in their intro
+SKELETON = {"comparar.html", "gasto-espana.html", "personajes.html", "servicios.html", "sueldos.html", "tarjeta.html", "terrorismo.html"}
+SKELETON_CSS = "<style>html.sh-js .seo-intro{display:none}html:not(.sh-js) .seo-intro~*,html:not(.sh-js) #app .kpis{display:none}</style>"
 INTRO_CSS = "<style>html.sh-js .seo-intro{display:none}html:not(.sh-js) .seo-intro~.loading{display:none}</style>"
 
 
@@ -101,15 +108,16 @@ def ld(page: str, text: str) -> dict:
 
 def ld_block(page: str, text: str) -> str:
     data = json.dumps(ld(page, text), ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
-    css = INTRO_CSS if page in INTRO else ""
+    css = (SKELETON_CSS if page in SKELETON else INTRO_CSS) if page in INTRO else ""
     return MARK % ("ld", "start") + '<script type="application/ld+json">' + data + "</script>" + css + MARK % ("ld", "end")
 
 
 def intro_block(page: str, text: str) -> str:
     title, desc, _ = head_meta(text)
     nojs = "" if page in OWN_NOSCRIPT else "<p>" + NOJS + "</p>"
-    return (MARK % ("intro", "start") + '<div class="wrap seo-intro"><h1>' + html.escape(page_name(title), quote=False)
-            + "</h1><p>" + html.escape(desc, quote=False) + "</p>" + nojs + "</div>" + MARK % ("intro", "end"))
+    h1 = "" if page in SKELETON else "<h1>" + html.escape(page_name(title), quote=False) + "</h1>"
+    return (MARK % ("intro", "start") + '<div class="wrap seo-intro">' + h1
+            + "<p>" + html.escape(desc, quote=False) + "</p>" + nojs + "</div>" + MARK % ("intro", "end"))
 
 
 def _replace(text: str, name: str, block: str) -> str | None:
@@ -132,7 +140,12 @@ def render(page: str, text: str) -> str:
         text = t
     if page in INTRO:
         t = _replace(text, "intro", intro_block(page, text))
-        if t is None:
+        if t is None and page in SKELETON:
+            m = re.search(r'(<main id="app"[^>]*>.*?</section>)', text, re.S)
+            if not m:
+                raise SystemExit(f"{page}: <main id=\"app\"> does not start with the head of the page")
+            text = text[: m.end(1)] + intro_block(page, text) + text[m.end(1):]
+        elif t is None:
             m = re.search(r'(<main id="app"[^>]*>)(\n\s*)?(<p class="[^"]*\bloading\b[^"]*"[^>]*>)', text)
             if not m:
                 raise SystemExit(f"{page}: <main id=\"app\"> does not start with the loading line")

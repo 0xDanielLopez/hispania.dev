@@ -161,3 +161,6 @@ html[data-theme="dark"] .nuc-card .st.off{background:var(--surface-2)}
 #legend1 span{white-space:nowrap}
 html[data-theme="dark"] .legend i.ring,html[data-theme="dark"] .legline i.ring{border-color:var(--ring1)}
 html[data-theme="dark"] .legend i.ring.r2,html[data-theme="dark"] .legline i.ring.r2{border-color:var(--ring2)}
+
+/* Height held only while main#app holds the skeleton from the HTML (p.loading), so the suggestion button after it starts below the first screen and does not move when the data arrives. */
+html.sh-js #app:has(p.loading){min-height:100vh}

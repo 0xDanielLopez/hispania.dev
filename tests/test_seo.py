@@ -99,7 +99,8 @@ class IntroTest(unittest.TestCase):
             without = re.sub(r"<!-- seo:intro:start -->.*?<!-- seo:intro:end -->", "", text, flags=re.S)
             only_loading = len(extract(without)) < 60
             with self.subTest(page=page):
-                self.assertEqual(page in seo.INTRO, only_loading)
+                # the seven SKELETON pages carry the head of the page in their HTML (tests/test_skeletons.py) and still the intro
+                self.assertEqual(page in seo.INTRO, only_loading or page in seo.SKELETON)
                 self.assertEqual("<!-- seo:intro:start -->" in text, page in seo.INTRO)
 
     def test_intro_survives_extraction_and_is_the_page_own_text(self):
@@ -108,18 +109,23 @@ class IntroTest(unittest.TestCase):
             title, desc, _ = seo.head_meta(text)
             got = extract(text)
             with self.subTest(page=page):
-                self.assertIn(title.removesuffix(" | hispania.dev"), got)
+                if page not in seo.SKELETON:  # there the h1 is the page head's own, not the <title>
+                    self.assertIn(title.removesuffix(" | hispania.dev"), got)
                 self.assertIn(desc, got)
                 intro = re.search(r"<!-- seo:intro:start -->(.*?)<!-- seo:intro:end -->", text, re.S).group(1)
                 self.assertNotIn("<noscript", intro)
                 self.assertIn('class="wrap seo-intro"', intro)
+                # one h1 for a reader without JavaScript: the intro's, or the page head's on SKELETON pages (never both)
+                self.assertEqual(len(re.findall(r"<h1[ >]", text)), 1)
+                self.assertEqual("<h1>" in intro, page not in seo.SKELETON)
+                self.assertEqual(seo.NOJS in got, page not in seo.OWN_NOSCRIPT)
 
     def test_intro_hides_with_javascript_before_first_paint(self):
         for page in seo.INTRO:
             text = read(page)
             head = text.split("</head>")[0]
             with self.subTest(page=page):
-                self.assertIn(seo.INTRO_CSS, head)
+                self.assertIn(seo.SKELETON_CSS if page in seo.SKELETON else seo.INTRO_CSS, head)
                 self.assertIn('classList.add("sh-js")', head)  # the shell theme script, before the body
 
 

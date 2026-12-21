@@ -71,3 +71,6 @@ html[data-theme="dark"] .sel option{background:var(--surface);color:var(--ink)}
 /* the source line wraps under the title when the content is narrow: align it to the left edge */
 .bh{justify-content:flex-start}.bh .src{margin-left:auto}
 @media (max-width:1399px){.bh .src{margin-left:0;max-width:none;text-align:left}}
+
+/* Height held only while main#app holds the skeleton from the HTML (p.loading), so the suggestion button after it starts below the first screen and does not move when the data arrives. */
+html.sh-js #app:has(p.loading){min-height:100vh}
