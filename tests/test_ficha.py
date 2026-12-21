@@ -111,7 +111,7 @@ class Wiring(unittest.TestCase):
         self.assertIsNotNone(m, "municipio.html preloads data/ficha/<pp>.json from the hash")
         self.assertEqual(m.group(1), d, "the preload must be the same URL simple.js fetches (dataURL adds v=d)")
         self.assertLess(HTML.index('data/ficha/'), HTML.index('simple/simple.js?v='))
-        self.assertIn("simple/simple.js?v=43&d=62", HTML)
+        self.assertIn("simple/simple.js?v=44&d=62", HTML)
 
     def test_modulepreload_matches_the_imports(self):
         imports = set()

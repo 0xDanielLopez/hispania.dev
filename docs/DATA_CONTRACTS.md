@@ -1596,17 +1596,21 @@ Rent of main homes in every municipality, last year of the file (Ministerio de V
 - Licence: the legal notice of the ministry (read 19-12-2026): reuse allowed, also commercial; do not distort the information, cite the source and mention the date of the
   last update of the documents (the attribution carries the date the workbook was saved).
 
-### PRTR (source `prtr`, nothing on the web yet)
-Industrial and livestock complexes of the PRTR-España register and what they released in the newest year published, added up by municipality
-(`pipeline/sources/prtr.py`; `uv run python -m pipeline fetch prtr`, `process prtr`). Interim only: no builder reads it, so no file of `web/data` carries it,
-and it stays out of the weekly run (`tools/fuentes_semanal.py`, FUERA) until it is decided how to show municipalities with one or two complexes.
+### PRTR (source `prtr`, web file `emisiones.json`)
+Industrial and livestock complexes of the PRTR-España register and what they released in the newest year published, added up by municipality, province and Spain
+(`pipeline/sources/prtr.py`; `uv run python -m pipeline fetch prtr`, `process prtr`). The interim keeps every figure with the number of complexes behind it; the builder
+`pipeline/build/emisiones.py` publishes only figures from 3 or more complexes (decision of the owner, 21-12-2026: municipalities with 1 or 2 complexes are not shown
+on their own, their figures only go into their province). The source stays out of the weekly run (`tools/fuentes_semanal.py`, FUERA).
 
 ```jsonc
 {
-  "year": 2024,
-  "municipalities": {"28079": {"complexes": 30, "reporting": 20, "sectors": {"5": 15}, "releases": {"air": {"Dióxido de carbono (CO2)": 123.456}, "water": {}, "soil": {}}}},
+  "year": 2024, "complexes_date": "2026-12-21",                       // date the complexes file was downloaded
+  "municipalities": {"28079": {"complexes": 30, "reporting": 20, "sectors": {"5": 15},
+                               "releases": {"air": {"Dióxido de carbono (CO2)": {"kg": 123.456, "n": 7}}, "water": {}, "soil": {}}}},
   // INE code -> complexes in the register, those that reported that year, complexes per sector 1-9, kg a year per medium and pollutant (as the register names it)
-  "nation": {"complexes": 9430, "reporting": 6643, "releases": {}},
+  // and n = complexes that reported that pollutant
+  "provinces": {"28": {"complexes": 0, "reporting": 0, "sectors": {}, "releases": {}}},   // same shape, over ALL complexes of the province (also those with no municipality)
+  "nation": {"complexes": 9430, "reporting": 6643, "releases": {}},   // releases with n too
   "coverage": {"complexes": 9430, "with_municipality": 9395, "matched": 9395, "unmatched_complexes": 35},
   "unmatched": []                                                   // municipality names the join could not resolve (place names only)
 }
@@ -1617,6 +1621,10 @@ and it stays out of the weekly run (`tools/fuentes_semanal.py`, FUERA) until it 
 - A pollutant below its reporting threshold (Real Decreto 508/2007) is not reported: absent = not reported, never 0. Water joins every kind of water medium of the file
   (river basins, sea, public and private sewage plants, sewers).
 - Municipality joined by name and province (`ispa.match_names`, then `prtr.ALIASES`, checked by hand: two complexes carry the wrong province in the register).
+- `emisiones.json` (`emisiones.check`): `{meta: {source, attribution, min_complexes: 3, pollutants: {key: {name}}}, year, municipios: {INE: {c, r, air: {key: t}, water: {key: t}}}, pocos: [INE codes of the municipalities with 1 or 2 complexes, codes only], provincias: {..same..}, nation: {..same..}}`.
+  `c` = complexes, `r` = those that reported; tonnes a year, whole numbers (a figure under 0.5 t is left out). Only municipalities with c >= 3 and only pollutants
+  from n >= 3 complexes appear (province and Spain: same rule); absent = not reported or too few complexes, never 0. Fixed list of keys (CO2, CH4, CO, NOx, SOx, NH3, N2O,
+  PM10, COVNM to air; N, P, DQO, COT, Cl to water); soil and other pollutants stay out. check: 900-1,300 municipalities, every figure from n >= 3, at most 52 provinces, known INE codes.
 - Licence: the legal notice of PRTR-España (read 21-12-2026): the information may be used in part or in whole if its origin is cited; the design, code and logos of the
   portal are what its intellectual property covers.
 

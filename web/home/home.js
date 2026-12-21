@@ -1,7 +1,7 @@
 // Front page: full-screen map of real municipal boundaries (canvas), side panel, data chips and optional point and live layers.
 import { loadProjection } from '../js/geo/projection.js';
 import { liveUrl } from '../js/ext/live/config.js';
-import { MESES, monthLabel, trEur, dvDate, nuclearHTML as nuclearH, hospHTML as hospH, pmpHTML as pmpH, dvHTML as dvH, cpHTML as cpH, muniElecHTML as muniElecH } from './facts.js?v=6'; // the fact blocks are shared with the full page (simple.js), which keeps its emojis; the map draws them without (diseno-spec: no emojis in the map UI)
+import { MESES, monthLabel, trEur, dvDate, nuclearHTML as nuclearH, hospHTML as hospH, pmpHTML as pmpH, dvHTML as dvH, cpHTML as cpH, muniElecHTML as muniElecH } from './facts.js?v=7'; // the fact blocks are shared with the full page (simple.js), which keeps its emojis; the map draws them without (diseno-spec: no emojis in the map UI)
 const noEmo = (h) => h.replace(/(<p[^>]*>)(?:\p{Extended_Pictographic}\uFE0F?\s*)/gu, '$1');
 const nuclearHTML = (...a) => noEmo(nuclearH(...a)), hospHTML = (...a) => noEmo(hospH(...a)), pmpHTML = (...a) => noEmo(pmpH(...a)), dvHTML = (...a) => noEmo(dvH(...a)), cpHTML = (...a) => noEmo(cpH(...a)), muniElecHTML = (...a) => noEmo(muniElecH(...a));
 

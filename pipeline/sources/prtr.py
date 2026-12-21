@@ -13,11 +13,12 @@ What this source keeps and what it never keeps:
     source reads only the code, the municipality, the province and the activity code of each complex, and the code,
     year, pollutant, medium and quantity of each release: no name, address, postcode or activity text is ever read into
     memory, and the interim holds only totals per municipality (tests/test_prtr.py checks it).
-  - A municipality with one or two complexes still shows what one installation releases: whether and how those
-    municipalities can be shown on the web is not decided here (no builder publishes this source yet).
+  - A municipality with one or two complexes still shows what one installation releases, so every release carries "n",
+    the number of complexes behind the figure, and the province totals count every complex of the province: the
+    builder (pipeline/build/emisiones.py) publishes only figures from 3 or more complexes.
   - The municipality is joined to its INE code by name and province against gisco_lau (pipeline/sources/ispa.py,
     match_names, then ALIASES); the names the join cannot resolve stay out of the municipal totals and are listed in "unmatched" (place
-    names only). A complex with no municipality in the register counts only in the national total.
+    names only). A complex with no municipality in the register counts in its province (when it has one) and in the national total.
   - The register publishes releases above the reporting thresholds of Real Decreto 508/2007: a complex below every
     threshold of a pollutant does not report it. An absent pollutant means "not reported", never 0.
 Quantities are kg a year, rounded to 3 decimals (the file carries 14).
@@ -136,18 +137,43 @@ def parse_emissions(xml_bytes, year: int) -> dict:
 
 
 def _add(into: dict, releases: dict) -> None:
+    """Add one complex's releases to a running total; each pollutant keeps [kg, complexes that reported it]."""
     for med, pols in releases.items():
         tgt = into.setdefault(med, {})
         for p, kg in pols.items():
-            tgt[p] = tgt.get(p, 0.0) + kg
+            cell = tgt.setdefault(p, [0.0, 0])
+            cell[0] += kg
+            cell[1] += 1
 
 
 def _rounded(releases: dict) -> dict:
-    return {m: {p: round(kg, 3) for p, kg in sorted(pols.items())} for m, pols in sorted(releases.items())}
+    return {m: {p: {"kg": round(c[0], 3), "n": c[1]} for p, c in sorted(pols.items())}
+            for m, pols in sorted(releases.items())}
+
+
+def _new_area() -> dict:
+    return {"complexes": 0, "reporting": 0, "sectors": {}, "releases": {}}
+
+
+def _count(area: dict, c: dict, rel: dict | None) -> None:
+    area["complexes"] += 1
+    if c["sector"]:
+        area["sectors"][c["sector"]] = area["sectors"].get(c["sector"], 0) + 1
+    if rel:
+        area["reporting"] += 1
+        _add(area["releases"], rel)
+
+
+def _close(area: dict) -> dict:
+    area["sectors"] = dict(sorted(area["sectors"].items()))
+    area["releases"] = _rounded(area["releases"])
+    return area
 
 
 def aggregate(complexes: dict, emissions: dict, municipalities: list[dict]) -> dict:
-    """Totals per INE municipality and for Spain, the join coverage and the unmatched place names."""
+    """Totals per INE municipality, per province and for Spain, the join coverage and the unmatched place names.
+    Every release carries "n", the number of complexes that reported it, so a builder can leave out a figure that comes
+    from one or two complexes. A province counts every complex with a province, joined to a municipality or not."""
     unknown = sorted(set(emissions) - set(complexes))
     if unknown:
         raise ValueError(f"prtr: {len(unknown)} complexes report releases but are not in the register: {unknown[:5]}")
@@ -157,6 +183,7 @@ def aggregate(complexes: dict, emissions: dict, municipalities: list[dict]) -> d
     match_names(rows, municipalities)
     code_of = {(r["name"], r["province_code"]): r["code"] or ALIASES.get((r["province_code"], r["name"])) for r in rows}
     towns: dict = {}
+    provinces: dict = {}
     nation = {"complexes": 0, "reporting": 0, "releases": {}}
     unmatched_complexes = 0
     for cid in sorted(complexes):
@@ -166,24 +193,19 @@ def aggregate(complexes: dict, emissions: dict, municipalities: list[dict]) -> d
         if rel:
             nation["reporting"] += 1
             _add(nation["releases"], rel)
+        if c["province_code"]:
+            _count(provinces.setdefault(c["province_code"], _new_area()), c, rel)
         ine = code_of.get((c["municipality"], c["province_code"])) if c["municipality"] else None
         if ine is None:
             unmatched_complexes += 1
             continue
-        t = towns.setdefault(ine, {"complexes": 0, "reporting": 0, "sectors": {}, "releases": {}})
-        t["complexes"] += 1
-        if c["sector"]:
-            t["sectors"][c["sector"]] = t["sectors"].get(c["sector"], 0) + 1
-        if rel:
-            t["reporting"] += 1
-            _add(t["releases"], rel)
-    for t in towns.values():
-        t["sectors"] = dict(sorted(t["sectors"].items()))
-        t["releases"] = _rounded(t["releases"])
+        _count(towns.setdefault(ine, _new_area()), c, rel)
+    for area in (*towns.values(), *provinces.values()):
+        _close(area)
     nation["releases"] = _rounded(nation["releases"])
     with_place = sum(1 for c in complexes.values() if c["municipality"])
     return {
-        "municipalities": dict(sorted(towns.items())), "nation": nation,
+        "municipalities": dict(sorted(towns.items())), "provinces": dict(sorted(provinces.items())), "nation": nation,
         "coverage": {"complexes": len(complexes), "with_municipality": with_place,
                      "matched": with_place - sum(1 for c in complexes.values() if c["municipality"]
                                                  and code_of.get((c["municipality"], c["province_code"])) is None),
@@ -214,9 +236,10 @@ class Prtr(Source):
         + LICENSE_URL + ", leído el 21-12-2026: lo protegido por propiedad intelectual es el diseño del portal, su código "
         "y sus logos, no la información).",
         description="Complejos industriales y ganaderos del registro y lo que cada uno emite al aire, al agua y al suelo "
-        "en un año, por encima de los umbrales de notificación, sumados por municipio. Sin nombres de complejos ni de "
+        "en un año, por encima de los umbrales de notificación, sumados por municipio y provincia. Sin nombres de complejos ni de "
         "titulares (muchas granjas son de personas físicas). Contaminante ausente = no notificado, nunca 0.",
-        used_for=[],
+        used_for=["Ficha del municipio (Servicios y cuentas): complejos del registro y CO2 emitido al aire, con el total de la "
+                  "provincia (emisiones.json); un municipio con 1 o 2 complejos no da cifras propias"],
     )
 
     def _emission_files(self):
@@ -249,4 +272,6 @@ class Prtr(Source):
         print(f"    {cov['complexes']} complexes, {doc['nation']['reporting']} reported in {year}; "
               f"{len(doc['municipalities'])} municipalities; {cov['unmatched_complexes']} complexes without a municipality "
               f"({len(doc['unmatched'])} names not joined)")
-        return {"vintage": f"PRTR-España, emisiones de {year}", "_files": [COMPLEXES_RAW, epath.name], "year": year, **doc}
+        got = (fetch.read_manifest(self.info.id).get(COMPLEXES_RAW) or {}).get("retrieved") or ""
+        return {"vintage": f"PRTR-España, emisiones de {year}", "_files": [COMPLEXES_RAW, epath.name], "year": year,
+                "complexes_date": got[:10] or None, **doc}

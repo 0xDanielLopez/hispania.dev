@@ -89,14 +89,30 @@ class Totals(unittest.TestCase):
         esp = d["municipalities"]["08077"]
         self.assertEqual((esp["complexes"], esp["reporting"]), (2, 2))
         self.assertEqual(esp["sectors"], {"4": 1})  # the template code counts as a complex, not as a sector
-        self.assertEqual(esp["releases"]["air"], {CO2: 8240000.0, "Metano (CH4)": 218.0})
-        self.assertEqual(esp["releases"]["water"], {"Nitrógeno total": 1501.0})  # two kinds of water, added
-        self.assertEqual(d["municipalities"]["15030"]["releases"], {"air": {"Amoniaco (NH3)": 12000.0}})
-        self.assertNotIn("28079", d["municipalities"])  # the complex without a municipality: national total only
+        self.assertEqual(esp["releases"]["air"], {CO2: {"kg": 8240000.0, "n": 1}, "Metano (CH4)": {"kg": 218.0, "n": 1}})
+        self.assertEqual(esp["releases"]["water"], {"Nitrógeno total": {"kg": 1501.0, "n": 1}})  # two kinds of water, one complex
+        self.assertEqual(d["municipalities"]["15030"]["releases"], {"air": {"Amoniaco (NH3)": {"kg": 12000.0, "n": 1}}})
+        self.assertNotIn("28079", d["municipalities"])  # the complex without a municipality: province and national totals only
         self.assertEqual((d["nation"]["complexes"], d["nation"]["reporting"]), (4, 4))
-        self.assertEqual(d["nation"]["releases"]["air"][CO2], 8240100.0)
+        self.assertEqual(d["nation"]["releases"]["air"][CO2], {"kg": 8240100.0, "n": 2})
         self.assertEqual(d["coverage"], {"complexes": 4, "with_municipality": 3, "matched": 3, "unmatched_complexes": 1})
         self.assertEqual(d["unmatched"], [])
+
+    def test_province_counts_every_complex_of_the_province(self):
+        d = doc()
+        self.assertEqual(set(d["provinces"]), {"08", "15", "28"})
+        mad = d["provinces"]["28"]  # its only complex has no municipality: in the province, not in a municipality
+        self.assertEqual((mad["complexes"], mad["reporting"], mad["sectors"]), (1, 1, {"1": 1}))
+        self.assertEqual(mad["releases"], {"air": {CO2: {"kg": 100.0, "n": 1}}})
+        self.assertEqual(d["provinces"]["08"]["releases"]["air"][CO2], {"kg": 8240000.0, "n": 1})
+        self.assertEqual(d["provinces"]["08"]["complexes"], 2)
+
+    def test_n_counts_complexes_not_media(self):
+        e = EMISSIONS.replace("</ArrayOfEmisiones>", emission(2, "Nitrógeno total", "10", "Litoral") + "</ArrayOfEmisiones>")
+        self.assertEqual(doc(e)["municipalities"]["08077"]["releases"]["water"]["Nitrógeno total"], {"kg": 1511.0, "n": 2})
+
+    def test_processing_is_deterministic(self):
+        self.assertEqual(json.dumps(doc()), json.dumps(doc()))
 
     def test_no_name_of_a_complex_or_owner_in_the_output(self):
         out = json.dumps(doc(), ensure_ascii=False)
@@ -142,7 +158,7 @@ class Source(unittest.TestCase):
         import tools.fuentes_semanal as semanal
         self.assertIs(type(BY_ID["prtr"]), P.Prtr)
         self.assertIn("prtr", semanal.FUERA)
-        self.assertEqual(BY_ID["prtr"].info.used_for, [])  # nothing on the web reads it yet
+        self.assertTrue(BY_ID["prtr"].info.used_for)  # the municipality page (emisiones.json)
 
     def test_fetch_takes_the_newest_year_and_offline_uses_the_cache(self):
         src = P.Prtr()

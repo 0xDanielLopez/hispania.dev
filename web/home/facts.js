@@ -10,7 +10,7 @@ export const monthLabel = (m) => { const a = /^(\d{4})-(\d{2})$/.exec(m || ''); 
 export const trEur = (v) => (isNum(v) ? (v >= 1e6 ? NF1.format(v / 1e6) + ' M€' : NF0.format(v) + ' €') : 'Sin dato');
 const elDot = (c) => `<i class="el-dot" style="background:${esc(c)}"></i>`;
 // file name -> data/<file>.json
-export const FACT_FILES = { nuclear: 'nucleares', hosp: 'hospitales', pmp: 'pmp', deuda: 'deuda_viva', conprel: 'conprel', ibi: 'ibi', veh: 'vehiculos', alq: 'alquiler', elec: 'elecciones' };
+export const FACT_FILES = { nuclear: 'nucleares', hosp: 'hospitales', pmp: 'pmp', deuda: 'deuda_viva', conprel: 'conprel', ibi: 'ibi', veh: 'vehiculos', alq: 'alquiler', prtr: 'emisiones', elec: 'elecciones' };
 
 export function nuclearHTML(d, code) {
   const n = d.near && d.near[code], it = n && d.items[n[1]];
@@ -106,6 +106,20 @@ export function alqHTML(d, code) {
   if (isNum(o.u)) parts.push(`casas <b>${esc(NF2.format(o.u))} €/m²${isNum(o.m) ? '' : ' al mes'}</b>`);
   if (!parts.length) return '';
   return `<p class="cap m-extra m-alq">🏘️ Alquiler mediano de vivienda habitual ${esc(d.year)}: ${parts.join('; ')}. Según la declaración de la renta: no son precios de anuncios</p>`;
+}
+
+// Industrial and livestock complexes of the PRTR-España register (MITECO): how many, how many reported, CO2 to air, and the province.
+// A municipality with 1 or 2 complexes has no figures of its own (they go with its province: many are farms of one person); every
+// figure of emisiones.json comes from 3 complexes or more (pipeline/build/emisiones.py)
+export function prtrHTML(d, code) {
+  const o = d.municipios && d.municipios[code], few = !o && (d.pocos || []).includes(String(code));
+  if (!o && !few) return '';
+  const pv = d.provincias && d.provincias[String(code).slice(0, 2)];
+  const prov = pv && isNum(pv.c) ? `${esc(NF0.format(pv.c))} complejos${pv.air && isNum(pv.air.co2) ? `, ${esc(NF0.format(pv.air.co2))} t de CO2` : ''}` : '';
+  const head = `🏭 Industria y granjas del registro de emisiones (PRTR) ${esc(d.year)}: `;
+  if (few) return `<p class="cap m-extra m-prtr">${head}1 o 2 complejos. Con menos de 3 no damos sus cifras: van en el total de la provincia${prov ? ` (${prov})` : ''}</p>`;
+  const co2 = o.air && isNum(o.air.co2) ? `, <b>${esc(NF0.format(o.air.co2))} t de CO2</b> al aire al año` : '';
+  return `<p class="cap m-extra m-prtr">${head}<b>${esc(NF0.format(o.c))} complejos</b> (${esc(NF0.format(o.r))} notificaron)${co2}${prov ? `. Provincia: ${prov}` : ''}</p>`;
 }
 
 // y = the municipal election year to show ('2023' or '2019')

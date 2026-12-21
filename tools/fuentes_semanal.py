@@ -130,7 +130,7 @@ FUERA = {
     "natural_earth_infra": _FIXED,
     "nucleares": _HAND,
     "ohm_historia": _FIXED,
-    "prtr": "not on the web yet: how to show municipalities with one or two complexes is the owner's decision",
+    "prtr": "farms of natural persons in the register: a person reviews each new year against the rule for 1 or 2 complexes",
     "serpavi": "the name of a new file cannot be predicted and there is no listing to read: a new one needs a code change",
     "setelec_cobertura": "the file name changes with each edition and its period is checked in the code: a new one needs a code change",
     "wikidata_personajes": "people: a person reviews each update",
