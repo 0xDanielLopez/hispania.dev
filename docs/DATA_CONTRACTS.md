@@ -1430,6 +1430,24 @@ its default view (no `#m=`) from it and fetches the full `personajes.json` after
 - No list of people of a municipality. `check` (FAIL level): equals its projection of `personajes.json`; the sum of `counts` equals
   `meta.counts.listed_in_municipalities`; every count between 1 and 10; no key `munis`.
 
+### mapa_inicio.json (first view of mapa.html on a computer)
+
+Builder `pipeline/build/mapa_inicio.py` (REQUIRES `simple.json`; a projection, nothing new; about 3 kB compressed against 1 MB). On a plain
+load (no hash) on a computer, `mapa.html` paints its panel at rest from it and fetches `simple.json` after that paint (the heading of that
+panel is the page's LCP); a phone or a link with a hash fetches `simple.json` at once. The inline script before `home.css` preloads the one
+the load will use.
+
+```jsonc
+{ "meta": {..}, "indicators": [..],                       // as in simple.json
+  "series": {"years": [2015, ..]},                        // only the years
+  "nation": {"income": {..}}, "findings": {"income": [..]},
+  "provinces": [{"code": "01", "name": "Araba/Álava", "values": {"income": 18500}}],
+  "coverage": {"income": 0.9998} }                        // share of the population with a value, as home.js coverage()
+```
+
+- Only the default indicator (`income`, `KEY` in the builder = `setIndicator('income')` in home.js). `check` (FAIL level): equals its
+  projection of `simple.json`; has the income finding and the provinces.
+
 ### municipios_geo.json (municipality outlines in lon/lat)
 
 Builder `pipeline/build/municipios_geo.py` (`uv run python -m pipeline build municipios_geo`; reads the interim `gisco_lau` and `simple.json`). Purpose: the municipality layer of the MapLibre map, in plain WGS84.

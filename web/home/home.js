@@ -3971,8 +3971,35 @@ function loadNoteOff() { const n = $('note'); if (n && n.textContent === LOAD_NO
 // A yield between the stages of the start (a long task of 0.8 s on a slow phone before: PageSpeed TBT 270 ms)
 // (none while the tab is hidden: nobody to answer, and a background tab throttles timers to 1 a second)
 const tick = () => (document.hidden ? Promise.resolve() : globalThis.scheduler && scheduler.yield ? scheduler.yield() : new Promise((ok) => setTimeout(ok, 0)));
+// "On screen" = the largest-contentful-paint entry of that paint, which comes after the frame is shown (a requestAnimationFrame
+// callback runs before it, and a request started before it is chained into PageSpeed's LCP); two frames and 50 ms without one
+// (a phone: the panel is folded and paints nothing large).
+const painted = () => new Promise((ok) => {
+  if (document.hidden) { ok(); return; }
+  let done = false, po = null;
+  const fin = () => { if (done) return; done = true; if (po) po.disconnect(); ok(); };
+  const t0 = performance.now();
+  try { po = new PerformanceObserver((l) => { if (l.getEntries().some((e) => e.startTime >= t0)) fin(); }); po.observe({ type: 'largest-contentful-paint' }); } catch (_) { po = null; }
+  requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(fin, 50)));
+});
+// A plain load on a computer paints the panel at rest from mapa_inicio.json (3 kB) and asks for simple.json (1 MB) after that paint: on a
+// computer the heading of the panel is the largest text, and it waited for simple.json (PageSpeed LCP 1.5 s). The light D lasts
+// until simple.json replaces it; nothing else reads it before then (colors is unset, booting is true). A hash keeps the old start.
+async function earlyPanel() {
+  const r = await fetch(dataURL('../data/mapa_inicio.json')); if (!r.ok) throw new Error('HTTP ' + r.status);
+  const L = await r.json(); if (D) return;
+  D = L; IND = L.indicators; IND.forEach((i) => (IND_BY[i.key] = i)); YEARS = L.series.years; LAST = YEARS.length - 1;
+  Object.entries(L.coverage || {}).forEach(([k, v]) => (cache['c' + k] = v));
+  st.key = 'income'; st.yi = LAST; renderPanel(); lcState.el = undefined; lcState.sel = undefined;
+  await painted();
+}
 async function boot() {
+  if ((!location.hash || location.hash === '#') && !phone()) { // a phone: the panel is folded (its LCP is the static title), the map should not wait
+    // no light file: the panel comes with simple.json; a slow one holds simple.json until 0.8 s after the start of the load at most
+    await Promise.race([earlyPanel().catch(() => {}), new Promise((ok) => setTimeout(ok, Math.max(0, 800 - performance.now())))]);
+  }
   const r = await fetch(dataURL('../data/simple.json')); D = await r.json();
+  for (const k in cache) if (k[0] === 'c') delete cache[k]; // the light file's coverage: recomputed from the municipalities
   ROWS = D.munis.rows; N = ROWS.length; D.munis.cols.forEach((c, i) => (COL[c] = i));
   IND = D.indicators; IND.forEach((i) => (IND_BY[i.key] = i)); D.provinces.forEach((p) => (PROV[p.code] = p));
   CODES = ROWS.map((r) => r[0]); CODES.forEach((c, i) => (IDX[c] = i));
@@ -4002,7 +4029,7 @@ async function boot() {
   // a frame before the first draw: the legend just filled the phone card, and its observer measures the new height (DOCKH) while
   // W is still 0, so the map is drawn once with it instead of twice (100 ms at most: no frames come while the tab is hidden)
   if (!document.hidden) await new Promise((ok) => { requestAnimationFrame(() => setTimeout(ok, 0)); setTimeout(ok, 100); });
-  ov.classList.remove('boot'); resize(); scIndex().then(() => { if (st.sel != null && !SC.on) renderPanel(); }).catch(() => {}); applyHash(); booting = false; writeHash(); loadNoteOff();
+  ov.classList.remove('boot'); resize(); scIndex().then(() => { if (st.sel != null && !SC.on) renderPanel(); }).catch(() => {}); applyHash(); booting = false; shellSync(); writeHash(); loadNoteOff();
   if (input.value.trim()) { results = search(input.value); qAct = -1; qPaint(); } // typed during the start
 }
 /* Capas panel: groups with a filter, a coloured dot with a Lucide icon per layer, and the real count of capas.json (nothing is printed when a count is not known) */
@@ -4093,7 +4120,7 @@ fetch(dataURL('../data/informe.json')).then((r) => (r.ok ? r.json() : Promise.re
 const lcState = { sel: undefined, user: null };
 function shellSync() {
   const idle = st.sel == null && st.cmp == null && !(HS.on || TE.on || T.panel || WX.panel || V.on || PS.on || EL.on || SC.on || st.pick);
-  document.body.classList.toggle('p-idle', idle); $('hint').hidden = !idle || phone();
+  document.body.classList.toggle('p-idle', idle); $('hint').hidden = !idle || phone() || booting; // the hint once the map answers (boot() syncs again)
   if (lcState.el !== EL.on) { lcState.el = EL.on; if (!phone() && !$('lp').hidden) { if (EL.on) lpOpen(false, false); else if (!$('lp').dataset.user) lpOpen(innerWidth >= 1500, false); } } // the cards of the elections sit where the panel opens
   const sel = st.sel != null || st.cmp != null;
   if (lcState.sel !== sel) { lcState.sel = sel; lcState.user = null; lcFold(phone() || sel); }

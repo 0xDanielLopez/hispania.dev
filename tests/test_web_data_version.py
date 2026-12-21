@@ -1,4 +1,4 @@
-"""index.html (the report), mapa.html (the map app, with the simple.json preload), municipio.html and ciudad.html must share the data version (d=) so both pages hit the same cached JSON; the preload matches it."""
+"""index.html (the report), mapa.html (the map app, with its data preload), municipio.html and ciudad.html must share the data version (d=) so both pages hit the same cached JSON; the preload matches it."""
 import re
 import unittest
 from pathlib import Path
@@ -45,9 +45,10 @@ class DataVersionTest(unittest.TestCase):
     def test_preload_matches_data_version(self):
         idx = (WEB / "mapa.html").read_text(encoding="utf-8")
         d = _d(idx, "home/home.js")
-        m = re.search(r'<link rel="preload" href="data/simple\.json\?v=(\d+)" as="fetch" crossorigin>', idx)
+        # the inline script before home.css preloads mapa_inicio.json (plain load on a computer) or simple.json (a phone, a hash)
+        m = re.search(r'"data/mapa_inicio\.json\?v=(\d+)" : "data/simple\.json\?v=(\d+)"', idx)
         self.assertIsNotNone(m)
-        self.assertEqual(m.group(1), d)
+        self.assertEqual((m.group(1), m.group(2)), (d, d))
         self.assertNotIn('rel="preload" href="data/', (WEB / "municipio.html").read_text(encoding="utf-8"))  # no data preload (the shell font preload is fine)
 
 
