@@ -1,0 +1,252 @@
+"""PRTR-España: the register of industrial and livestock complexes and what each releases (Ministerio para la Transición
+Ecológica y el Reto Demográfico), added up by municipality.
+
+Two downloads of the register (prtr-es.miteco.gob.es, Informes > Descargas), each a zip with one XML:
+  - PRTR_Espana_MITECO_Complejos.zip: every registered complex (9,430 on 21-12-2026), whether it reported last year or
+    not, with its municipality and province as text (no INE code, no coordinates), its activity code of the register
+    (CodPRTRDEI, "7.a.ii": the first number is the sector) and the names of the complex and of its owner.
+  - PRTR_Espana_MITECO_emisiones<year>.zip: one row per complex, pollutant and receiving medium of that year (air, water
+    in its many kinds, soil), in kg. The newest year published is looked for from last year back (2024 on 21-12-2026;
+    2025 answered 404).
+What this source keeps and what it never keeps:
+  - Many complexes are farms whose owner is a natural person, and the file names them (complex and parent company). This
+    source reads only the code, the municipality, the province and the activity code of each complex, and the code,
+    year, pollutant, medium and quantity of each release: no name, address, postcode or activity text is ever read into
+    memory, and the interim holds only totals per municipality (tests/test_prtr.py checks it).
+  - A municipality with one or two complexes still shows what one installation releases: whether and how those
+    municipalities can be shown on the web is not decided here (no builder publishes this source yet).
+  - The municipality is joined to its INE code by name and province against gisco_lau (pipeline/sources/ispa.py,
+    match_names, then ALIASES); the names the join cannot resolve stay out of the municipal totals and are listed in "unmatched" (place
+    names only). A complex with no municipality in the register counts only in the national total.
+  - The register publishes releases above the reporting thresholds of Real Decreto 508/2007: a complex below every
+    threshold of a pollutant does not report it. An absent pollutant means "not reported", never 0.
+Quantities are kg a year, rounded to 3 decimals (the file carries 14).
+"""
+
+from __future__ import annotations
+
+import datetime
+import io
+import re
+import xml.etree.ElementTree as ET
+import zipfile
+
+from ..core import fetch
+from ..core.source import Source, SourceInfo
+from ..core.store import load_interim
+from .ispa import match_names, name_keys, province_code
+
+BASE = "https://prtr-es.miteco.gob.es/informes/descargas/"
+COMPLEXES_URL = BASE + "PRTR_Espana_MITECO_Complejos.zip"
+EMISSIONS_URL = BASE + "PRTR_Espana_MITECO_emisiones{year}.zip"
+PAGE = "https://prtr-es.miteco.gob.es/informes/descargas.aspx"
+LICENSE_URL = "https://prtr-es.miteco.gob.es/pie/Aviso-Legal-637102007.html"
+COMPLEXES_RAW = "Complejos.zip"
+FIRST_YEAR = 2020  # the oldest year looked for: older ones are there, but a new year never goes back
+# Fields read from each record; nothing else of the record is kept.
+COMPLEX_FIELDS = ("CodigoPRTR", "Municipio", "Provincia", "CodPRTRDEI")
+EMISSION_FIELDS = ("CodigoPRTR", "AnyoReferencia", "Contaminante", "CantidadTotalkgporaño", "MedioReceptor")
+# Province texts of the register that the INE names do not resolve, as normalised key -> INE code.
+PROVINCE_ALIASES = {"vizcaya": "48", "guipuzcoa": "20"}
+# Municipality names of the register the name join cannot resolve, as (province code of the register, name) -> INE code,
+# each checked by hand against gisco_lau on 21-12-2026. Two carry the wrong province in the register (Castellbisbal and
+# Bellprat are in Barcelona); the rest are old or Spanish forms of the official name.
+ALIASES = {
+    ("07", "Santa Eulalia del Río"): "07054",  # Santa Eulària des Riu
+    ("08", "Santa Maria de Corcó"): "08254",  # L'Esquirol
+    ("12", "Benlloch"): "12029",  # Benlloc
+    ("17", "Castell-Platja d'Aro"): "17048",  # Castell d'Aro, Platja d'Aro i s'Agaró
+    ("18", "Otura"): "18149",  # Villa de Otura
+    ("25", "Castellbisbal"): "08054",
+    ("31", "Egüés"): "31086",  # Valle de Egüés / Eguesibar
+    ("41", "Lantejuela, La"): "41052",  # Lantejuela
+    ("43", "Bellprat"): "08021",
+    ("46", "Algimia de Alfara"): "46030",  # Algímia d'Alfara
+    ("46", "Benisanó"): "46067",  # Benissanó
+    ("46", "Puig"): "46204",  # el Puig de Santa Maria
+}
+SECTORS = {str(n) for n in range(1, 10)}  # sectors 1-9 of the register (Annex I of Regulation 166/2006)
+MEDIA = {"aire": "air", "suelo": "soil"}  # any other receiving medium is a kind of water (river basins, sea, sewers)
+MIN_COMPLEXES = 8000  # 9,430 on 21-12-2026
+MIN_REPORTING = 5000  # 6,643 reported in 2024
+MIN_MATCHED_SHARE = 0.97  # of the complexes with a municipality
+
+
+def province(text: str) -> str | None:
+    """INE province code from the register's province text ("Coruña (A)", "Balears (Illes)", "Vizcaya"), or None."""
+    text = (text or "").strip()
+    m = re.match(r"^(.*?)\s*\((.+)\)$", text)
+    if m:
+        text = f"{m.group(2)} {m.group(1)}"
+    return PROVINCE_ALIASES.get(name_keys(text)[0]) or province_code(text)
+
+
+def sector(code: str) -> str | None:
+    """Sector 1-9 from the activity code of the register ("7.a.ii" -> "7"); None for an empty or template code."""
+    head = (code or "").strip().split(".")[0]
+    return head if head in SECTORS else None
+
+
+def medium(text: str) -> str:
+    return MEDIA.get(name_keys(text)[0], "water")
+
+
+def _records(xml_bytes, tag: str, fields: tuple[str, ...]):
+    """The `fields` of each <tag> element, as a dict of stripped text; every other child is skipped unread."""
+    for _, el in ET.iterparse(xml_bytes, events=("end",)):
+        if el.tag == tag:
+            yield {f: (el.findtext(f) or "").strip() for f in fields}
+            el.clear()
+
+
+def _xml(zip_bytes: bytes):
+    with zipfile.ZipFile(io.BytesIO(zip_bytes)) as z:
+        names = [n for n in z.namelist() if n.lower().endswith(".xml") and not n.startswith("[")]
+        if len(names) != 1:
+            raise ValueError(f"prtr: expected one XML in the zip, found {names}")
+        return io.BytesIO(z.read(names[0]))
+
+
+def parse_complexes(xml_bytes) -> dict:
+    """code -> {"municipality", "province_code", "sector"}."""
+    out = {}
+    for r in _records(xml_bytes, "Complejo", COMPLEX_FIELDS):
+        if not r["CodigoPRTR"]:
+            continue
+        out[r["CodigoPRTR"]] = {"municipality": r["Municipio"], "province_code": province(r["Provincia"]),
+                                "sector": sector(r["CodPRTRDEI"])}
+    return out
+
+
+def parse_emissions(xml_bytes, year: int) -> dict:
+    """code -> {medium -> {pollutant -> kg}} for `year`; a quantity that is not a number, or is negative, is an error."""
+    out: dict = {}
+    for r in _records(xml_bytes, "Emision", EMISSION_FIELDS):
+        if r["AnyoReferencia"] != str(year):
+            raise ValueError(f"prtr: a {r['AnyoReferencia']!r} row in the file of {year}")
+        try:
+            kg = float(r["CantidadTotalkgporaño"])
+        except ValueError:
+            raise ValueError(f"prtr: quantity {r['CantidadTotalkgporaño']!r} of complex {r['CodigoPRTR']}") from None
+        if kg < 0 or not r["Contaminante"]:
+            raise ValueError(f"prtr: bad row of complex {r['CodigoPRTR']}: {r['Contaminante']!r} {kg}")
+        bucket = out.setdefault(r["CodigoPRTR"], {}).setdefault(medium(r["MedioReceptor"]), {})
+        bucket[r["Contaminante"]] = bucket.get(r["Contaminante"], 0.0) + kg
+    return out
+
+
+def _add(into: dict, releases: dict) -> None:
+    for med, pols in releases.items():
+        tgt = into.setdefault(med, {})
+        for p, kg in pols.items():
+            tgt[p] = tgt.get(p, 0.0) + kg
+
+
+def _rounded(releases: dict) -> dict:
+    return {m: {p: round(kg, 3) for p, kg in sorted(pols.items())} for m, pols in sorted(releases.items())}
+
+
+def aggregate(complexes: dict, emissions: dict, municipalities: list[dict]) -> dict:
+    """Totals per INE municipality and for Spain, the join coverage and the unmatched place names."""
+    unknown = sorted(set(emissions) - set(complexes))
+    if unknown:
+        raise ValueError(f"prtr: {len(unknown)} complexes report releases but are not in the register: {unknown[:5]}")
+    pairs = sorted({(c["municipality"], c["province_code"]) for c in complexes.values() if c["municipality"]},
+                   key=lambda p: (p[1] or "", p[0]))
+    rows = [{"name": n, "province_code": p} for n, p in pairs]
+    match_names(rows, municipalities)
+    code_of = {(r["name"], r["province_code"]): r["code"] or ALIASES.get((r["province_code"], r["name"])) for r in rows}
+    towns: dict = {}
+    nation = {"complexes": 0, "reporting": 0, "releases": {}}
+    unmatched_complexes = 0
+    for cid in sorted(complexes):
+        c = complexes[cid]
+        rel = emissions.get(cid)
+        nation["complexes"] += 1
+        if rel:
+            nation["reporting"] += 1
+            _add(nation["releases"], rel)
+        ine = code_of.get((c["municipality"], c["province_code"])) if c["municipality"] else None
+        if ine is None:
+            unmatched_complexes += 1
+            continue
+        t = towns.setdefault(ine, {"complexes": 0, "reporting": 0, "sectors": {}, "releases": {}})
+        t["complexes"] += 1
+        if c["sector"]:
+            t["sectors"][c["sector"]] = t["sectors"].get(c["sector"], 0) + 1
+        if rel:
+            t["reporting"] += 1
+            _add(t["releases"], rel)
+    for t in towns.values():
+        t["sectors"] = dict(sorted(t["sectors"].items()))
+        t["releases"] = _rounded(t["releases"])
+    nation["releases"] = _rounded(nation["releases"])
+    with_place = sum(1 for c in complexes.values() if c["municipality"])
+    return {
+        "municipalities": dict(sorted(towns.items())), "nation": nation,
+        "coverage": {"complexes": len(complexes), "with_municipality": with_place,
+                     "matched": with_place - sum(1 for c in complexes.values() if c["municipality"]
+                                                 and code_of.get((c["municipality"], c["province_code"])) is None),
+                     "unmatched_complexes": unmatched_complexes},
+        "unmatched": [{"municipality": n, "province_code": p} for n, p in pairs if code_of[(n, p)] is None],
+    }
+
+
+def verify(doc: dict) -> None:
+    cov, nation = doc["coverage"], doc["nation"]
+    if cov["complexes"] < MIN_COMPLEXES:
+        raise ValueError(f"prtr: only {cov['complexes']} complexes in the register (expected about 9,400)")
+    if nation["reporting"] < MIN_REPORTING:
+        raise ValueError(f"prtr: only {nation['reporting']} complexes reported (expected about 6,600)")
+    if cov["matched"] < MIN_MATCHED_SHARE * cov["with_municipality"]:
+        raise ValueError(f"prtr: only {cov['matched']} of {cov['with_municipality']} complexes joined to a municipality")
+    if "Dióxido de carbono (CO2)" not in nation["releases"].get("air", {}):
+        raise ValueError("prtr: no CO2 to air in the national total (a renamed pollutant?)")
+
+
+class Prtr(Source):
+    info = SourceInfo(
+        id="prtr",
+        title="PRTR-España: Registro Estatal de Emisiones y Fuentes Contaminantes (complejos y emisiones)",
+        publisher="Ministerio para la Transición Ecológica y el Reto Demográfico",
+        homepage=PAGE,
+        license="Reutilización en parte o en su integridad citando su origen, según el aviso legal de PRTR-España ("
+        + LICENSE_URL + ", leído el 21-12-2026: lo protegido por propiedad intelectual es el diseño del portal, su código "
+        "y sus logos, no la información).",
+        description="Complejos industriales y ganaderos del registro y lo que cada uno emite al aire, al agua y al suelo "
+        "en un año, por encima de los umbrales de notificación, sumados por municipio. Sin nombres de complejos ni de "
+        "titulares (muchas granjas son de personas físicas). Contaminante ausente = no notificado, nunca 0.",
+        used_for=[],
+    )
+
+    def _emission_files(self):
+        return sorted((p for p in self.raw_dir.glob("emisiones*.zip") if re.fullmatch(r"emisiones\d{4}\.zip", p.name)),
+                      key=lambda p: p.name)
+
+    def fetch(self, force: bool = False):
+        self.download(COMPLEXES_URL, COMPLEXES_RAW, force=force, expect_binary=True)
+        if self.offline and self._emission_files():
+            return
+        for year in range(datetime.date.today().year - 1, FIRST_YEAR - 1, -1):  # the newest year published
+            url = EMISSIONS_URL.format(year=year)
+            if fetch.url_exists(url, timeout=60):
+                self.download(url, f"emisiones{year}.zip", force=force, expect_binary=True)
+                return
+        raise RuntimeError(f"prtr: no emissions file from {FIRST_YEAR} on")
+
+    def process(self) -> dict:
+        cpath = self.raw_dir / COMPLEXES_RAW
+        files = self._emission_files()
+        if not cpath.exists() or not files:
+            raise FileNotFoundError("no PRTR files in data/raw/prtr - run: uv run python -m pipeline fetch prtr")
+        epath = files[-1]
+        year = int(epath.stem.removeprefix("emisiones"))
+        complexes = parse_complexes(_xml(cpath.read_bytes()))
+        emissions = parse_emissions(_xml(epath.read_bytes()), year)
+        doc = aggregate(complexes, emissions, load_interim("gisco_lau")["municipalities"])
+        verify(doc)
+        cov = doc["coverage"]
+        print(f"    {cov['complexes']} complexes, {doc['nation']['reporting']} reported in {year}; "
+              f"{len(doc['municipalities'])} municipalities; {cov['unmatched_complexes']} complexes without a municipality "
+              f"({len(doc['unmatched'])} names not joined)")
+        return {"vintage": f"PRTR-España, emisiones de {year}", "_files": [COMPLEXES_RAW, epath.name], "year": year, **doc}

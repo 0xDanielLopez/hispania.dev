@@ -1596,6 +1596,30 @@ Rent of main homes in every municipality, last year of the file (Ministerio de V
 - Licence: the legal notice of the ministry (read 19-12-2026): reuse allowed, also commercial; do not distort the information, cite the source and mention the date of the
   last update of the documents (the attribution carries the date the workbook was saved).
 
+### PRTR (source `prtr`, nothing on the web yet)
+Industrial and livestock complexes of the PRTR-España register and what they released in the newest year published, added up by municipality
+(`pipeline/sources/prtr.py`; `uv run python -m pipeline fetch prtr`, `process prtr`). Interim only: no builder reads it, so no file of `web/data` carries it,
+and it stays out of the weekly run (`tools/fuentes_semanal.py`, FUERA) until it is decided how to show municipalities with one or two complexes.
+
+```jsonc
+{
+  "year": 2024,
+  "municipalities": {"28079": {"complexes": 30, "reporting": 20, "sectors": {"5": 15}, "releases": {"air": {"Dióxido de carbono (CO2)": 123.456}, "water": {}, "soil": {}}}},
+  // INE code -> complexes in the register, those that reported that year, complexes per sector 1-9, kg a year per medium and pollutant (as the register names it)
+  "nation": {"complexes": 9430, "reporting": 6643, "releases": {}},
+  "coverage": {"complexes": 9430, "with_municipality": 9395, "matched": 9395, "unmatched_complexes": 35},
+  "unmatched": []                                                   // municipality names the join could not resolve (place names only)
+}
+```
+
+- The register names each complex and its owner, and many farms belong to natural persons: the source reads only the code, municipality, province and activity code
+  of each complex and the code, year, pollutant, medium and quantity of each release; no name, address or postcode reaches the interim (`tests/test_prtr.py`).
+- A pollutant below its reporting threshold (Real Decreto 508/2007) is not reported: absent = not reported, never 0. Water joins every kind of water medium of the file
+  (river basins, sea, public and private sewage plants, sewers).
+- Municipality joined by name and province (`ispa.match_names`, then `prtr.ALIASES`, checked by hand: two complexes carry the wrong province in the register).
+- Licence: the legal notice of PRTR-España (read 21-12-2026): the information may be used in part or in whole if its origin is cited; the design, code and logos of the
+  portal are what its intellectual property covers.
+
 ### deuda_viva.json
 
 Deuda viva of every town hall at 31 December, in euros (Ministerio de Hacienda, Central de Información). Source `hacienda_deuda_viva`
