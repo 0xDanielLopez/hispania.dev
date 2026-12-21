@@ -111,7 +111,7 @@ class Wiring(unittest.TestCase):
         self.assertIsNotNone(m, "municipio.html preloads data/ficha/<pp>.json from the hash")
         self.assertEqual(m.group(1), d, "the preload must be the same URL simple.js fetches (dataURL adds v=d)")
         self.assertLess(HTML.index('data/ficha/'), HTML.index('simple/simple.js?v='))
-        self.assertIn("simple/simple.js?v=47&d=62", HTML)
+        self.assertIn("simple/simple.js?v=48&d=62", HTML)
 
     def test_modulepreload_matches_the_imports(self):
         imports = set()
@@ -136,6 +136,7 @@ class Wiring(unittest.TestCase):
         self.assertLess(JS.index("await Promise.race([early, new Promise((ok) => setTimeout(ok, 2000))]);"),
                         JS.index("const res = await fetch(dataURL('../data/simple.json'));"))
         self.assertIn("return painted();", JS)
+        self.assertIn("document.fonts.load('400 1em Geist')", JS)  # the early head is painted with the text font, not swapped after
         self.assertIn("po.observe({ type: 'largest-contentful-paint' });", JS)  # after the frame is shown, not in requestAnimationFrame
         # later fills of the strip keep the lines that do not change (a repaint of the same lines was a new, later LCP)
         self.assertIn("morph(el, changesInner(changesCtx(code), code, row, name));", JS)

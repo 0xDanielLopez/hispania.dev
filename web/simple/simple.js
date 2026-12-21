@@ -891,7 +891,10 @@ function earlyCard(root) {
   const h = parseHash();
   if (!h.m || !/^\d{5}$/.test(h.m)) return Promise.resolve();
   const pp = h.m.slice(0, 2);
-  return fetch(dataURL('../data/ficha/' + pp + '.json')).then((r) => (r.ok ? r.json() : null)).then((j) => {
+  // the head waits for the text font (preloaded; 300 ms at most): painted with the fallback font and then swapped, its lines moved
+  // (PageSpeed CLS 0.17 on a phone when the font came after this paint)
+  const font = () => Promise.race([document.fonts && document.fonts.load ? document.fonts.load('400 1em Geist').catch(() => {}) : null, new Promise((ok) => setTimeout(ok, 300))]);
+  return fetch(dataURL('../data/ficha/' + pp + '.json')).then((r) => (r.ok ? r.json() : null)).then((j) => font().then(() => j)).then((j) => {
     if (!j || !Array.isArray(j.rows)) return;
     j.idx = {}; j.rows.forEach((r, i) => (j.idx[r[0]] = i));
     j.D = { meta: j.meta, series: j.series };
