@@ -55,7 +55,7 @@ class PersonajesPageTest(unittest.TestCase):
 
     def test_js_links_resolve(self):
         links = set(re.findall(r"""['"`]((?:\.\./)?data/[A-Za-z0-9_/.-]+\.json)""", JS))
-        self.assertEqual({"../data/mapa_municipios.json", "../data/personajes.json"}, links)
+        self.assertEqual({"../data/mapa_municipios.json", "../data/personajes_inicio.json", "../data/personajes.json"}, links)
         for l in links:
             self.assertTrue((WEB / "personajes" / l).resolve().is_file(), f"personajes.js points to a missing file: {l}")
 
@@ -67,6 +67,18 @@ class PersonajesPageTest(unittest.TestCase):
         self.assertNotIn('rel="preload" href="data/simple.json', HTML)
         self.assertNotIn('rel="preload" href="data/mapa_municipios.json', HTML)  # its 0.4 MB the same
         self.assertRegex(JS, r"skeleton\(\);\s*await afterPaint\(\);")
+
+    def test_default_view_loads_the_light_file_and_the_full_one_after_the_paint(self):
+        start = JS.split("async function start()", 1)[1]
+        first = start.split("page(); footer();", 1)[0]
+        self.assertRegex(first, r"light \? '\.\./data/personajes_inicio\.json' : '\.\./data/personajes\.json'")
+        self.assertIn("has('m')", first)  # a municipality in the hash keeps the full file before the first render
+        after = start.split("readTheme(); layout(); legend(); card(); draw(); wire();", 1)[1]
+        self.assertRegex(after, r"afterPaint\(\)\.then\(\(\) => getJSON\('\.\./data/personajes\.json'\)\)")
+        # no yield between page() and the drawing of the map (CLS)
+        self.assertNotIn("await", start.split("page(); footer();", 1)[1].split("wire();", 1)[0])
+        # the lists of a municipality wait for the full file
+        self.assertRegex(JS, r"if \(c && !P\.munis\) \{ FULL\.then")
 
     def test_data_loaded_with_version_and_error_message(self):
         self.assertIn("searchParams.set('v', DATA_V)", JS)

@@ -1401,6 +1401,35 @@ Index 2.8-3.7 s while they waited for the whole file). Deterministic, a projecti
 - `check` (FAIL level): the file equals its projection of the current `simple.json` (rebuilt after it); more than 8000 rows; 41091 is "Sevilla" with a
   population over 600000 and an outline.
 
+### gasto_inicio.json (first view of gasto-espana)
+
+Builder `pipeline/build/gasto_inicio.py` (REQUIRES `gasto_municipios.json`; a projection, nothing new; about 87 kB compressed against 620 kB). `gasto-espana.html` paints its
+default view (no hash, or a hash naming only municipality 41091 and policy 23) from it and fetches the full `gasto_municipios.json` after that paint, swapping it in
+without drawing again; any action that needs the full data waits for it.
+
+```jsonc
+{ "meta": {..as in gasto_municipios.json..}, "nombres": {..as in gasto_municipios.json..},
+  "polcodes": ["01", "13", "23"],                       // two-character policy codes with a name found in any `pol`, sorted: the options of the policy select
+  "municipios": {"02001": {"nofin": 807154.89, "pol": {"23": 1200.5}}, "41091": {..the whole record..}} }
+```
+
+- Same municipality keys as `gasto_municipios.json`; `pol` keeps only the default policy 23 (absent when the municipality has none); 41091 (the card of the
+  default view) is its whole record. `DEF_POL` and `DEF_MUNI` of the builder equal those of `gasto-espana.js` (tested).
+- `check` (FAIL level): equals its projection of `gasto_municipios.json`; the municipality count; only policy 23 outside 41091.
+
+### personajes_inicio.json (first view of personajes)
+
+Builder `pipeline/build/personajes_inicio.py` (REQUIRES `personajes.json`; a projection, nothing new; about 21 kB compressed against 376 kB). `personajes.html` paints
+its default view (no `#m=`) from it and fetches the full `personajes.json` after that paint; choosing a municipality before it arrives draws its list when it does.
+
+```jsonc
+{ "meta": {..}, "national": [..], "ccaa": {..},           // as in personajes.json
+  "counts": {"01001": 2, "41091": 10} }                   // people listed per municipality: the length of each list of personajes.json `munis`, same key order
+```
+
+- No list of people of a municipality. `check` (FAIL level): equals its projection of `personajes.json`; the sum of `counts` equals
+  `meta.counts.listed_in_municipalities`; every count between 1 and 10; no key `munis`.
+
 ### municipios_geo.json (municipality outlines in lon/lat)
 
 Builder `pipeline/build/municipios_geo.py` (`uv run python -m pipeline build municipios_geo`; reads the interim `gisco_lau` and `simple.json`). Purpose: the municipality layer of the MapLibre map, in plain WGS84.

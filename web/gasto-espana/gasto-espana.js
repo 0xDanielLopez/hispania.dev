@@ -1,6 +1,8 @@
 // Gasto de España (web/gasto-espana.html#m=<código INE>&p=<política>): the municipal map coloured by the weight of one política de gasto in each Ayuntamiento's spending, with a card per municipality.
 // Data: data/mapa_municipios.json (what this page reads of simple.json: shapes, names, provinces, population) and data/gasto_municipios.json (spending 2024), both with the data version of the page
 // (gasto-espana.js?v=N&d=D -> data/x.json?v=D), the same D the map page uses, so the browser cache is shared.
+// The default view (no hash, or a hash that only names the default municipality and policy) paints from data/gasto_inicio.json (a small projection of gasto_municipios.json: the default policy of every
+// municipality and the whole card of the default one); the full file is fetched after that paint and swapped in without drawing anything again. Any action that needs the full data waits for it (whenFull).
 // Guard: only bodies (Ayuntamientos and their organismos) and numbers; no persons, and no list of municipalities ordered by an amount (the search lists by name; the colours group, they do not rank).
 // Pure parts (exported, no DOM): de100, r1, classify, splitPols. The page starts only where there is a document.
 const DATA_V = new URL(import.meta.url).searchParams.get('d') || new URL(import.meta.url).searchParams.get('v') || '';
@@ -68,16 +70,26 @@ const label = (c) => nameOf(c) + ' (' + provOf(c) + ')';
 const polName = (k) => sent(NAMES[k] || k);
 const areaOfPol = (k) => k.charAt(0);
 
-function prepare() {
+function prepare(g) {
   const c = SI.munis.cols, iPop = c.indexOf('population'), iProv = c.indexOf('province');
   ROWS = SI.munis.rows.map((r) => [r[0], r[1], r[iProv], null, r[iPop]]);
   IDX = {}; ROWS.forEach((r, i) => (IDX[r[0]] = i));
   PROV = {}; SI.provinces.forEach((p) => { PROV[p.code] = p.name; });
-  MUNIS = GM.municipios; NAMES = GM.nombres; M = GM.meta;
-  const polSet = new Set(); Object.values(MUNIS).forEach((m) => Object.keys(m.pol).forEach((k) => polSet.add(k)));
-  POLCODES = [...polSet].filter((k) => NAMES[k] && k.length === 2).sort();
+  setGasto(g);
   ALL = Object.keys(SI.shapes.munis);
 }
+// The spending data: the full file, or the first-view projection (gasto_inicio.json, which carries the policy codes already derived from the full one).
+function setGasto(g) {
+  GM = g; MUNIS = g.municipios; NAMES = g.nombres; M = g.meta;
+  if (g.polcodes) { POLCODES = g.polcodes; return; }
+  const polSet = new Set(); Object.values(MUNIS).forEach((m) => Object.keys(m.pol).forEach((k) => polSet.add(k)));
+  POLCODES = [...polSet].filter((k) => NAMES[k] && k.length === 2).sort();
+}
+// Pending while the full data is still on its way after a first view painted from the projection; null once it is in (or when the page started from the full file).
+let FULL = null;
+const whenFull = (fn) => (FULL ? FULL.then(fn) : fn());
+// The first view needs only the projection when the hash names nothing but the default municipality and policy.
+const lightStart = () => { const p = new URLSearchParams(location.hash.replace(/^#/, '')), m = p.get('m'), k = p.get('p'); return (!m || m === DEF_MUNI) && (!k || k === DEF_POL); };
 // The list the search filters is built on first use (the first key typed), not while the data arrives.
 const index = () => INDEX || (INDEX = ALL.map((c) => ({ c, n: norm(nameOf(c)), l: label(c) })));
 
@@ -199,14 +211,13 @@ function writeHash(push) {
 }
 let SH = null; // the shell of the sidebar (shell/shell.js), loaded after the page is drawn
 function show(c) { sel = c; draw(); $('fi').innerHTML = ficha(c); if (SH) SH.setMunicipality(c); }
-function choose(c, fromSearch) { show(c); writeHash(true); if (!fromSearch) $('q').value = ''; }
-function setPol(k, fromHash) { curPol = k; $('pol').value = k; doClassify(); legend(); draw(); if (sel) { $('fi').innerHTML = ficha(sel); if (!fromHash) writeHash(false); } }
+function choose(c, fromSearch) { whenFull(() => { show(c); writeHash(true); if (!fromSearch) $('q').value = ''; }); }
+function setPol(k, fromHash) { whenFull(() => { curPol = k; $('pol').value = k; doClassify(); legend(); draw(); if (sel) { $('fi').innerHTML = ficha(sel); if (!fromHash) writeHash(false); } }); }
 function onNav() {
   const h = location.hash.replace(/^#/, ''), p = new URLSearchParams(h);
   if (!p.has('m') && !p.has('p')) return;
   const s = hashState();
-  if (s.p && s.p !== curPol) setPol(s.p, true);
-  if (s.m && s.m !== sel) show(s.m);
+  whenFull(() => { if (s.p && s.p !== curPol) setPol(s.p, true); if (s.m && s.m !== sel) show(s.m); });
 }
 
 // ---- search (combobox), by name
@@ -253,10 +264,12 @@ const afterPaint = () => new Promise((ok) => (document.hidden ? ok() : requestAn
 async function start() {
   skeleton();
   await afterPaint();
-  try { [SI, GM] = await Promise.all([getJSON('../data/mapa_municipios.json'), getJSON('../data/gasto_municipios.json')]); }
+  const light = lightStart();
+  let g;
+  try { [SI, g] = await Promise.all([getJSON('../data/mapa_municipios.json'), getJSON(light ? '../data/gasto_inicio.json' : '../data/gasto_municipios.json')]); }
   catch (e) { $('app').innerHTML = `<p class="wrap errmsg" role="alert">No se han podido cargar los datos del gasto (${esc(e.message)}). Recarga la página o vuelve a <a href="./">España</a>.</p>`; return; }
   try {
-    prepare(); await tick();
+    prepare(g); await tick();
     await shapes(); await tick();
     // page() to the first draw in one task: painted in between, the legend and the card move the map box (CLS 0.095 mobile)
     page();
@@ -264,11 +277,14 @@ async function start() {
     const hs = hashState();
     curPol = hs.p || (POLCODES.includes(DEF_POL) ? DEF_POL : POLCODES[0]); $('pol').value = curPol;
     size(); doClassify(); legend(); sel = hs.m || DEF_MUNI; draw(); $('fi').innerHTML = ficha(sel); wire();
+    // Nothing is drawn again when the full data arrives: the default view reads the same figures in both files.
+    if (light) FULL = afterPaint().then(() => getJSON('../data/gasto_municipios.json')).then((full) => { setGasto(full); FULL = null; });
+    if (FULL) FULL.catch((e) => { $('fi').innerHTML = `<p class="errmsg" role="alert">No se han podido cargar todos los datos del gasto (${esc(e.message)}). Recarga la página.</p>`; });
   } catch (e) { $('app').innerHTML = `<p class="wrap errmsg" role="alert">No se ha podido mostrar la página del gasto (${esc(e.message)}). Recarga la página o vuelve a <a href="./">España</a>.</p>`; return; }
   try { // the sidebar search picks a municipality as a click on the map does; it reuses the rows already loaded
     SH = (await import('../shell/shell.js?v=1')).shell;
     SH.setRows(SI.munis.rows, PROV); SH.onPick((code) => choose(code, true)); SH.setMunicipality(sel);
   } catch (_) { /* without the sidebar the page still works */ }
-  window.gastoEspana = { choose, setPol, get ready() { return !!MUNIS; } };
+  window.gastoEspana = { choose, setPol, get ready() { return !!MUNIS; }, get full() { return FULL || Promise.resolve(); } };
 }
 if (typeof document !== 'undefined') start();

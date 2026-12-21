@@ -1,5 +1,5 @@
 // Personajes (web/personajes.html#m=<código INE>): people with a Wikipedia article born in each municipality (canvas map coloured by how many are listed) and, beside it, the card with their names.
-// Data: data/mapa_municipios.json (what this page reads of simple.json: shapes, municipalities, provinces) and data/personajes.json (Wikidata, CC0). Both carry the data version of the page
+// Data: data/mapa_municipios.json (what this page reads of simple.json: shapes, municipalities, provinces), data/personajes_inicio.json (small: what the default view reads of personajes.json) and data/personajes.json (Wikidata, CC0; the lists of each municipality). Both carry the data version of the page
 // (personajes.js?v=N&d=D -> data/x.json?v=D), the same D the map page uses, so the browser cache is shared.
 // Guard: only name, years, occupation, link to Wikipedia and the number of Wikipedias ("fama"); no photos, nothing new about people. The names come from the JSON, none is written here.
 import { shell } from '../shell/shell.js?v=1';
@@ -11,7 +11,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 const grp = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 const dateEs = (iso) => { const [y, m, d] = String(iso).split('-'); return `${+d}-${+m}-${y}`; };
 
-let SI, P, M, ROWS, IDX, PATHS, PROV, CCN, AGG, CCA, ST;
+let SI, P, FULL, CNT, M, ROWS, IDX, PATHS, PROV, CCN, AGG, CCA, ST;
 const WIKI = 'https://es.wikipedia.org/wiki/';
 const FAMA = 'Fama = número de Wikipedias con artículo';
 // Colours come from the CSS variables (light values = the old literals, dark ones in personajes.css) and are read again on 'themechange'.
@@ -49,9 +49,9 @@ const muniName = (c) => (IDX[c] != null ? ROWS[IDX[c]][1] : c);
 const muniPop = (c) => (IDX[c] != null ? ROWS[IDX[c]][4] : 0);
 const provOf = (c) => PROV[ROWS[IDX[c]][2]];
 const ccaaOf = (c) => ROWS[IDX[c]][3];
-const countOf = (c) => (P.munis[c] ? P.munis[c].length : 0);
+const countOf = (c) => CNT[c] || 0; // CNT: people listed per municipality (personajes_inicio.json `counts`, or the list lengths of the full file: the same numbers)
 const cntClass = (n) => (n <= 0 ? 0 : n === 1 ? 1 : n === 2 ? 2 : n <= 4 ? 3 : n <= 9 ? 4 : 5);
-const listFor = (scope, code) => (scope === 'es' ? P.national : scope === 'ccaa' ? (P.ccaa[code] || []) : (P.munis[code] || []));
+const listFor = (scope, code) => (scope === 'es' ? P.national : scope === 'ccaa' ? (P.ccaa[code] || []) : (P.munis ? P.munis[code] || [] : []));
 const ccaaOptions = () => Object.entries(CCN).sort((a, b) => a[1].localeCompare(b[1], 'es'));
 const optHtml = (a, sel) => a.map(([k, n]) => `<option value="${k}"${k === sel ? ' selected' : ''}>${esc(n)}</option>`).join('');
 const inScope = (c) => ST.scope === 'es' || ccaaOf(c) === ST.cc;
@@ -68,11 +68,11 @@ function prepare() {
   IDX = {}; ROWS.forEach((r, i) => (IDX[r[0]] = i));
   PROV = Object.fromEntries(SI.provinces.map((p) => [p.code, { name: p.name, ccaa: p.ccaa, ccaa_name: p.ccaa_name }]));
   CCN = {}; SI.provinces.forEach((p) => (CCN[p.ccaa] = p.ccaa_name));
-  const byC = {}, tot = {}, mc = Object.keys(P.munis);
+  const byC = {}, tot = {}, mc = Object.keys(CNT);
   ROWS.forEach((r) => (tot[r[3]] = (tot[r[3]] || 0) + 1));
   let entradas = 0;
-  mc.forEach((code) => { if (IDX[code] == null) return; const l = P.munis[code], a = byC[ccaaOf(code)] || (byC[ccaaOf(code)] = { munis: 0, personas: 0 }); a.munis++; a.personas += l.length; entradas += l.length; });
-  AGG = { entradas, full: mc.filter((code) => P.munis[code].length === 10).length };
+  mc.forEach((code) => { if (IDX[code] == null) return; const n = CNT[code], a = byC[ccaaOf(code)] || (byC[ccaaOf(code)] = { munis: 0, personas: 0 }); a.munis++; a.personas += n; entradas += n; });
+  AGG = { entradas, full: mc.filter((code) => CNT[code] === 10).length };
   CCA = Object.entries(CCN).map(([k, n]) => ({ code: k, name: n, munis: (byC[k] || {}).munis || 0, total: tot[k] || 0, pct: tot[k] ? ((byC[k] || {}).munis || 0) / tot[k] * 100 : 0, personas: (byC[k] || {}).personas || 0 })).sort((a, b) => a.name.localeCompare(b.name, 'es'));
 }
 
@@ -161,7 +161,12 @@ const legend = () => { $('legend1').innerHTML = '<span><b>Personajes en el fiche
 
 // ---- state in the hash: #m=<INE code>. Plain anchors (#mapa, #comunidad...) leave the selection alone.
 const hashCode = () => { const m = new URLSearchParams(location.hash.replace(/^#/, '')).get('m'); return m && IDX[m] != null ? m : null; };
-function apply(c) { ST.sel = c; shell.setMunicipality(c); card(); draw(); }
+// The lists of a municipality come with the full file, fetched after the first paint: a choice made before it arrives is drawn when it does.
+function apply(c) {
+  ST.sel = c; shell.setMunicipality(c);
+  if (c && !P.munis) { FULL.then(() => { if (ST.sel === c) { card(); draw(); } }, () => { if (ST.sel === c) $('card').innerHTML = '<p class="errmsg" role="alert">No se han podido cargar los personajes de este municipio. Recarga la página.</p>'; }); return; }
+  card(); draw();
+}
 function select(c) {
   if (c === ST.sel) return;
   try { history.pushState(null, '', c ? '#m=' + c : location.pathname + location.search); } catch (_) { /* file:// or blocked: state stays in memory */ }
@@ -217,10 +222,13 @@ const afterPaint = () => new Promise((ok) => (document.hidden ? ok() : requestAn
 async function start() {
   skeleton();
   await afterPaint();
-  try { [SI, P] = await Promise.all([getJSON('../data/mapa_municipios.json'), getJSON('../data/personajes.json')]); }
+  // Default view (no #m= in the hash): the small personajes_inicio.json is enough to paint; the full file is fetched after that paint.
+  // A hash with a municipality needs its list in the first render: the full file, as before.
+  const light = !new URLSearchParams(location.hash.replace(/^#/, '')).has('m');
+  try { [SI, P] = await Promise.all([getJSON('../data/mapa_municipios.json'), getJSON(light ? '../data/personajes_inicio.json' : '../data/personajes.json')]); }
   catch (e) { $('app').innerHTML = `<p class="wrap errmsg" role="alert">No se han podido cargar los datos de personajes (${esc(e.message)}). Recarga la página o vuelve a <a href="./">España</a>.</p>`; return; }
   try {
-    M = SI.shapes; prepare();
+    M = SI.shapes; CNT = P.counts || Object.fromEntries(Object.entries(P.munis).map(([k, l]) => [k, l.length])); prepare();
     ST = { scope: 'es', cc: ccaaOptions()[0][0], sel: null };
     page(); footer();
     PATHS = ROWS.map((r) => (M.munis[r[0]] ? new Path2D(M.munis[r[0]]) : null));
@@ -230,6 +238,10 @@ async function start() {
     shell.onPick((code) => { if (IDX[code] != null) { if (ST.scope === 'ccaa' && ccaaOf(code) !== ST.cc) setScope('es'); select(code); $('mapa').scrollIntoView({ block: 'start' }); } });
     shell.setMunicipality(ST.sel);
     readTheme(); layout(); legend(); card(); draw(); wire();
+    if (light) { // after the paint (page() and the map are one task above, no yield between them)
+      FULL = afterPaint().then(() => getJSON('../data/personajes.json')).then((f) => (P = f));
+      FULL.catch(() => {});
+    }
   } catch (e) { $('app').innerHTML = `<p class="wrap errmsg" role="alert">No se ha podido mostrar la página de personajes (${esc(e.message)}). Recarga la página o vuelve a <a href="./">España</a>.</p>`; return; }
   window.personajes = { select, state: ST, get ready() { return !!ROWS; } };
 }

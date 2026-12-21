@@ -52,9 +52,9 @@ class GastoEspanaPageTest(unittest.TestCase):
         self.assertIn('<meta name="twitter:card" content="summary_large_image">', HTML)
         self.assertIn('<meta name="twitter:image"', HTML)
 
-    def test_reads_only_mapa_municipios_and_gasto_municipios(self):
+    def test_reads_only_mapa_municipios_gasto_inicio_and_gasto_municipios(self):
         links = set(re.findall(r"""['"`]((?:\.\./)?data/[A-Za-z0-9_/.-]+\.json)""", JS))
-        self.assertEqual(links, {"../data/mapa_municipios.json", "../data/gasto_municipios.json"})
+        self.assertEqual(links, {"../data/mapa_municipios.json", "../data/gasto_inicio.json", "../data/gasto_municipios.json"})
         self.assertIn("searchParams.set('v', DATA_V)", JS)
         self.assertIn("Cargando", HTML)
         self.assertIn('role="alert"', JS)
@@ -67,6 +67,19 @@ class GastoEspanaPageTest(unittest.TestCase):
         self.assertNotIn('rel="preload" href="data/simple.json', HTML)
         self.assertNotIn('rel="preload" href="data/mapa_municipios.json', HTML)  # its 0.4 MB the same
         self.assertRegex(JS, r"skeleton\(\);\s*await afterPaint\(\);")
+
+    def test_default_view_paints_from_the_small_file_and_the_full_one_comes_after(self):
+        # no hash (or only the default municipality and policy): gasto_inicio.json before the paint, gasto_municipios.json after it
+        self.assertIn("getJSON(light ? '../data/gasto_inicio.json' : '../data/gasto_municipios.json')", JS)
+        self.assertRegex(JS, r"const lightStart = .*DEF_MUNI.*DEF_POL")
+        start = JS[JS.index("async function start()"):]
+        self.assertLess(start.index("draw(); $('fi').innerHTML = ficha(sel); wire();"), start.index("getJSON('../data/gasto_municipios.json')"))
+        self.assertRegex(start, r"FULL = afterPaint\(\)\.then\(\(\) => getJSON\('\.\./data/gasto_municipios\.json'\)\)")
+        # what needs the full data waits for it, and page() to draw() stay in one task (no yield between them)
+        for fn in ("function choose(", "function setPol("):
+            self.assertIn("whenFull(", JS[JS.index(fn):JS.index(fn) + 200])
+        body = start[start.index("page();"):start.index("wire();")]
+        self.assertNotIn("await", body)
 
     def test_hash_state(self):
         self.assertIn(".get('m')", JS)
