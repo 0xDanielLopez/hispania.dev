@@ -27,7 +27,8 @@ class TvFilesTest(unittest.TestCase):
         self.assertTrue((WEB / "vendor" / "hls" / "hls.min.js").stat().st_size > 100_000)
         lic = (WEB / "vendor" / "hls" / "LICENSE").read_text(encoding="utf-8")
         self.assertIn("Apache License", lic)
-        self.assertIn('<script src="vendor/hls/hls.min.js"></script>', HTML)
+        # deferred, in this order: the first paint does not wait for 190 kB of player code, and tv.js still finds window.Hls
+        self.assertIn('<script src="vendor/hls/hls.min.js" defer></script>\n<script src="tv/tv.js?v=3&d=62" defer></script>', HTML)
         for u in re.findall(r'<script[^>]+src="(https?:[^"]*)"', HTML):
             self.assertTrue(is_analytics(u), f"tv.html loads a script from outside the site: {u}")
         self.assertNotRegex(HTML, r'<link rel="(?:stylesheet|preload)"[^>]+href="https?:')
