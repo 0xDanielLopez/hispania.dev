@@ -185,9 +185,13 @@ class Edition(unittest.TestCase):
         from unittest import mock
         with tempfile.TemporaryDirectory() as t:
             src = self._src(t, year="2025")
-            with mock.patch.object(A.fetch, "OFFLINE", True), mock.patch("urllib.request.urlopen") as uo:
+            # download() is mocked: the real one looks in data/raw, which the runner may not have (20-12-2026)
+            with mock.patch.object(A.fetch, "OFFLINE", True), mock.patch("urllib.request.urlopen") as uo, \
+                    mock.patch.object(A.Source, "download") as dl:
                 src.fetch()
             uo.assert_not_called()
+            dl.assert_called_once()
+            self.assertFalse(dl.call_args.kwargs["force"])
             self.assertEqual(src._year(), "2025")
 
     def test_year_never_below_floor(self):

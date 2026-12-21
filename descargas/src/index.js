@@ -1,11 +1,11 @@
 // Download relay of the weekly data refresh (.github/workflows/datos.yml, tools/fuentes_semanal.py).
-// Two official servers drop the connections of GitHub's runners (checked 20-12-2026: they answer from other networks
-// in Spain, Germany and the United States), so on the runner the pipeline asks them through this Worker
+// Four official servers refuse GitHub's runners (checked 20-12-2026: they answer from other networks in Spain,
+// Germany and the United States), so on the runner the pipeline asks them through this Worker
 // (pipeline/core/fetch.py, RELAY_HOSTS): GET or HEAD /api/descarga?url=<https address> with
 // "Authorization: Bearer <DESCARGA_TOKEN>". Only the hosts in HOSTS and only https; a redirect is followed only while
 // it stays inside HOSTS. Anything else: 401, 403, 400 or 405, and nothing is fetched. Not for browsers: no CORS.
 
-export const HOSTS = ['sede.sepe.gob.es', 'datos.juntadeandalucia.es'];
+export const HOSTS = ['sede.sepe.gob.es', 'datos.juntadeandalucia.es', 'www.dgt.es', 'www.catastro.hacienda.gob.es'];
 const MAX_HOPS = 5;
 const PASS_UP = ['Accept', 'Range', 'User-Agent'];
 const PASS_DOWN = ['Content-Type', 'Last-Modified', 'ETag', 'Content-Range', 'Accept-Ranges'];

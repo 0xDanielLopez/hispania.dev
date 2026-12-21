@@ -61,11 +61,12 @@ def file_digest(path: Path, algo: str) -> str:
     return h.hexdigest()
 
 
-# Two official servers drop the connections of GitHub's runners (they answer from other networks); there the weekly
-# workflow (.github/workflows/datos.yml) asks them through the download relay of the site (descargas/src/index.js,
-# which allows these same hosts). Off unless both variables are set, which only that workflow does. The manifest
-# keeps citing the official address.
-RELAY_HOSTS = frozenset({"sede.sepe.gob.es", "datos.juntadeandalucia.es"})
+# Four official servers refuse GitHub's runners (they answer from other networks): SEPE and BOJA drop the
+# connection, the DGT answers nothing and the Catastro answers 403 (checked 20-12-2026). There the weekly workflow
+# (.github/workflows/datos.yml) asks them through the download relay of the site (descargas/src/index.js, which
+# allows these same hosts). Off unless both variables are set, which only that workflow does. The manifest keeps
+# citing the official address.
+RELAY_HOSTS = frozenset({"sede.sepe.gob.es", "datos.juntadeandalucia.es", "www.dgt.es", "www.catastro.hacienda.gob.es"})
 
 
 def _relay() -> tuple[str, str]:
