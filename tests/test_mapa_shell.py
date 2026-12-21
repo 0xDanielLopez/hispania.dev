@@ -82,5 +82,11 @@ class MapaShellTest(unittest.TestCase):
         self.assertIn("lucide-sprite.svg?v=9#", HTML)
 
 
+class IdleStartTest(unittest.TestCase):
+    def test_plain_load_starts_idle(self):
+        """A load without hash starts with p-idle (what home.js sets after load), so the panel does not move."""
+        self.assertRegex(HTML, r'<body>\s*<a class="skip" href="#map">Saltar al mapa</a>\s*<script>[^<]*location\.hash[^<]*p-idle')
+
+
 if __name__ == "__main__":
     unittest.main()

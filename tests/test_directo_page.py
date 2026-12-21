@@ -253,5 +253,14 @@ console.log(JSON.stringify(out));
         self.assertEqual(o4["ld:n"], o3["ld:n"])  # after the gap the old point is dropped, the last heading stays
 
 
+class KpiSkeletonTest(unittest.TestCase):
+    def test_kpis_arrive_in_the_html_with_the_final_structure(self):
+        """The figures strip is in the HTML (same li structure setKpis writes) so #radar does not move when the JS fills it."""
+        m = re.search(r'<ul class="kpis" id="kpis"[^>]*>(.*?)</ul>', HTML, re.S)
+        self.assertIsNotNone(m)
+        self.assertEqual(m.group(1).count('<li><span class="k-l">'), 5)
+        self.assertEqual(m.group(1).count('<span class="k-s"></span></li>'), 5)
+
+
 if __name__ == "__main__":
     unittest.main()

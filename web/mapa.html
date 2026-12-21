@@ -72,6 +72,7 @@
 </head>
 <body>
 <a class="skip" href="#map">Saltar al mapa</a>
+<script>/* a plain load ends idle (home.js shellSync): start there so the panel does not move after load; any hash state keeps the old start */if(!location.hash||location.hash==="#")document.body.classList.add("p-idle")</script>
 <h1 class="sr-only">Mapa de España por municipios</h1>
 <header class="mob" id="mob"><a class="word" href="./">hispania.dev</a><button type="button" class="ib" id="msearch" aria-label="Buscar municipio"><svg class="ic" aria-hidden="true"><use href="icons/lucide-sprite.svg?v=9#i-search"/></svg></button><button type="button" class="ib" id="mmenub" aria-label="Abrir el menú" aria-expanded="false" aria-controls="side"><svg class="ic" aria-hidden="true"><use href="icons/lucide-sprite.svg?v=9#i-menu"/></svg></button></header>
 <aside class="side" id="side" aria-label="Navegación">

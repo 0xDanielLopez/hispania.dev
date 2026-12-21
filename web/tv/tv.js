@@ -17,7 +17,7 @@
     return e;
   }
   var norm = function (s) { return String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); };
-  var badge = function (n) { return h('span', { class: 'tv-n', style: 'background:hsl(' + ((n * 47) % 360) + ' 50% 34%)' }, String(n)); };
+  var badge = function (n) { return h('span', { class: 'tv-n', style: 'background:hsl(' + ((n * 47) % 360) + ' 50% 30%)' }, String(n)); };
   var AMB = { 'Nacional': 'Nacionales', 'Autonómica': 'Autonómicas', 'Local': 'Locales', 'Temática': 'Temáticas' };
   var S = { tv: [], radio: [], cur: null, curR: null, getList: function () { return S.tv; } };
   var tvp, rb;
@@ -40,7 +40,7 @@
     function fail(my) { if (my !== tok) return; err.hidden = false; sync(); }
     function play(ch) {
       var my = ++tok, native = false; S.cur = ch; err.hidden = true; clearTimeout(timer);
-      num.textContent = ch.n; num.style.background = 'hsl(' + ((ch.n * 47) % 360) + ' 50% 34%)'; nm.textContent = ch.name; geo.textContent = ch.geo ? 'Zona: ' + ch.geo : '';
+      num.textContent = ch.n; num.style.background = 'hsl(' + ((ch.n * 47) % 360) + ' 50% 30%)'; nm.textContent = ch.name; geo.textContent = ch.geo ? 'Zona: ' + ch.geo : '';
       if (hls) { hls.destroy(); hls = null; } video.removeAttribute('src'); video.load();
       if (window.Hls && Hls.isSupported()) {
         hls = new Hls({ maxBufferLength: 8, manifestLoadingMaxRetry: 1, levelLoadingMaxRetry: 1, fragLoadingMaxRetry: 2 });
@@ -174,5 +174,5 @@
     tvp = TVPlayer(); rb = RadioBar(); keys();
     root.replaceChildren(); root.removeAttribute('aria-live');
     view(root);
-  }).catch(function (e) { root.textContent = 'No se pudieron cargar los canales.'; console.error(e); });
+  }).catch(function (e) { root.removeAttribute('aria-live'); root.textContent = 'No se pudieron cargar los canales.'; console.error(e); });
 })();

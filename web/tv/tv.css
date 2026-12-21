@@ -6,14 +6,16 @@
 .tvw .lede2 li::before{content:"\00b7\00a0"}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:0 14px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;font:inherit;font-size:14px;cursor:pointer}
 .btn:hover{background:var(--accent-soft)}
-.btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#fff)}
 .tv-n{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:26px;padding:0 7px;border-radius:7px;color:#fff;font:700 13px/1 var(--head);font-variant-numeric:tabular-nums}
+/* the list arrives after a fetch: hold about a screen so the footer does not jump when it paints */
+#mq-root[aria-live]{min-height:100vh}
 /* player */
 .pl{position:relative;background:#000;border-radius:14px;overflow:hidden;aspect-ratio:16/9;width:100%}
 .pl video{width:100%;height:100%;display:block;background:#000;object-fit:contain}
 .pl-ov{position:absolute;left:12px;top:12px;max-width:calc(100% - 24px);display:flex;gap:8px;align-items:center;background:rgba(0,0,0,.62);color:#fff;padding:5px 12px 5px 6px;border-radius:999px;font:600 15px/1.2 var(--head)}
 .pl-ov span.t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pl-snd{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);min-height:56px;padding:0 28px;border-radius:999px;border:0;background:var(--accent);color:#fff;font:700 18px var(--head);cursor:pointer;box-shadow:0 6px 24px rgba(0,0,0,.45)}
+.pl-snd{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);min-height:56px;padding:0 28px;border-radius:999px;border:0;background:var(--accent);color:var(--on-accent,#fff);font:700 18px var(--head);cursor:pointer;box-shadow:0 6px 24px rgba(0,0,0,.45)}
 .pl-ctl{position:absolute;left:0;right:0;bottom:0;display:flex;gap:8px;align-items:center;padding:28px 12px 10px;background:linear-gradient(transparent,rgba(0,0,0,.72))}
 .pl-ctl .btn{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.3);color:#fff}
 .pl-ctl .sp{flex:1}
@@ -30,7 +32,7 @@
 .flt .row select{width:auto;flex:1;min-width:140px}
 .flt .fc{display:flex;gap:6px;flex-wrap:wrap}
 .flt .fc button{min-height:34px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:13px;cursor:pointer}
-.flt .fc button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+.flt .fc button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#fff)}
 .cnt{font-size:12px;color:var(--muted);margin:0 0 4px}
 /* rows */
 .gl{list-style:none;margin:0;padding:0}

@@ -148,5 +148,16 @@ class TvSiteTest(unittest.TestCase):
         self.assertNotIn("logo", JS.lower())
 
 
+class ContrastTest(unittest.TestCase):
+    def test_badge_lightness_and_accent_text(self):
+        css = (WEB / "tv" / "tv.css").read_text(encoding="utf-8")
+        js = (WEB / "tv" / "tv.js").read_text(encoding="utf-8")
+        self.assertNotIn("50% 34%", js)  # 34 % fails 4.5:1 with white for yellow hues; 30 % reaches 5.0:1 on every hue
+        self.assertIn("min-height:100vh", css)
+        for line in css.splitlines():
+            if "background:var(--accent)" in line:
+                self.assertNotIn("color:#fff", line)
+
+
 if __name__ == "__main__":
     unittest.main()
