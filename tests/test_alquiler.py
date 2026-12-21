@@ -93,7 +93,7 @@ class Html(unittest.TestCase):
         self.assertIn("att('alq', 'Alquiler. ')", js)
         self.assertIn("alqHTML, prtrHTML, muniElecHTML } from '../home/facts.js?v=8'", js)
         self.assertIn("facts.js?v=8", (ROOT / "web" / "home" / "home.js").read_text(encoding="utf-8"))
-        self.assertIn("simple/simple.js?v=45&d=62", (ROOT / "web" / "municipio.html").read_text(encoding="utf-8"))
+        self.assertIn("simple/simple.js?v=46&d=62", (ROOT / "web" / "municipio.html").read_text(encoding="utf-8"))
         doc = json.loads((ROOT / "web" / "data" / "alquiler.json").read_text(encoding="utf-8"))
         self.assertFalse([m for lvl, m in A.check(ROOT / "web" / "data") if lvl == "FAIL"])
         self.assertEqual(doc["municipios"]["28079"]["m"], 13.97)  # Madrid 2024, the file's median (13.968...)

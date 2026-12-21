@@ -109,10 +109,11 @@ function lessCount(s, v) {
 
 /* ---------- geometry ---------- */
 let PATHS, BBOX, CANARY;
-function prepareGeometry() {
-  PATHS = new Array(N); BBOX = new Float32Array(N * 4);
+// The outlines for the map, in slices [from, to) so warm() can spread them over small tasks; CANARY once the last slice is in.
+function prepareGeometry(from = 0, to = N) {
+  if (!from) { PATHS = new Array(N); BBOX = new Float32Array(N * 4); }
   const re = /-?\d+(?:\.\d+)?/g;
-  for (let i = 0; i < N; i++) {
+  for (let i = from; i < to; i++) {
     const d = D.shapes.munis[CODES[i]];
     if (!d) { PATHS[i] = null; BBOX.set([1e9, 1e9, -1e9, -1e9], i * 4); continue; }
     PATHS[i] = new Path2D(d);
@@ -123,6 +124,7 @@ function prepareGeometry() {
     }
     BBOX.set([x0, y0, x1, y1], i * 4);
   }
+  if (to < N) return;
   const a = D.provinces_bbox['35'], b = D.provinces_bbox['38'], pad = 8;
   CANARY = [Math.min(a[0], b[0]) - pad, Math.min(a[1], b[1]) - pad, Math.max(a[2], b[2]) + pad, Math.max(a[3], b[3]) + pad];
 }
@@ -634,19 +636,22 @@ function measureHTML(ind, row, lead) {
 
 // Similar municipalities: nearest by z-score distance over all indicators (density in log10),
 // among places with 20 % to 500 % of the population of the chosen one.
+// One column per indicator (zCol), so warm() can build them in small tasks before the card.
+function zCol(j) {
+  const zc = cache.zc || (cache.zc = []);
+  if (zc[j]) return zc[j];
+  const k = IND[j].key, z = new Float32Array(N), c = COL[k], T = k === 'density' ? (x) => Math.log10(Math.max(x, 0.1)) : (x) => x;
+  let sum = 0, n = 0;
+  for (let i = 0; i < N; i++) { const v = ROWS[i][c]; if (isNum(v)) { sum += T(v); n++; } }
+  const mean = sum / n; let ss = 0;
+  for (let i = 0; i < N; i++) { const v = ROWS[i][c]; if (isNum(v)) ss += (T(v) - mean) ** 2; }
+  const sd = Math.sqrt(ss / n) || 1;
+  for (let i = 0; i < N; i++) { const v = ROWS[i][c]; z[i] = isNum(v) ? (T(v) - mean) / sd : NaN; }
+  return (zc[j] = z);
+}
 function zTable() {
   if (cache.z) return cache.z;
-  const keys = IND.map((i) => i.key), z = keys.map(() => new Float32Array(N));
-  keys.forEach((k, j) => {
-    const c = COL[k], T = k === 'density' ? (x) => Math.log10(Math.max(x, 0.1)) : (x) => x;
-    let sum = 0, n = 0;
-    for (let i = 0; i < N; i++) { const v = ROWS[i][c]; if (isNum(v)) { sum += T(v); n++; } }
-    const mean = sum / n; let ss = 0;
-    for (let i = 0; i < N; i++) { const v = ROWS[i][c]; if (isNum(v)) ss += (T(v) - mean) ** 2; }
-    const sd = Math.sqrt(ss / n) || 1;
-    for (let i = 0; i < N; i++) { const v = ROWS[i][c]; z[j][i] = isNum(v) ? (T(v) - mean) / sd : NaN; }
-  });
-  return (cache.z = z);
+  return (cache.z = IND.map((_, j) => zCol(j)));
 }
 const similarCache = {};
 function similarTo(code) {
@@ -752,6 +757,8 @@ function showCard(root, code) {
   if (keep) { root.querySelectorAll(':scope > p.loading').forEach((el) => el.remove()); root.insertAdjacentHTML('beforeend', rest); }
   else root.innerHTML = headHTML(code, row, p) + rest;
   const $ = (id) => root.querySelector('#' + id);
+  // the box of the map gets now the height resize() will give it (it is drawn later, see drawMap): nothing moves when it is drawn
+  { const l = $('loc'); l.style.height = Math.round(l.clientWidth * SH / SW) + 'px'; }
   let dead = false;
   $('more').addEventListener('click', () => {
     const open = $('extra').hidden; $('extra').hidden = !open;
@@ -789,11 +796,27 @@ function showCard(root, code) {
   // the fact files load when the section nears the screen; at once without IntersectionObserver or if the asked indicator depends on them
   let factsAsked = false;
   const askFacts = () => { if (factsAsked) return; factsAsked = true; Promise.all(Object.keys(FACT_FILES).map(loadFact)).then(drawFacts); };
+  // the map "Dónde está" (8,000 outlines to draw: a long task on a phone) is made when its block nears the screen; its box already has
+  // the map's height (set above), so nothing moves when it is drawn
+  let map = null;
+  const colors = new Uint8Array(N); // 0 = every other place, 1 = same province
+  sameProv.forEach((i) => (colors[i] = 1));
+  const paintMap = () => { if (map) map.setColors(colors, [css('--line', '#dfe5e2'), css('--prov', '#a9bdb8')]); };
+  const drawMap = () => {
+    if (map || dead) return;
+    map = createMap($('loc'), {
+      twoStep: false,
+      label: `Mapa de España con la ubicación de ${name}. Toca para elegir otro municipio.`,
+      tip: (i) => `<b>${esc(ROWS[i][1])}</b>`,
+      pick: (c) => go({ m: c, i: state.key }),
+    });
+    paintMap(); map.setSelected(i0, true);
+  };
   let io = null;
   if ('IntersectionObserver' in window && !(leadKey && FACT_LEAD.has(leadKey))) {
-    io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); askFacts(); } }, { rootMargin: '800px 0px' });
+    io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); askFacts(); drawMap(); } }, { rootMargin: '800px 0px' });
     io.observe(root.querySelector('.lower')); // #facts itself is display:none (hidden) until drawn, and a hidden element never intersects: watch the block right after it
-  } else askFacts();
+  } else { askFacts(); drawMap(); }
   $('facts').addEventListener('click', (e) => {
     const b = e.target.closest('[data-eym]'); if (!b) return;
     elYear = b.dataset.eym; drawFacts(); const nb = $('facts').querySelector('[data-eym]'); if (nb) nb.focus();
@@ -804,18 +827,7 @@ function showCard(root, code) {
     sec.innerHTML = `<h2 class="h2" id="ph">⭐ Nacidos aquí</h2><ul class="pers">${l.slice(0, 10).map((q) => `<li><b>${q[6] ? `<a href="https://es.wikipedia.org/wiki/${encodeURIComponent(q[6])}" target="_blank" rel="noopener">${esc(q[1])}</a>` : esc(q[1])}</b> <span class="muted">${esc(yrs(q))}</span>${q[4] ? `<span class="muted pers-o">${esc(q[4])}</span>` : ''}</li>`).join('')}</ul><p class="src">${esc(P.meta.note)}. Fuente: Wikidata (CC0).</p>`;
     sec.hidden = false;
   }).catch(() => {});
-  const map = createMap($('loc'), {
-    twoStep: false,
-    label: `Mapa de España con la ubicación de ${name}. Toca para elegir otro municipio.`,
-    tip: (i) => `<b>${esc(ROWS[i][1])}</b>`,
-    pick: (c) => go({ m: c, i: state.key }),
-  });
-  const colors = new Uint8Array(N); // 0 = every other place, 1 = same province
-  sameProv.forEach((i) => (colors[i] = 1));
-  const paintMap = () => { map.setColors(colors, [css('--line', '#dfe5e2'), css('--prov', '#a9bdb8')]); };
-  paintMap();
   addEventListener('themechange', paintMap);
-  map.setSelected(i0, true);
   $('copy').addEventListener('click', () => {
     const done = (ok) => {
       $('copy').textContent = ok ? 'Enlace copiado' : 'Copiar enlace';
@@ -824,7 +836,7 @@ function showCard(root, code) {
     };
     try { navigator.clipboard.writeText(location.href).then(() => done(true), () => done(false)); } catch (_) { done(false); }
   });
-  return { fillMore, fillSeries, destroy() { dead = true; removeEventListener('themechange', paintMap); if (io) io.disconnect(); map.destroy(); } };
+  return { fillMore, fillSeries, destroy() { dead = true; removeEventListener('themechange', paintMap); if (io) io.disconnect(); if (map) map.destroy(); } };
 }
 
 // the shared data files of the fact blocks, loaded together with the shared ?v=<d> so they come from the cache of the front page
@@ -855,11 +867,13 @@ function preRoute() {
 // Paints the head and the strip from the province shard when it comes before simple.json (the usual case: tens of kB against about
 // 1 MB; municipio.html preloads it from the hash); route() then keeps them and showCard adds the rest below. Without a shard, or if
 // simple.json came first, it does nothing and the card paints as before.
+// Resolves once that head has painted (or at once when there is nothing to paint): boot() asks for simple.json only then.
+const painted = () => new Promise((ok) => (document.hidden ? ok() : requestAnimationFrame(() => setTimeout(ok, 0))));
 function earlyCard(root) {
   const h = parseHash();
-  if (!h.m || !/^\d{5}$/.test(h.m)) return;
+  if (!h.m || !/^\d{5}$/.test(h.m)) return Promise.resolve();
   const pp = h.m.slice(0, 2);
-  fetch(dataURL('../data/ficha/' + pp + '.json')).then((r) => (r.ok ? r.json() : null)).then((j) => {
+  return fetch(dataURL('../data/ficha/' + pp + '.json')).then((r) => (r.ok ? r.json() : null)).then((j) => {
     if (!j || !Array.isArray(j.rows)) return;
     j.idx = {}; j.rows.forEach((r, i) => (j.idx[r[0]] = i));
     j.D = { meta: j.meta, series: j.series };
@@ -872,14 +886,26 @@ function earlyCard(root) {
     root.innerHTML = headHTML(code, row, j.province) + '<p class="loading">Cargando el resto de la ficha…</p>';
     root.dataset.early = code;
     document.title = row[1] + ' | hispania.dev';
+    return painted();
   }).catch(() => {});
+}
+
+// What the card computes over every municipality (sorted values for the ranks, z-scores for "Se parecen", the outlines of the map),
+// built before it in small tasks: done inside showCard it was one task of 0.6 s on a slow phone (PageSpeed TBT 180-260 ms).
+const tick = () => (globalThis.scheduler && scheduler.yield ? scheduler.yield() : new Promise((ok) => setTimeout(ok, 0)));
+async function warm() {
+  for (let j = 0; j < IND.length; j++) { sortedVals(IND[j].key, LAST); zCol(j); await tick(); }
+  for (let i = 0; i < N; i += 1000) { prepareGeometry(i, Math.min(N, i + 1000)); await tick(); }
 }
 
 async function boot() {
   if (!preRoute()) return;
   const app = document.getElementById('app');
-  earlyCard(app);
+  const early = earlyCard(app);
   try {
+    // simple.json (about 1 MB) is asked for once the head and the strip of the province shard have painted (2 s at most): PageSpeed
+    // simulates the LCP with every request started before that paint, and this one alone took it to 2.3 s on a phone
+    await Promise.race([early, new Promise((ok) => setTimeout(ok, 2000))]);
     // both files at once: the card paints with simple.json; MORE completes its lines when it arrives (or leaves them out on error)
     const moreP = fetch(dataURL('../data/simple_more.json')).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
     const res = await fetch(dataURL('../data/simple.json')); // next to this script's folder, wherever the page lives
@@ -894,12 +920,15 @@ async function boot() {
     return;
   }
   state.yi = LAST;
-  prepareGeometry(); buildSearchIndex(); setupSearch();
+  await warm(); buildSearchIndex(); setupSearch();
   const f = document.getElementById('foot-src');
   // Sources text from the data builder, with the geometry credit normalised to the full attribution (never duplicated).
   const src = String(D.meta.sources || '').replace(/\s*Límites municipales:[^.]*\.?(?:\s*©[^.]*\.)?/, '').trim();
   f.textContent = (src ? src + ' ' : '') + 'Límites municipales: Eurostat GISCO, © EuroGeographics (uso no comercial).';
   window.addEventListener('hashchange', route);
   route();
+  // simple_more.json and simple_series.json may have come during warm(), with no card to fill: fill it now, in this task (before
+  // the next paint, as when route() ran right after prepare()), so the dates of the strip and the MORE lines are never missing
+  if (current) { if (moreLoaded && current.fillMore) current.fillMore(); else if (SER !== undefined && current.fillSeries) current.fillSeries(); }
 }
 boot();

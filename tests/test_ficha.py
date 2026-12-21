@@ -111,7 +111,7 @@ class Wiring(unittest.TestCase):
         self.assertIsNotNone(m, "municipio.html preloads data/ficha/<pp>.json from the hash")
         self.assertEqual(m.group(1), d, "the preload must be the same URL simple.js fetches (dataURL adds v=d)")
         self.assertLess(HTML.index('data/ficha/'), HTML.index('simple/simple.js?v='))
-        self.assertIn("simple/simple.js?v=45&d=62", HTML)
+        self.assertIn("simple/simple.js?v=46&d=62", HTML)
 
     def test_modulepreload_matches_the_imports(self):
         imports = set()
@@ -130,6 +130,23 @@ class Wiring(unittest.TestCase):
         self.assertEqual(len(pre), 3)
         for href in pre:
             self.assertIn(href, imports, "a modulepreload that no import asks for is a second download")
+
+    def test_card_work_is_spread_and_simple_json_waits_for_the_early_paint(self):
+        # PageSpeed mobile 92-95: the LCP simulation chained simple.json (asked for before the early paint) and the card was one long task
+        self.assertLess(JS.index("await Promise.race([early, new Promise((ok) => setTimeout(ok, 2000))]);"),
+                        JS.index("const res = await fetch(dataURL('../data/simple.json'));"))
+        self.assertIn("return painted();", JS)
+        self.assertLess(JS.index("await warm(); buildSearchIndex();"), JS.index("  route();\n  // simple_more.json"))
+        self.assertNotIn("  prepareGeometry(); buildSearchIndex();", JS)
+        # the map of "Dónde está" is made when its block nears the screen, in a box that already has the map's proportions
+        self.assertIn("l.style.height = Math.round(l.clientWidth * SH / SW) + 'px';", JS)  # the height resize() gives the map
+        self.assertIn("wrap.style.height = h + 'px';", JS)
+        self.assertIn("const h = Math.round(w * SH / SW)", JS)
+        # files that came during warm() fill the card right after route()
+        self.assertIn("if (current) { if (moreLoaded && current.fillMore) current.fillMore(); else if (SER !== undefined && current.fillSeries) current.fillSeries(); }", JS)
+        self.assertNotIn("const map = createMap($('loc')", JS)
+        self.assertIn("io.disconnect(); askFacts(); drawMap();", JS)
+        self.assertIn("if (map) map.destroy();", JS)
 
     def test_simple_js(self):
         self.assertIn("fetch(dataURL('../data/ficha/' + pp + '.json'))", JS)
