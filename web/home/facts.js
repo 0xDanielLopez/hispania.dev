@@ -117,7 +117,7 @@ export function prtrHTML(d, code) {
   const pv = d.provincias && d.provincias[String(code).slice(0, 2)];
   const prov = pv && isNum(pv.c) ? `${esc(NF0.format(pv.c))} complejos${pv.air && isNum(pv.air.co2) ? `, ${esc(NF0.format(pv.air.co2))} t de CO2` : ''}` : '';
   const head = `🏭 Industria y granjas del registro de emisiones (PRTR) ${esc(d.year)}: `;
-  if (few) return `<p class="cap m-extra m-prtr">${head}1 o 2 complejos. Con menos de 3 no damos sus cifras: van en el total de la provincia${prov ? ` (${prov})` : ''}</p>`;
+  if (few) return `<p class="cap m-extra m-prtr">${head}1 o 2 complejos. Con menos de 3 no damos sus cifras${prov ? `: van en el total de la provincia (${prov})` : ''}</p>`; // no province block: Ceuta, Melilla
   const co2 = o.air && isNum(o.air.co2) ? `, <b>${esc(NF0.format(o.air.co2))} t de CO2</b> al aire al año` : '';
   return `<p class="cap m-extra m-prtr">${head}<b>${esc(NF0.format(o.c))} complejos</b> (${esc(NF0.format(o.r))} notificaron)${co2}${prov ? `. Provincia: ${prov}` : ''}</p>`;
 }

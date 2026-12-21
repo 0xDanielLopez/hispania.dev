@@ -143,7 +143,7 @@ def _add(into: dict, releases: dict) -> None:
         for p, kg in pols.items():
             cell = tgt.setdefault(p, [0.0, 0])
             cell[0] += kg
-            cell[1] += 1
+            cell[1] += kg > 0  # a complex that reported 0 kg adds nothing: it does not count towards the 3
 
 
 def _rounded(releases: dict) -> dict:

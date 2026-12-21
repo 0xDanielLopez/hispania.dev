@@ -23,11 +23,11 @@ class Line(unittest.TestCase):
             return json.loads(subprocess.run(["node", str(f)], capture_output=True, text=True, check=True).stdout)
 
     def test_variant_a(self):
-        d = {"year": 2024, "pocos": ["41011"],
+        d = {"year": 2024, "pocos": ["41011", "51001"],
              "provincias": {"41": {"c": 217, "r": 140, "air": {"co2": 1350397}}, "28": {"c": 90, "r": 50, "air": {}}},
              "municipios": {"41004": {"c": 19, "r": 13, "air": {"co2": 896168}}, "28079": {"c": 30, "r": 20, "air": {}}}}
-        r = self.run_line(d, ["41004", "41011", "28079", "41002"])
-        many, few, no_co2, none = r["out"]
+        r = self.run_line(d, ["41004", "41011", "28079", "41002", "51001"])
+        many, few, no_co2, none, alone = r["out"]
         self.assertEqual(many, '<p class="cap m-extra m-prtr">🏭 Industria y granjas del registro de emisiones (PRTR) 2024: '
                                '<b>19 complejos</b> (13 notificaron), <b>896.168 t de CO2</b> al aire al año. '
                                'Provincia: 217 complejos, 1.350.397 t de CO2</p>')
@@ -36,13 +36,15 @@ class Line(unittest.TestCase):
         self.assertNotIn("t de CO2", no_co2)  # no CO2 figure from 3 complexes: nothing invented
         self.assertIn("<b>30 complejos</b> (20 notificaron). Provincia: 90 complejos</p>", no_co2)
         self.assertEqual(none, "")  # no complex at all: no line
+        self.assertEqual(alone, '<p class="cap m-extra m-prtr">🏭 Industria y granjas del registro de emisiones (PRTR) 2024: 1 o 2 complejos. '
+                                'Con menos de 3 no damos sus cifras</p>')  # Ceuta: no province block, no province named
         self.assertEqual(r["files"], "emisiones")
 
     def test_wiring(self):
         js = (ROOT / "web" / "simple" / "simple.js").read_text(encoding="utf-8")
         self.assertIn("h(F.alq, alqHTML) + h(F.prtr, prtrHTML)", js)
         self.assertIn("att('prtr', 'Emisiones. ')", js)
-        self.assertIn("prtrHTML, muniElecHTML } from '../home/facts.js?v=7'", js)
+        self.assertIn("prtrHTML, muniElecHTML } from '../home/facts.js?v=8'", js)
 
 
 if __name__ == "__main__":

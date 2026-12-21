@@ -111,6 +111,10 @@ class Totals(unittest.TestCase):
         e = EMISSIONS.replace("</ArrayOfEmisiones>", emission(2, "Nitrógeno total", "10", "Litoral") + "</ArrayOfEmisiones>")
         self.assertEqual(doc(e)["municipalities"]["08077"]["releases"]["water"]["Nitrógeno total"], {"kg": 1511.0, "n": 2})
 
+    def test_a_complex_with_0_kg_does_not_count(self):
+        e = EMISSIONS.replace("</ArrayOfEmisiones>", emission(2, "Nitrógeno total", "0", "Litoral") + "</ArrayOfEmisiones>")
+        self.assertEqual(doc(e)["municipalities"]["08077"]["releases"]["water"]["Nitrógeno total"]["n"], 1)
+
     def test_processing_is_deterministic(self):
         self.assertEqual(json.dumps(doc()), json.dumps(doc()))
 

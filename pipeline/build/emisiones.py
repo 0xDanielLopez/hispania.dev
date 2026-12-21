@@ -7,6 +7,10 @@ province and Spain, for the municipality page.
   the same shape.
 * `pocos`: sorted INE codes of the municipalities with 1 or 2 complexes (codes only, no counts or figures), so the page can say that their
   figures only go into the total of their province. A municipality with no complex is in neither list.
+* Subtraction: a province figure minus the published figures of its municipalities, and Spain minus the provinces, must also come
+  from 0 or 3+ complexes; when not, the smallest municipal figure (or the Spain figure) goes out (`suppress`). The same for the
+  counts: when 1 or 2 complexes are left outside the published municipalities, the province has no `r`. A province with fewer
+  than 3 complexes (Ceuta, Melilla) is not in the file.
 * A pollutant appears only when 3 or more complexes reported it (`meta.min_complexes`); tonnes are whole numbers and a figure under 0.5 t is left
   out. Absent = not reported or too few complexes, never 0. Soil and the pollutants outside the fixed list below stay out of the file.
 No complex, owner, address or postcode: counts and totals only.
@@ -63,6 +67,72 @@ def _area(a: dict) -> dict:
     return out
 
 
+def _n(area: dict | None, med: str, key: str) -> int:
+    """How many complexes of the interim area reported this pollutant (0 if none)."""
+    cell = ((area or {}).get("releases", {}).get(med) or {}).get(MEDIA[med][key][0])
+    return cell["n"] if cell else 0
+
+
+def remainders(p: dict, towns: dict, provs: dict, nation: dict) -> list[tuple[str, str, str, int]]:
+    """Complexes behind what a reader gets by subtraction: a province figure minus the published figures of its municipalities,
+    and the nation figure minus the published province figures. Each must be 0 or come from MIN_COMPLEXES complexes or more,
+    or the difference is the figure of 1 or 2 complexes. Returns (area, medium, key, complexes) for every one that is not."""
+    out = []
+    for pc, pa in provs.items():
+        for med, key, _ in _figures(pa):
+            pub = sum(_n(p["municipalities"].get(m), med, key) for m, t in towns.items() if m[:2] == pc and key in (t.get(med) or {}))
+            rest = _n(p["provinces"].get(pc), med, key) - pub
+            if 0 < rest < MIN_COMPLEXES:
+                out.append((pc, med, key, rest))
+    for med, key, _ in _figures(nation):
+        # the nearest published level under Spain: the province, or the municipalities of a province with no figure
+        pub = sum(_n(p["provinces"].get(pc), med, key) if key in (provs.get(pc, {}).get(med) or {})
+                  else sum(_n(p["municipalities"].get(m), med, key) for m, t in towns.items() if m[:2] == pc and key in (t.get(med) or {}))
+                  for pc in p["provinces"])
+        rest = _n(p["nation"], med, key) - pub
+        if 0 < rest < MIN_COMPLEXES:
+            out.append(("nation", med, key, rest))
+    return out
+
+
+def count_rests(towns: dict, provs: dict, nation: dict) -> list[tuple[str, int]]:
+    """Complexes of a province outside its published municipalities (and of Spain outside its published provinces): when 1 or 2,
+    the reporting count `r` minus the published ones says whether those 1 or 2 complexes reported, so that `r` must not be there."""
+    out = []
+    for pc, pa in provs.items():
+        rest = pa["c"] - sum(t["c"] for m, t in towns.items() if m[:2] == pc)
+        if 0 < rest < MIN_COMPLEXES and "r" in pa:
+            out.append((pc, rest))
+    rest = nation["c"] - sum(pa["c"] for pa in provs.values())
+    if 0 < rest < MIN_COMPLEXES and "r" in nation:
+        out.append(("nation", rest))
+    return out
+
+
+def _drop(area: dict, med: str, key: str) -> None:
+    area[med].pop(key)
+    if not area[med]:
+        area.pop(med)
+
+
+def suppress(p: dict, towns: dict, provs: dict, nation: dict) -> None:
+    """Complementary suppression, in place. A province figure minus its published municipalities from 1 or 2 complexes: the
+    municipal figure with the fewest tonnes (then the lowest code) goes out, until the rest is 0 or MIN_COMPLEXES complexes or more;
+    the province figure stays (the page shows it). The nation minus the provinces from 1 or 2 complexes: the nation figure goes
+    out (the page does not show it; dropping a province instead would leave nation minus provinces minus its municipalities)."""
+    while True:
+        prov = [r for r in remainders(p, towns, provs, nation) if r[0] != "nation"]
+        if not prov:
+            break
+        pc, med, key, _ = prov[0]
+        cands = sorted((t[med][key], m) for m, t in towns.items() if m[:2] == pc and key in (t.get(med) or {}))
+        _drop(towns[cands[0][1]], med, key)  # a rest of 1-2 means at least one published municipal figure
+    for _, med, key, _ in [r for r in remainders(p, towns, provs, nation) if r[0] == "nation"]:
+        _drop(nation, med, key)
+    for area, _ in count_rests(towns, provs, nation):
+        (nation if area == "nation" else provs[area]).pop("r")
+
+
 def build_doc(p: dict, known: set[str] | None = None) -> dict:
     nation_names = {n for med in p["nation"]["releases"].values() for n in med}
     missing = [n for keys in MEDIA.values() for n, _ in keys.values() if n not in nation_names]
@@ -70,6 +140,10 @@ def build_doc(p: dict, known: set[str] | None = None) -> dict:
         raise ValueError(f"emisiones: pollutants of the list missing from the national releases (renamed?): {missing}")
     towns = {c: _area(t) for c, t in sorted(p["municipalities"].items())
              if t["complexes"] >= MIN_COMPLEXES and (known is None or c in known)}
+    # a province with 1 or 2 complexes (Ceuta and Melilla have 2 each, in one municipality) would be their own figures again
+    provs = {c: _area(v) for c, v in sorted(p["provinces"].items()) if v["complexes"] >= MIN_COMPLEXES}
+    nation = _area(p["nation"])
+    suppress(p, towns, provs, nation)
     year = p["year"]
     when = p.get("complexes_date")
     attribution = ("Fuente: PRTR-España, Ministerio para la Transición Ecológica y el Reto Demográfico, emisiones de "
@@ -85,8 +159,8 @@ def build_doc(p: dict, known: set[str] | None = None) -> dict:
         "municipios": towns,
         "pocos": sorted(c for c, t in p["municipalities"].items()
                         if 0 < t["complexes"] < MIN_COMPLEXES and (known is None or c in known)),
-        "provincias": {c: _area(v) for c, v in sorted(p["provinces"].items())},
-        "nation": _area(p["nation"]),
+        "provincias": provs,
+        "nation": nation,
     }
 
 
@@ -128,6 +202,9 @@ def check(web_dir, today=None) -> list[tuple[str, str]]:
            for med, k, v in _figures(area) if k not in allowed or not isinstance(v, int) or v < 1 or v > area["c"] * 10**8]
     out.append(("FAIL", f"emisiones.json: bad figures {bad[:3]}") if bad else ("PASS", "emisiones.json: figures are whole tonnes of known pollutants"))
     out.append(("PASS" if len(provs) <= MAX_PROVINCES else "FAIL", f"emisiones.json: {len(provs)} provinces (at most {MAX_PROVINCES})"))
+    small = sorted(c for c, a in provs.items() if not isinstance(a.get("c"), int) or a["c"] < MIN_COMPLEXES)
+    out.append(("FAIL", f"emisiones.json: provinces with fewer than {MIN_COMPLEXES} complexes {small}") if small
+               else ("PASS", f"emisiones.json: every province has {MIN_COMPLEXES}+ complexes"))
     counties = Path(web_dir) / "counties.json"
     if counties.exists():
         known = {r[0] for r in json.loads(counties.read_text(encoding="utf-8")).get("rows", [])}
@@ -157,6 +234,9 @@ def check(web_dir, today=None) -> list[tuple[str, str]]:
                     low.append((label, med, k))
         out.append(("FAIL", f"emisiones.json: figures from fewer than {MIN_COMPLEXES} complexes {low[:3]}") if low
                    else ("PASS", f"emisiones.json: every figure comes from {MIN_COMPLEXES}+ complexes (checked against the interim)"))
+        rest = remainders(p, towns, provs, d.get("nation") or {}) + count_rests(towns, provs, d.get("nation") or {})
+        out.append(("FAIL", f"emisiones.json: a subtraction gives the figure of 1-2 complexes {rest[:3]}") if rest
+                   else ("PASS", f"emisiones.json: province minus municipalities and Spain minus provinces come from 0 or {MIN_COMPLEXES}+ complexes"))
     priv = privacy_violations(d)
     out.append(("FAIL", f"emisiones.json: possible personal data {priv[:3]}") if priv else ("PASS", "emisiones.json: privacy structure clean (codes and numbers only)"))
     return out

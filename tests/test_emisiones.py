@@ -6,6 +6,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from pipeline import check
 from pipeline.build import BUILDERS
@@ -103,6 +104,61 @@ class Doc(unittest.TestCase):
 
     def test_deterministic(self):
         self.assertEqual(json.dumps(E.build_doc(interim())), json.dumps(E.build_doc(interim())))
+
+
+def subtraction_interim():
+    """Province 28: 3 complexes with CO2 in 28001, 4 in 28002 and 2 more in municipalities with 1-2 complexes, so the province
+    minus both municipalities would be the CO2 of 2 complexes. Spain: one complex more than the published provinces."""
+    p = interim()
+    p["municipalities"]["28001"] = area(3, 3, air={CO2: (1_000_000.0, 3)})
+    p["municipalities"]["28002"] = area(4, 4, air={CO2: (5_000_000.0, 4)})
+    p["municipalities"]["28003"] = area(2, 2, air={CO2: (7_000_000.0, 2)})
+    p["provinces"]["28"] = area(9, 9, air={CO2: (13_000_000.0, 9)})
+    p["nation"]["releases"]["air"][CH4] = {"kg": 5e6, "n": 4}  # province 41 has 3 of them: Spain minus provinces = 1 complex
+    return p
+
+
+class Subtraction(unittest.TestCase):
+    def test_province_minus_municipalities_never_gives_one_or_two_complexes(self):
+        d = E.build_doc(subtraction_interim())
+        self.assertNotIn("air", d["municipios"]["28001"])  # the smallest municipal figure goes out: the rest is now 5 complexes
+        self.assertEqual(d["municipios"]["28002"]["air"], {"co2": 5000})
+        self.assertEqual(d["provincias"]["28"]["air"], {"co2": 13000})  # the province figure, the one on the page, stays
+        self.assertEqual(E.remainders(subtraction_interim(), d["municipios"], d["provincias"], d["nation"]), [])
+
+    def test_spain_minus_provinces_never_gives_one_or_two_complexes(self):
+        d = E.build_doc(subtraction_interim())
+        self.assertNotIn("ch4", d["nation"]["air"])  # the Spain figure goes out, not a province
+        self.assertEqual(d["provincias"]["41"]["air"]["ch4"], 905)
+        self.assertIn("co2", d["nation"]["air"])
+
+    def test_check_flags_a_subtraction(self):
+        p = subtraction_interim()
+        d = E.build_doc(p)
+        d["municipios"]["28001"]["air"] = {"co2": 1000}  # put back the figure that was taken out
+        with tempfile.TemporaryDirectory() as t, mock.patch.object(E, "load_interim", return_value=p):
+            (Path(t) / "emisiones.json").write_text(json.dumps(d), encoding="utf-8")
+            res = E.check(t)
+        self.assertTrue(any(s == "FAIL" and "subtraction" in m and "'28'" in m for s, m in res), res)
+
+
+class Counts(unittest.TestCase):
+    def test_province_with_two_complexes_is_not_in_the_file(self):
+        p = interim()
+        p["municipalities"]["51001"] = area(2, 1)
+        p["provinces"]["51"] = area(2, 1)  # one municipality, two complexes: the province would be its own count
+        d = E.build_doc(p)
+        self.assertNotIn("51", d["provincias"])
+        self.assertIn("51001", d["pocos"])
+
+    def test_reporting_count_of_one_or_two_complexes_is_left_out(self):
+        p = interim()
+        p["provinces"]["08"] = area(5, 4, air={CO2: (1_000_000.0, 3)})  # 08077 has 3: 2 more outside it
+        d = E.build_doc(p)
+        self.assertEqual(d["provincias"]["08"]["c"], 5)
+        self.assertNotIn("r", d["provincias"]["08"])  # 4 minus 3 would say whether those 2 reported
+        self.assertEqual(d["provincias"]["41"]["r"], 7)  # 41: 4 outside 41004, the count stays
+        self.assertEqual(E.count_rests(d["municipios"], d["provincias"], d["nation"]), [])
 
 
 class Check(unittest.TestCase):
