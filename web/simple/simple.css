@@ -146,7 +146,7 @@ a{color:var(--accent)}
 .el-tg{border:1px solid var(--line);background:var(--surface);border-radius:999px;min-height:36px;padding:0 14px;font-size:13px;cursor:pointer;color:var(--muted)}
 .el-tg:hover{border-color:var(--accent);color:var(--accent)}
 .pm-badge{display:inline-block;margin-left:2px;background:#b42318;color:#fff;border-radius:999px;padding:1px 8px;font:600 11px/1.5 var(--head)}.pm-sp{display:block;margin-top:6px}.pm-sp path{fill:none;stroke:var(--accent);stroke-width:1.5;stroke-linejoin:round}.pm-sp circle{fill:var(--accent)}.pm-sp.bad path{stroke:#b42318}.pm-sp.bad circle{fill:#b42318}.pm-sp line{stroke:var(--muted);stroke-width:1;stroke-dasharray:2 2;opacity:.7}
-.facts .m-extra{font-size:14px;color:var(--ink)}
+.facts .m-extra{font-size:14px;color:var(--ink)}.m-lk{display:block;width:fit-content;padding:4px 0;color:var(--accent);text-decoration:none}
 @media (max-width:640px){.el-r{grid-template-columns:minmax(0,110px) minmax(0,1fr) auto}}
 
 /* "Lo que ha cambiado" strip (cambios.js) */

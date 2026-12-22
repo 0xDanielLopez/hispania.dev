@@ -110,16 +110,18 @@ export function alqHTML(d, code) {
 
 // Industrial and livestock complexes of the PRTR-España register (MITECO): how many, how many reported, CO2 to air, and the province.
 // A municipality with 1 or 2 complexes has no figures of its own (they go with its province: many are farms of one person); every
-// figure of emisiones.json comes from 3 complexes or more (pipeline/build/emisiones.py)
+// figure of emisiones.json comes from 3 complexes or more (pipeline/build/emisiones.py). The link opens the page of the provinces at the province of the
+// municipality (Daniel's choice of 22-12-2026, variant B: on its own line, under the text)
 export function prtrHTML(d, code) {
   const o = d.municipios && d.municipios[code], few = !o && (d.pocos || []).includes(String(code));
   if (!o && !few) return '';
   const pv = d.provincias && d.provincias[String(code).slice(0, 2)];
   const prov = pv && isNum(pv.c) ? `${esc(NF0.format(pv.c))} complejos${pv.air && isNum(pv.air.co2) ? `, ${esc(NF0.format(pv.air.co2))} t de CO2` : ''}` : '';
+  const link = prov ? `<a class="m-lk" href="emisiones.html#m=${esc(code)}">Ver la provincia en los mapas de emisiones ›</a>` : '';
   const head = `🏭 Industria y granjas del registro de emisiones (PRTR) ${esc(d.year)}: `;
-  if (few) return `<p class="cap m-extra m-prtr">${head}1 o 2 complejos. Con menos de 3 no damos sus cifras${prov ? `: van en el total de la provincia (${prov})` : ''}</p>`; // no province block: Ceuta, Melilla
+  if (few) return `<p class="cap m-extra m-prtr">${head}1 o 2 complejos. Con menos de 3 no damos sus cifras${prov ? `: van en el total de la provincia (${prov})` : ''}${link}</p>`; // no province block: Ceuta, Melilla
   const co2 = o.air && isNum(o.air.co2) ? `, <b>${esc(NF0.format(o.air.co2))} t de CO2</b> al aire al año` : '';
-  return `<p class="cap m-extra m-prtr">${head}<b>${esc(NF0.format(o.c))} complejos</b> (${esc(NF0.format(o.r))} notificaron)${co2}${prov ? `. Provincia: ${prov}` : ''}</p>`;
+  return `<p class="cap m-extra m-prtr">${head}<b>${esc(NF0.format(o.c))} complejos</b> (${esc(NF0.format(o.r))} notificaron)${co2}${prov ? `. Provincia: ${prov}` : ''}${link}</p>`;
 }
 
 // y = the municipal election year to show ('2023' or '2019')

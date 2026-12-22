@@ -1403,18 +1403,22 @@ Index 2.8-3.7 s while they waited for the whole file). Deterministic, a projecti
 
 ### provincias.json (province outlines and PRTR air figures, for the page "Emisiones por provincia")
 
-Builder `pipeline/build/provincias.py` (`uv run python -m pipeline build provincias`; reads the `gisco_lau` interim, `projection.json`, `mapa_municipios.json` and
-`emisiones.json`). The only data file of the page: the outline of each province, a point for its label, and the figures of `emisiones.json`. About 100 kB, 34 kB compressed.
+Builder `pipeline/build/provincias.py` (`uv run python -m pipeline build provincias`; reads the `gisco_lau` interim, `projection.json`, `mapa_municipios.json`,
+`emisiones.json` and the `prtr` interim). The only data file of the page: the outline of each province, a point for its label, and the figures of `emisiones.json`. About 100 kB, 34 kB compressed.
 
 ```jsonc
 { "meta": {"attribution": "Fuente: PRTR-España, ...", "boundaries": "Límites provinciales: Eurostat GISCO, ... (uso no comercial); fuera de la licencia MIT de este proyecto.", "min_complexes": 3},
   "year": 2024, "w": 1000, "h": 919,
+  "farms": {"n": 4819, "c": 9430, "pigs": 4031, "birds": 755, "fish": 33},
   "provinces": [{"code": "01", "name": "Araba/Álava", "ccaa_name": "País Vasco", "population": 344637, "x": 474, "y": 99, "d": "M.. L.. Z M.. Z",
-                 "c": 97, "r": 68, "air": {"co2": 209957, "ch4": 1170, "nh3": 57, "nox": 2307}}] }
+                 "c": 97, "r": 68, "g": 4, "air": {"co2": 209957, "ch4": 1170, "nh3": 57, "nox": 2307}}] }
 ```
 
 - 52 provinces ordered by code. `name`, `ccaa_name`, `population`: `mapa_municipios.json` `provinces`. `c`, `r`, `air` (CO2, CH4, NH3, NOx only): copied from `emisiones.json`
-  `provincias`, absent where absent there (Cantabria has no `air`; Ceuta and Melilla are not in that file and have none of the three). Nothing is computed or added.
+  `provincias`, absent where absent there (Cantabria has no `air`; Ceuta and Melilla are not in that file and have none of the three). Nothing is computed or added to them.
+- `g`: farms among the `c` complexes (sector 7 of the register: intensive pig and poultry farming, aquaculture), from the `prtr` interim. 0 or 3 or more: with 1 or 2 farms, or 1 or 2
+  other complexes, it is absent (22-12-2026: Illes Balears, Asturias and Cantabria, one farm each). `farms`: Spain, farms `n` of `c` complexes and their kinds (`pigs` = codes 7.a.ii and
+  7.a.iii). Counts only: what farms release would need its own suppression against the municipal figures.
   `meta.attribution` and `min_complexes` are those of `emisiones.json`; `meta.boundaries` is the GISCO notice (non-commercial, outside the MIT licence).
 - `d`: SVG path in the frame of `shapes` of `mapa_municipios.json` (`w` x `h`, same affine, Canarias in its inset), integers, absolute moves, one sub-path per ring, biggest
   ring first. Outer rings run one way and holes the other, so the nonzero and even-odd fill rules give the same picture.
@@ -1425,7 +1429,7 @@ Builder `pipeline/build/provincias.py` (`uv run python -m pipeline build provinc
   it: communal land of no municipality, about 180 km2 in Burgos, whose outline is therefore 2 % bigger than the sum of its municipalities). Secondary rings under 2 units2 (about 2,5 km2) are dropped; the main ring always stays.
 - `x`, `y`: a point inside the biggest ring and outside its holes, the widest stretch of the row through its centroid (rows near it when that one is thin).
 - `check` (FAIL level): 52 provinces ordered by code; attribution, `min_complexes` and `year` as in `emisiones.json`; the GISCO notice; `w` x `h` as in `mapa_municipios.json`;
-  name, `ccaa_name` and population as there; `c`, `r` and `air` equal to `emisiones.json` (4 pollutants, absent where absent); every outline inside `w` x `h`, `x`, `y` inside
+  name, `ccaa_name` and population as there; `farms` adds up, no `g` (nor `c` - `g`, nor `farms.n` minus the `g`) of 1 or 2; `c`, `r` and `air` equal to `emisiones.json` (4 pollutants, absent where absent); every outline inside `w` x `h`, `x`, `y` inside
   the first ring and its area that of its municipal shapes within 4 % (Ceuta and Melilla apart); at most 130 kB. `tests/test_provincias.py`: the dissolve, the holes, the shared borders and the built file.
 
 ### gasto_inicio.json (first view of gasto-espana)
@@ -1704,7 +1708,7 @@ on their own, their figures only go into their province). The source stays out o
   // INE code -> complexes in the register, those that reported that year, complexes per sector 1-9, kg a year per medium and pollutant (as the register names it)
   // and n = complexes that reported that pollutant
   "provinces": {"28": {"complexes": 0, "reporting": 0, "sectors": {}, "releases": {}}},   // same shape, over ALL complexes of the province (also those with no municipality)
-  "nation": {"complexes": 9430, "reporting": 6643, "releases": {}},   // releases with n too
+  "nation": {"complexes": 9430, "reporting": 6643, "farms": {"birds": 755, "fish": 33, "pigs": 4031}, "releases": {}},   // farms: complexes of sector 7 by kind (prtr.FARMS); releases with n too
   "coverage": {"complexes": 9430, "with_municipality": 9395, "matched": 9395, "unmatched_complexes": 35},
   "unmatched": []                                                   // municipality names the join could not resolve (place names only)
 }

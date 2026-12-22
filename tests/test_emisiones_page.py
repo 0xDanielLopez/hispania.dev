@@ -78,6 +78,15 @@ class EmisionesPageTest(unittest.TestCase):
         self.assertNotIn("air", rows["39"])
         self.assertNotIn("solo declararon", JS)
 
+    def test_farms_block(self):
+        f = DATA["farms"]
+        self.assertGreater(f["n"], f["c"] / 2)  # the heading of the block says "Más de la mitad"
+        for t in ("En gris, con menos de 3 granjas", "más de 2.000 plazas para cerdos de cebo, 750 para cerdas o 40.000 para gallinas", "Real Decreto 508/2007", 'id="granjas"', "'menos de 3'"):
+            self.assertIn(t, JS)
+        self.assertIn('href="#granjas"', HTML)
+        self.assertIn(".em-tb .g{display:none}", CSS)  # no room for a sixth column on a phone: the count is in the card of the province
+        self.assertIn("de ellos granjas", JS)
+
     def test_keyboard_reaches_what_a_click_on_the_map_does(self):
         self.assertIn('<td><button type="button">', JS)  # every province, in the table
         self.assertIn("aria-pressed", JS)
@@ -98,6 +107,13 @@ class PurePartsTest(unittest.TestCase):
             self.assertLessEqual(max(sizes) - min(sizes), 1)
             self.assertEqual(got[k]["bin"][got[k]["order"][0]], 5)
             self.assertEqual(got[k]["bin"][got[k]["order"][-1]], 1)
+
+    def test_farm_model_over_the_real_file(self):
+        got = node(f"const D = {json.dumps(DATA['provinces'])}; const F = E.farmModel(D); process.stdout.write(JSON.stringify({{ order: F.order.map((p) => p.code), bin: F.bin, rank: F.rank }}));")
+        vals = {p["code"]: p["g"] for p in DATA["provinces"] if p.get("g")}
+        self.assertEqual([vals[c] for c in got["order"]], sorted(vals.values(), reverse=True))
+        self.assertEqual((got["order"][0], got["rank"][got["order"][0]], got["bin"][got["order"][0]], got["bin"][got["order"][-1]]), ("25", 1, 5, 1))
+        self.assertFalse({"07", "33", "39", "51", "52"} & set(got["bin"]))
 
     def test_formats(self):
         got = node("process.stdout.write(JSON.stringify([E.fmt(10308527), E.fmt(957123), E.fmt(29), E.fmtPc(10081.4), E.fmtPc(83.9), E.fmtPc(2.34), E.fmtPc(0.154), E.fmtPc(0.0001), E.pct(13.32), E.pct(0.01), E.pct(0)]));")

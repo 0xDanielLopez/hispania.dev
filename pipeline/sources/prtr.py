@@ -67,6 +67,9 @@ ALIASES = {
     ("46", "Puig"): "46204",  # el Puig de Santa Maria
 }
 SECTORS = {str(n) for n in range(1, 10)}  # sectors 1-9 of the register (Annex I of Regulation 166/2006)
+# Activity codes of sector 7 (intensive farming) -> kind; sows are pigs. Capacity from which a farm is in the register (Royal Decree 508/2007,
+# annex I): 40,000 places for poultry, 2,000 for production pigs over 30 kg, 750 for sows; 1,000 t a year for aquaculture.
+FARMS = {"7.a.i": "birds", "7.a.ii": "pigs", "7.a.iii": "pigs", "7.b": "fish"}
 MEDIA = {"aire": "air", "suelo": "soil"}  # any other receiving medium is a kind of water (river basins, sea, sewers)
 MIN_COMPLEXES = 8000  # 9,430 on 21-12-2026
 MIN_REPORTING = 5000  # 6,643 reported in 2024
@@ -86,6 +89,12 @@ def sector(code: str) -> str | None:
     """Sector 1-9 from the activity code of the register ("7.a.ii" -> "7"); None for an empty or template code."""
     head = (code or "").strip().split(".")[0]
     return head if head in SECTORS else None
+
+
+def farm(code: str) -> str | None:
+    """Kind of a sector 7 complex: "pigs", "birds", "fish", or "other" for a code this file does not know; None outside the sector."""
+    code = (code or "").strip().rstrip(".")
+    return FARMS.get(code, "other") if sector(code) == "7" else None
 
 
 def medium(text: str) -> str:
@@ -109,13 +118,13 @@ def _xml(zip_bytes: bytes):
 
 
 def parse_complexes(xml_bytes) -> dict:
-    """code -> {"municipality", "province_code", "sector"}."""
+    """code -> {"municipality", "province_code", "sector", "farm"}."""
     out = {}
     for r in _records(xml_bytes, "Complejo", COMPLEX_FIELDS):
         if not r["CodigoPRTR"]:
             continue
         out[r["CodigoPRTR"]] = {"municipality": r["Municipio"], "province_code": province(r["Provincia"]),
-                                "sector": sector(r["CodPRTRDEI"])}
+                                "sector": sector(r["CodPRTRDEI"]), "farm": farm(r["CodPRTRDEI"])}
     return out
 
 
@@ -184,12 +193,14 @@ def aggregate(complexes: dict, emissions: dict, municipalities: list[dict]) -> d
     code_of = {(r["name"], r["province_code"]): r["code"] or ALIASES.get((r["province_code"], r["name"])) for r in rows}
     towns: dict = {}
     provinces: dict = {}
-    nation = {"complexes": 0, "reporting": 0, "releases": {}}
+    nation = {"complexes": 0, "reporting": 0, "farms": {}, "releases": {}}
     unmatched_complexes = 0
     for cid in sorted(complexes):
         c = complexes[cid]
         rel = emissions.get(cid)
         nation["complexes"] += 1
+        if c["farm"]:
+            nation["farms"][c["farm"]] = nation["farms"].get(c["farm"], 0) + 1
         if rel:
             nation["reporting"] += 1
             _add(nation["releases"], rel)
@@ -202,6 +213,7 @@ def aggregate(complexes: dict, emissions: dict, municipalities: list[dict]) -> d
         _count(towns.setdefault(ine, _new_area()), c, rel)
     for area in (*towns.values(), *provinces.values()):
         _close(area)
+    nation["farms"] = dict(sorted(nation["farms"].items()))
     nation["releases"] = _rounded(nation["releases"])
     with_place = sum(1 for c in complexes.values() if c["municipality"])
     return {
@@ -240,7 +252,7 @@ class Prtr(Source):
         "titulares (muchas granjas son de personas físicas). Contaminante ausente = no notificado, nunca 0.",
         used_for=["Ficha del municipio (Servicios y cuentas): complejos del registro y CO2 emitido al aire, con el total de la "
                   "provincia (emisiones.json); un municipio con 1 o 2 complejos no da cifras propias",
-                  "Página Emisiones por provincia: CO2, metano, amoniaco y óxidos de nitrógeno emitidos al aire, por provincia (provincias.json)"],
+                  "Página Emisiones por provincia: CO2, metano, amoniaco y óxidos de nitrógeno emitidos al aire, y número de granjas, por provincia (provincias.json)"],
     )
 
     def _emission_files(self):

@@ -5,7 +5,7 @@
 import { shell } from '../shell/shell.js?v=1';
 const DATA_V = new URL(import.meta.url).searchParams.get('d') || new URL(import.meta.url).searchParams.get('v') || '';
 const dataURL = (p) => { const u = new URL(p, import.meta.url); if (DATA_V) u.searchParams.set('v', DATA_V); return u; };
-import { FACT_FILES, nuclearHTML, hospHTML, pmpHTML, dvHTML, cpHTML, ibiHTML, vehHTML, alqHTML, prtrHTML, muniElecHTML } from '../home/facts.js?v=8'; // the same builders as the front-page panel
+import { FACT_FILES, nuclearHTML, hospHTML, pmpHTML, dvHTML, cpHTML, ibiHTML, vehHTML, alqHTML, prtrHTML, muniElecHTML } from '../home/facts.js?v=9'; // the same builders as the front-page panel
 import { changesHTML, changesInner } from './cambios.js?v=3'; // the strip "Lo que ha cambiado" at the top of the card
 
 const NF0 = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0, useGrouping: 'always' });

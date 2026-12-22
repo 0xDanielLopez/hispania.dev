@@ -132,8 +132,8 @@ class Html(unittest.TestCase):
         js = (ROOT / "web" / "simple" / "simple.js").read_text(encoding="utf-8")
         self.assertRegex(js, r"h\(F\.conprel, cpHTML\) \+ h\(F\.ibi, ibiHTML\)")
         self.assertIn("IBI: Dirección General del Catastro, ejercicio", js)
-        self.assertIn("facts.js?v=8", js)
-        self.assertIn("facts.js?v=8", (ROOT / "web" / "home" / "home.js").read_text(encoding="utf-8"))
+        self.assertIn("facts.js?v=9", js)
+        self.assertIn("facts.js?v=9", (ROOT / "web" / "home" / "home.js").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

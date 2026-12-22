@@ -121,11 +121,13 @@ class Project(unittest.TestCase):
                           {"code": "51", "name": "Ceuta", "ccaa": "18", "ccaa_name": "Z", "population": 7}]}
     EMI = {"year": 2024, "meta": {"attribution": "Fuente: PRTR", "min_complexes": 3},
            "provincias": {"01": {"c": 9, "r": 8, "air": {"co2": 100, "ch4": 5, "co": 3, "sox": 2, "nox": 7}, "water": {"n": 1}},
-                          "39": {"c": 4, "r": 1, "water": {"n": 1}}}}
+                          "39": {"c": 4, "r": 1, "water": {"n": 1}}}, "nation": {"c": 15}}
+    PRTR = {"provinces": {"01": {"complexes": 9, "sectors": {"1": 5, "7": 4}}, "39": {"complexes": 4, "sectors": {"2": 3, "7": 1}}},
+            "nation": {"complexes": 15, "farms": {"pigs": 3, "birds": 2}}}
     OUT = {c: [([(0, 0), (10, 0), (10, 10), (0, 10)], False)] for c in ("01", "39", "51")}
 
     def test_figures_are_copied_and_absent_where_absent(self):
-        doc = P.project(self.OUT, self.EMI, self.MAPA)
+        doc = P.project(self.OUT, self.EMI, self.MAPA, self.PRTR)
         rows = {r["code"]: r for r in doc["provinces"]}
         self.assertEqual(rows["01"]["air"], {"co2": 100, "ch4": 5, "nox": 7})  # only the four pollutants, no nh3 invented
         self.assertEqual((rows["01"]["c"], rows["01"]["r"]), (9, 8))
@@ -134,9 +136,21 @@ class Project(unittest.TestCase):
         self.assertTrue({"c", "r", "air"}.isdisjoint(rows["51"]))
         self.assertEqual(rows["51"]["name"], "Ceuta")
 
+    def test_farm_counts_never_show_one_or_two_complexes(self):
+        doc = P.project(self.OUT, self.EMI, self.MAPA, self.PRTR)
+        rows = {r["code"]: r for r in doc["provinces"]}
+        self.assertEqual(rows["01"]["g"], 4)
+        self.assertNotIn("g", rows["39"])  # one farm
+        self.assertNotIn("g", rows["51"])  # not in emisiones.json
+        self.assertEqual(doc["farms"], {"n": 5, "c": 15, "pigs": 3, "birds": 2, "fish": 0})
+        self.assertEqual([P.farm_count({"complexes": c, "sectors": {"7": g} if g else {}}) for c, g in ((9, 0), (9, 2), (9, 3), (9, 7), (9, 9))], [0, None, 3, None, 9])
+        self.assertTrue(any(s == "FAIL" and "farms outside the counts: 1" in m for s, m in P.check_doc(doc, self.EMI, self.MAPA)))
+        with self.assertRaises(ValueError):
+            P.farm_totals({"complexes": 3, "farms": {"other": 3}})
+
     def test_check_passes_on_its_own_document_and_fails_when_a_figure_moves(self):
         mapa = copy.deepcopy(self.MAPA)
-        doc = P.project(self.OUT, self.EMI, mapa)
+        doc = P.project(self.OUT, self.EMI, mapa, {**self.PRTR, "nation": {"complexes": 15, "farms": {"pigs": 4}}})
         fails = [m for s, m in P.check_doc(doc, self.EMI, mapa) if s == "FAIL"]
         self.assertEqual(len(fails), 1, fails)  # only "52 provinces": this toy has 3
         doc["provinces"][0]["air"]["co2"] += 1
@@ -155,6 +169,8 @@ class BuiltFile(unittest.TestCase):
         self.assertEqual(len(rows), 52)
         self.assertNotIn("air", rows["39"])  # Cantabria
         self.assertTrue({"c", "r", "air"}.isdisjoint(rows["51"]) and {"c", "r", "air"}.isdisjoint(rows["52"]))
+        self.assertEqual(rows["22"]["g"], 710)  # Huesca, register of 21-12-2026
+        self.assertEqual([c for c, r in rows.items() if "c" in r and "g" not in r], ["07", "33", "39"])  # one farm each
         self.assertEqual(rows["01"]["d"].count("M"), 2)  # Araba/Álava with Treviño's hole
         self.assertTrue(all(re.match(r"^M-?\d", r["d"]) for r in rows.values()))
         self.assertLess(path.stat().st_size, 130_000)

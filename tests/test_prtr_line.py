@@ -8,6 +8,8 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+# variant B chosen on 22-12-2026: on its own line, no underline (a colour alone inside the sentence would fail link-in-text-block)
+LINK = '<a class="m-lk" href="emisiones.html#m=%s">Ver la provincia en los mapas de emisiones ›</a>'
 
 
 @unittest.skipUnless(shutil.which("node"), "node not installed")
@@ -30,21 +32,24 @@ class Line(unittest.TestCase):
         many, few, no_co2, none, alone = r["out"]
         self.assertEqual(many, '<p class="cap m-extra m-prtr">🏭 Industria y granjas del registro de emisiones (PRTR) 2024: '
                                '<b>19 complejos</b> (13 notificaron), <b>896.168 t de CO2</b> al aire al año. '
-                               'Provincia: 217 complejos, 1.350.397 t de CO2</p>')
+                               'Provincia: 217 complejos, 1.350.397 t de CO2' + LINK % "41004" + '</p>')
         self.assertEqual(few, '<p class="cap m-extra m-prtr">🏭 Industria y granjas del registro de emisiones (PRTR) 2024: 1 o 2 complejos. '
-                              'Con menos de 3 no damos sus cifras: van en el total de la provincia (217 complejos, 1.350.397 t de CO2)</p>')
+                              'Con menos de 3 no damos sus cifras: van en el total de la provincia (217 complejos, 1.350.397 t de CO2)' + LINK % "41011" + '</p>')
         self.assertNotIn("t de CO2", no_co2)  # no CO2 figure from 3 complexes: nothing invented
-        self.assertIn("<b>30 complejos</b> (20 notificaron). Provincia: 90 complejos</p>", no_co2)
+        self.assertIn("<b>30 complejos</b> (20 notificaron). Provincia: 90 complejos" + LINK % "28079" + "</p>", no_co2)
         self.assertEqual(none, "")  # no complex at all: no line
         self.assertEqual(alone, '<p class="cap m-extra m-prtr">🏭 Industria y granjas del registro de emisiones (PRTR) 2024: 1 o 2 complejos. '
-                                'Con menos de 3 no damos sus cifras</p>')  # Ceuta: no province block, no province named
+                                'Con menos de 3 no damos sus cifras</p>')  # Ceuta: no province block, no province named, no link
         self.assertEqual(r["files"], "emisiones")
+
+    def test_link_is_a_line_of_its_own(self):
+        self.assertIn(".m-lk{display:block;width:fit-content;", (ROOT / "web" / "simple" / "simple.css").read_text(encoding="utf-8"))
 
     def test_wiring(self):
         js = (ROOT / "web" / "simple" / "simple.js").read_text(encoding="utf-8")
         self.assertIn("h(F.alq, alqHTML) + h(F.prtr, prtrHTML)", js)
         self.assertIn("att('prtr', 'Emisiones. ')", js)
-        self.assertIn("prtrHTML, muniElecHTML } from '../home/facts.js?v=8'", js)
+        self.assertIn("prtrHTML, muniElecHTML } from '../home/facts.js?v=9'", js)
 
 
 if __name__ == "__main__":

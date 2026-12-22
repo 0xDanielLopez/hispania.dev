@@ -75,6 +75,9 @@ class Codes(unittest.TestCase):
         self.assertIsNone(P.sector("%%CodPRTRDEI%%"))
         self.assertIsNone(P.sector(""))
 
+    def test_kinds_of_farm(self):
+        self.assertEqual([P.farm(c) for c in ("7.a.i", "7.a.ii", "7.a.iii", "7.b", "7.c", "1.c", "", "%%CodPRTRDEI%%")], ["birds", "pigs", "pigs", "fish", "other", None, None, None])
+
     def test_media(self):
         self.assertEqual(P.medium("Aire"), "air")
         self.assertEqual(P.medium("Suelo"), "soil")

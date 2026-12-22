@@ -2,7 +2,10 @@
 
 * `provinces`: 52 provinces ordered by code. `name`, `ccaa_name` and `population` as in mapa_municipios.json; `c`, `r` and `air` (CO2, CH4,
   NH3 and NOx only) copied from emisiones.json `provincias`, and absent where they are absent there (Cantabria has no air; Ceuta and Melilla
-  are not in that file). Nothing is computed or added here.
+  are not in that file).
+* `g`: farms among those complexes (sector 7 of the register: pigs, poultry, aquaculture), from the `prtr` interim; 0 or 3 or more. With 1 or 2 it
+  is absent, and so is it when the rest of the complexes would be 1 or 2 (the subtraction would show them). `farms`: Spain, {n: farms, c: complexes,
+  pigs, birds, fish}. Counts only, never what farms release: that would need its own suppression against the municipal figures.
 * `d`: the outline of the province, an SVG path in the SAME frame as `shapes` of mapa_municipios.json (`w` x `h`, Canarias in its inset).
   Built from the full-resolution rings of the GISCO LAU interim: the edges used by two municipalities of the same province go out, the rest
   chain into rings, those are projected and only then simplified. A border shared with another province is cut into arcs at the points where
@@ -22,7 +25,7 @@ from ..core.geo import MapProjection
 from ..core.store import WEB_DATA, load_interim, write_web
 from .simple import ring_area, simplify
 
-REQUIRES = ["gisco_lau", "projection.json", "mapa_municipios.json", "emisiones.json"]
+REQUIRES = ["gisco_lau", "prtr", "projection.json", "mapa_municipios.json", "emisiones.json"]
 PRODUCES = ["provincias.json"]
 
 AIR_KEYS = ("co2", "ch4", "nh3", "nox")
@@ -35,6 +38,7 @@ AREA_TOLERANCE = 0.04  # outline against its municipal shapes in mapa_municipios
 TINY = {"51", "52"}  # Ceuta and Melilla, 10 map units squared: whole-number coordinates move their area by 20 %
 MAX_BYTES = 130_000
 MIN_COMPLEXES = 3
+FARM_KINDS = ("pigs", "birds", "fish")
 N_PROVINCES = 52
 NOTICE = ("Límites provinciales: Eurostat GISCO, LAU 2024 1:1 millón, © EuroGeographics (uso no comercial); "
           "fuera de la licencia MIT de este proyecto.")
@@ -266,8 +270,22 @@ def label_point(rings: list[tuple[list, bool]]) -> tuple[int, int]:
 
 # ---------------------------------------------------------------- the file
 
-def project(outl: dict, emisiones: dict, mapa: dict) -> dict:
-    """The document from the outlines (`outlines()` result), emisiones.json and mapa_municipios.json."""
+def farm_count(area: dict) -> int | None:
+    """Farms of one area of the prtr interim; None when they, or the rest of its complexes, are 1 or 2."""
+    n, rest = area["sectors"].get("7", 0), area["complexes"] - area["sectors"].get("7", 0)
+    return None if 0 < n < MIN_COMPLEXES or 0 < rest < MIN_COMPLEXES else n
+
+
+def farm_totals(nation: dict) -> dict:
+    kinds = nation["farms"]
+    unknown = set(kinds) - set(FARM_KINDS)
+    if unknown:
+        raise ValueError(f"provincias.json: farm activity codes the page has no name for ({sorted(unknown)}): see FARMS in sources/prtr.py")
+    return {"n": sum(kinds.values()), "c": nation["complexes"], **{k: kinds.get(k, 0) for k in FARM_KINDS}}
+
+
+def project(outl: dict, emisiones: dict, mapa: dict, prtr: dict) -> dict:
+    """The document from the outlines (`outlines()` result), emisiones.json, mapa_municipios.json and the prtr interim."""
     prov = {p["code"]: p for p in mapa["provinces"]}
     emi = emisiones["provincias"]
     rows = []
@@ -284,10 +302,13 @@ def project(outl: dict, emisiones: dict, mapa: dict) -> dict:
             air = {k: e["air"][k] for k in AIR_KEYS if k in (e.get("air") or {})}
             if air:
                 row["air"] = air
+            g = farm_count(prtr["provinces"][code])
+            if g is not None:
+                row["g"] = g
         rows.append(row)
     return {"meta": {"attribution": emisiones["meta"]["attribution"], "boundaries": NOTICE,
                      "min_complexes": emisiones["meta"]["min_complexes"]},
-            "year": emisiones["year"], "w": mapa["shapes"]["w"], "h": mapa["shapes"]["h"], "provinces": rows}
+            "year": emisiones["year"], "w": mapa["shapes"]["w"], "h": mapa["shapes"]["h"], "farms": farm_totals(prtr["nation"]), "provinces": rows}
 
 
 def build() -> None:
@@ -305,7 +326,7 @@ def build() -> None:
     for g in load_interim("gisco_lau")["municipalities"]:
         by_prov[g["province"]].append([[tuple(p) for p in r] for r in g["rings"]])
     outl = outlines(by_prov, to_map)
-    doc = project(outl, emisiones, mapa)
+    doc = project(outl, emisiones, mapa, load_interim("prtr"))
     size = len(json.dumps(doc, separators=(",", ":")).encode())
     if size > MAX_BYTES:
         raise RuntimeError(f"provincias.json is {size / 1e3:.0f} kB, over the {MAX_BYTES / 1e3:.0f} kB limit")
@@ -373,6 +394,12 @@ def check_doc(doc: dict, emisiones: dict, mapa: dict, size: int | None = None) -
         if have != want:
             bad.append(r.get("code"))
     add(not bad, f"provincias.json: c, r and air equal emisiones.json (4 pollutants, absent where absent) (differ: {bad[:3]})")
+    farms = doc.get("farms") or {}
+    add(farms.get("n", 0) > 0 and farms["n"] == sum(farms.get(k, 0) for k in FARM_KINDS) and farms.get("c") == emisiones["nation"]["c"] and farms["n"] <= farms["c"],
+        f"provincias.json: {farms.get('n')} farms of {farms.get('c')} complexes, the sum of their kinds")
+    bad = [r["code"] for r in rows if "g" in r and not ("c" in r and all(n == 0 or n >= MIN_COMPLEXES for n in (r["g"], r["c"] - r["g"])))]
+    left = farms.get("n", 0) - sum(r.get("g", 0) for r in rows)
+    add(not bad and (left == 0 or left >= MIN_COMPLEXES), f"provincias.json: no farm count shows 1 or 2 complexes, nor a subtraction (bad: {bad[:3]}; farms outside the counts: {left})")
     w, h = doc.get("w") or 0, doc.get("h") or 0
     bad = []
     for r in rows:
