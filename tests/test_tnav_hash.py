@@ -1,10 +1,10 @@
-"""The .tnav anchors of sueldos/personajes/terrorismo must not rewrite location.hash (it holds #m=<code>)."""
+"""The .tnav anchors of sueldos/personajes/terrorismo/emisiones must not rewrite location.hash (it holds #m=<code>)."""
 import re
 import unittest
 from pathlib import Path
 
 WEB = Path(__file__).resolve().parent.parent / "web"
-PAGES = ("sueldos", "personajes", "terrorismo")
+PAGES = ("sueldos", "personajes", "terrorismo", "emisiones")
 
 
 class TnavKeepsHashTest(unittest.TestCase):

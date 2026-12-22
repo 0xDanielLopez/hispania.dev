@@ -239,7 +239,8 @@ class Prtr(Source):
         "en un año, por encima de los umbrales de notificación, sumados por municipio y provincia. Sin nombres de complejos ni de "
         "titulares (muchas granjas son de personas físicas). Contaminante ausente = no notificado, nunca 0.",
         used_for=["Ficha del municipio (Servicios y cuentas): complejos del registro y CO2 emitido al aire, con el total de la "
-                  "provincia (emisiones.json); un municipio con 1 o 2 complejos no da cifras propias"],
+                  "provincia (emisiones.json); un municipio con 1 o 2 complejos no da cifras propias",
+                  "Página Emisiones por provincia: CO2, metano, amoniaco y óxidos de nitrógeno emitidos al aire, por provincia (provincias.json)"],
     )
 
     def _emission_files(self):

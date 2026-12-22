@@ -1,6 +1,6 @@
-"""The head of seven pages is in their HTML (first paint without waiting for the script) and must stay what the script writes.
+"""The head of eight pages is in their HTML (first paint without waiting for the script) and must stay what the script writes.
 
-Each of comparar, sueldos, terrorismo, servicios, personajes, gasto-espana and tarjeta carries in main#app, from the
+Each of comparar, sueldos, terrorismo, servicios, personajes, gasto-espana, tarjeta and emisiones carries in main#app, from the
 first paint, the markup that skeleton() of its script writes before the data arrives. The script skips skeleton() when that
 markup is already there, so nothing is destroyed and rebuilt; page() writes the full page as before. This test runs
 skeleton() of each script in node (the module with its imports stubbed, no data) and compares what it writes with the HTML,
@@ -18,7 +18,7 @@ import unittest
 from pathlib import Path
 
 WEB = Path(__file__).resolve().parent.parent / "web"
-PAGES = ["comparar", "sueldos", "terrorismo", "servicios", "personajes", "gasto-espana", "tarjeta"]
+PAGES = ["comparar", "sueldos", "terrorismo", "servicios", "personajes", "gasto-espana", "tarjeta", "emisiones"]
 INTRO = re.compile(r"<!-- seo:intro:start -->.*?<!-- seo:intro:end -->", re.S)
 MAIN = re.compile(r'<main id="app">(.*?)</main>', re.S)
 

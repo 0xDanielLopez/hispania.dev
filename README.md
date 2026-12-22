@@ -29,6 +29,8 @@ El sitio tiene dieciséis páginas sobre los mismos datos (más la de la ciudad 
 - **Servicios** (`web/servicios.html`, `web/servicios/`): los 848 hospitales y las centrales nucleares con sus zonas de 10 y 30 km, ficha del
   municipio o de la central (`#m=<ine>`, `#n=<id>`) y tabla por comunidad. Las capas `#ly=hospitals,nuclear` siguen en el mapa.
 - **Gasto de los ayuntamientos** (`web/gasto-espana.html`, `web/gasto-espana/`): mapa de los municipios coloreado por el peso de una política de gasto (Hacienda, CONPREL, 2024; `data/gasto_municipios.json`), con el reparto de cada 100 euros del municipio elegido (`#m=<ine>&p=<política>`).
+- **Emisiones por provincia** (`web/emisiones.html`, `web/emisiones/`): lo que echan al aire las grandes industrias y granjas de cada provincia (registro PRTR-España, 2024), con cuatro mapas a la vez (CO2, metano, amoniaco y óxidos de nitrógeno),
+  el resumen de la provincia elegida (`#p=<provincia>`, o `#m=<ine>` para la provincia de un municipio) y una tabla que se ordena por cualquier columna. Solo `data/provincias.json`; cada cifra suma 3 o más complejos.
 - **Gasto del Ayuntamiento de Sevilla** (`web/gasto.html`, `web/gasto/`): en qué gasta el Ayuntamiento y sus organismos (Hacienda, CONPREL), cada 100 euros por política de gasto con sus
   grupos y capítulos, el cuadre con la liquidación oficial y dos grandes proyectos con su fuente. Solo `data/gasto.json`. Enlazada desde `ciudad.html`.
 - **Comparar** (`web/comparar.html`, `web/comparar/`): dos municipios lado a lado, indicador a indicador, con barras y

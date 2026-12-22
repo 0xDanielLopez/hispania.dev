@@ -1,0 +1,69 @@
+/* Emisiones por provincia: only what this page adds to ciudad/ciudad.css and informe/informe.css. One hue per pollutant, five steps from less to more (--q1..--q5), chosen apart for each theme. */
+:root{--em-nd:#d6d2c8;--em-edge:#fff;
+--co1:#fbeed6;--co2:#f1cf94;--co3:#dfa349;--co4:#b57412;--co5:#6f4304;--co:#b57412;
+--ch1:#e1f2ee;--ch2:#aedacf;--ch3:#5fb0a3;--ch4:#26817a;--ch5:#0b4f49;--ch:#0f766e;
+--nh1:#fae6ee;--nh2:#eeb5cb;--nh3:#d97aa0;--nh4:#b0457a;--nh5:#6d1f49;--nh:#b0457a;
+--no1:#e4eefa;--no2:#b2cff0;--no3:#6fa3dd;--no4:#2f6db0;--no5:#153f70;--no:#2f6db0}
+html[data-theme="dark"]{--em-nd:#3a3f44;--em-edge:#101214;
+--co1:#33260f;--co2:#5f431a;--co3:#96691f;--co4:#cf9530;--co5:#f8d48c;--co:#cf9530;
+--ch1:#143430;--ch2:#1f5f57;--ch3:#2b8a7d;--ch4:#45b3a2;--ch5:#9be8da;--ch:#2cc4b0;
+--nh1:#3a1a2a;--nh2:#6a2b4a;--nh3:#a2436f;--nh4:#d8709f;--nh5:#f7bdd6;--nh:#d8709f;
+--no1:#152a42;--no2:#224a77;--no3:#3470b3;--no4:#5f9fe6;--no5:#b8d8fb;--no:#5f9fe6}
+.r-co2{--q1:var(--co1);--q2:var(--co2);--q3:var(--co3);--q4:var(--co4);--q5:var(--co5);--q:var(--co)}
+.r-ch4{--q1:var(--ch1);--q2:var(--ch2);--q3:var(--ch3);--q4:var(--ch4);--q5:var(--ch5);--q:var(--ch)}
+.r-nh3{--q1:var(--nh1);--q2:var(--nh2);--q3:var(--nh3);--q4:var(--nh4);--q5:var(--nh5);--q:var(--nh)}
+.r-nox{--q1:var(--no1);--q2:var(--no2);--q3:var(--no3);--q4:var(--no4);--q5:var(--no5);--q:var(--no)}
+.b1{background:var(--q1)}.b2{background:var(--q2)}.b3{background:var(--q3)}.b4{background:var(--q4)}.b5{background:var(--q5)}
+a{text-decoration:none}a:hover,a:focus-visible{text-decoration:none}
+body{overflow-x:hidden}
+.band{padding:14px 0 16px}.band h1{margin-bottom:4px}.band .lede{display:block;margin-bottom:0}
+sub{font-size:.72em;line-height:0}
+.em{padding-top:20px;padding-bottom:28px}
+.em-four{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.em-card{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px 14px 12px;display:grid;grid-template-rows:auto auto auto 1fr;gap:4px;min-width:0}
+.em-card h2{font:700 19px/1.2 var(--head);display:flex;align-items:center;gap:8px}.em-card h2 i{width:12px;height:12px;border-radius:4px;background:var(--q);flex:none}
+/* The four cards share their rows, so the maps start at the same height whatever the length of the text above. */
+@supports (grid-template-rows:subgrid){.em-card{grid-row:span 4;grid-template-rows:subgrid}}
+.em-from{font-size:12.5px;color:var(--muted);line-height:1.4;min-height:35px}
+.em-map{display:block;width:100%;height:auto}
+.em-map path{stroke:var(--em-edge);stroke-width:1;stroke-linejoin:round;vector-effect:non-scaling-stroke;cursor:pointer}
+.em-map .q0{fill:var(--em-nd)}.em-map .q1{fill:var(--q1)}.em-map .q2{fill:var(--q2)}.em-map .q3{fill:var(--q3)}.em-map .q4{fill:var(--q4)}.em-map .q5{fill:var(--q5)}
+.em-map .hl,.em-map .hs{fill:none;stroke:var(--ink);pointer-events:none}.em-map .hl{stroke-width:1.5}.em-map .hs{stroke-width:2.6}
+.em-ramp{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);margin:2px 0 8px}.em-ramp span{display:flex;flex:1;gap:2px}.em-ramp i{flex:1;height:8px;border-radius:2px}
+.em-card ol{list-style:none;margin:0;padding:0;align-self:end}
+.em-card ol button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;width:100%;padding:6px;border:0;border-radius:8px;background:none;color:inherit;font-size:13.5px;text-align:left;cursor:pointer}
+.em-card ol button:hover,.em-card ol button[aria-pressed="true"]{background:var(--surface-2)}
+.em-card ol b{font-weight:600;font-variant-numeric:tabular-nums}
+.em-card ol .track{grid-column:1/-1;height:6px;display:block}.em-card .track i{background:var(--q)}
+.em-card .tip{max-width:240px;white-space:normal}
+.em-sel:focus:not(:focus-visible){outline:none}
+.em-sel{background:var(--surface);border:1px solid var(--ink);border-radius:16px;margin-top:16px;padding:16px 14px}
+.em-hd{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;margin-bottom:12px}.em-hd h2{font-size:24px}.em-hd span{font-size:13px;color:var(--muted)}
+.em-g{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.em-g div{border-left:4px solid var(--q);padding-left:12px;min-width:0}
+.em-g b{display:block;font:700 24px/1.15 var(--head);letter-spacing:-.01em}.em-g span{display:block;font-size:13px;color:var(--muted)}
+.em-no{font-size:14px}
+.em-notes{list-style:none;margin:14px 0 0;padding:0;max-width:900px}.em-notes li{position:relative;padding:5px 0 5px 16px;font-size:13px;color:var(--muted);line-height:1.45}
+.em-notes li::before{content:"";position:absolute;left:2px;top:12px;width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.em-tb{background:var(--surface);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.em-tb table{width:100%;border-collapse:separate;border-spacing:0;font-size:14px}
+.em-tb th{font-weight:500;text-align:right;padding:0;background:var(--bg);border-bottom:1px solid var(--line)}.em-tb th:first-child{text-align:left}
+.em-tb th button{font:inherit;font-size:13px;color:var(--muted);background:none;border:0;cursor:pointer;min-height:44px;padding:0 14px;width:100%;text-align:inherit}
+.em-tb th button:hover{color:var(--ink)}
+.em-tb th[aria-sort] button{color:var(--ink);font-weight:600}.em-tb th[aria-sort] button::after{content:" ↓"}
+.em-tb td{height:40px;padding:0 14px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
+.em-tb tr:last-child td{border-bottom:0}
+.em-tb td:first-child{text-align:left}.em-tb td button{font:600 14px/1.3 var(--text);color:inherit;background:none;border:0;padding:6px 0;text-align:left;cursor:pointer}
+.em-tb td i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-left:10px;vertical-align:-1px}
+.em-tb tbody tr{cursor:pointer}.em-tb tbody tr:hover,.em-tb tbody tr.on{background:var(--accent-soft)}
+.foot a{overflow-wrap:anywhere;color:var(--accent)}
+@media (max-width:1399px){.em-g b{font-size:21px}}
+@media (max-width:1240px){.em-four,.em-g{grid-template-columns:1fr 1fr}}
+@media (max-width:760px){
+.wrap{padding-left:14px;padding-right:14px}h1{font-size:27px}
+.em{padding-top:14px}.em-four{grid-template-columns:minmax(0,1fr);gap:12px}.em-from{min-height:0}
+.em-g{gap:12px}.em-g b{font-size:20px}
+.em-tb table{font-size:12.5px;table-layout:fixed}.em-tb th:first-child{width:27%}.em-tb td,.em-tb th button{padding:0 5px}.em-tb td i{display:none}.em-tb th button{font-size:12px;line-height:1.2;overflow-wrap:anywhere}.em-tb td button{font-size:12.5px}
+}
+/* Height held only while main#app holds the skeleton from the HTML (p.loading), so what comes after it starts below the first screen and does not move when the data arrives. */
+html.sh-js #app:has(p.loading){min-height:100vh}

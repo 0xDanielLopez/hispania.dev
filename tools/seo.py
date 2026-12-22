@@ -37,13 +37,13 @@ SUFFIX = " | hispania.dev"
 MARK = "<!-- seo:%s:%s -->"
 # Pages whose <main> had no text but "Cargando…" (18-12-2026); the others already carry static text.
 INTRO = [
-    "comparar.html", "flota.html", "gasto-espana.html", "gasto.html", "municipio.html", "personajes.html",
+    "comparar.html", "emisiones.html", "flota.html", "gasto-espana.html", "gasto.html", "municipio.html", "personajes.html",
     "servicios.html", "sueldos.html", "tarjeta.html", "terrorismo.html", "vista3d.html",
 ]
 NOJS = "Esta página necesita JavaScript para mostrar los datos."
 OWN_NOSCRIPT = {"flota.html"}  # already says it in its own <noscript> (tests/test_flota_page.py), so no second line
 # Pages whose HTML already holds the head of the page (h1, lede, KPI labels) before the script runs: no h1 in their intro
-SKELETON = {"comparar.html", "gasto-espana.html", "personajes.html", "servicios.html", "sueldos.html", "tarjeta.html", "terrorismo.html"}
+SKELETON = {"comparar.html", "emisiones.html", "gasto-espana.html", "personajes.html", "servicios.html", "sueldos.html", "tarjeta.html", "terrorismo.html"}
 SKELETON_CSS = "<style>html.sh-js .seo-intro{display:none}html:not(.sh-js) .seo-intro~*,html:not(.sh-js) #app .kpis{display:none}</style>"
 INTRO_CSS = "<style>html.sh-js .seo-intro{display:none}html:not(.sh-js) .seo-intro~.loading{display:none}</style>"
 

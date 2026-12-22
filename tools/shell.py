@@ -35,6 +35,7 @@ DEST = {
     "cmp": ("Comparar municipios", "arrow-left-right", "comparar.html", "comparar.html#m={m}"),
     "muni": ("Ficha de municipio", "id-card", "municipio.html", "municipio.html#m={m}"),
     "card": ("Tarjeta para compartir", "share-2", "tarjeta.html", "tarjeta.html#m={m}"),
+    "emis": ("Emisiones por provincia", "wind", "emisiones.html", "emisiones.html#m={m}"),
     "gasto-es": ("Gasto municipal", "landmark", "gasto-espana.html", "gasto-espana.html#m={m}"),
     "gasto": ("Gasto de Sevilla", "landmark", "gasto.html", None),
     "sueldos": ("Sueldos públicos", "wallet", "sueldos.html", "sueldos.html#m={m}"),
@@ -57,7 +58,7 @@ DEST = {
 }
 # The navigation, in the order and groups of mapa.html.
 NAV = [
-    ("Explorar", ["map", "sat", "cmp", "muni", "card"]),
+    ("Explorar", ["map", "sat", "cmp", "muni", "card", "emis"]),
     ("Dinero público", ["gasto-es", "gasto", "sueldos", "transp", "flota"]),
     ("Servicios y movilidad", ["serv", "live", "tv"]),
     ("Historia y memoria", ["hist", "elec", "terr", "pers"]),
@@ -74,6 +75,7 @@ PAGES = {
     "comparar.html": {"active": "cmp", "also": ["muni", "card", "map"]},
     "tarjeta.html": {"active": "card", "also": ["muni", "cmp", "map"]},
     "gasto-espana.html": {"active": "gasto-es", "also": ["gasto", "sueldos", "transp", "muni"]},
+    "emisiones.html": {"active": "emis", "also": ["muni", "map", "cmp"]},
     "gasto.html": {"active": "gasto", "also": ["gasto-es", "city", "muni-sev"]},
     "sueldos.html": {"active": "sueldos", "also": ["gasto-es", "transp", "muni"]},
     "servicios.html": {"active": "serv", "also": ["live", "map-ly", "muni"]},
