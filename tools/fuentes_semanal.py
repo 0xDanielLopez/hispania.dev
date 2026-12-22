@@ -18,7 +18,8 @@ refrescar:
    source and did not run `datos_r2.py subir`) or a builder does not repeat itself: nothing is downloaded, the run fails.
 2. Each due source is fetched (plain fetch for "descubre", --force for "forzar"). A source counts as changed when a
    raw file's sha256 changed or a file appeared; otherwise its manifest.json is put back as it was, so a re-download
-   of the same bytes does not move the "retrieved" dates that sources.json cites.
+   of the same bytes does not move the "retrieved" dates that sources.json cites. A source whose fetch failed gets one
+   more try after all the others, RETRY_AFTER seconds after it failed (not one that ran out of FETCH_TIMEOUT).
 3. The changed sources are processed one by one. One whose new interim holds the same figures as before goes back to
    its old manifest and interim (bytes that differ with nothing new do not publish anything). Then `pipeline build`
    rebuilds only what depends on the rest (the force build of step 1 left every output newer than its inputs) and
@@ -56,6 +57,7 @@ SITE = "https://hispania.dev/"
 PUBLISHED = ("web/data/", "data/reference/")
 FETCH_TIMEOUT = 90 * 60  # seconds per source: 2.6 GB of INE tables at ~1 MB/s from a GitHub runner take ~48 min
 PROCESS_TIMEOUT = 60 * 60
+RETRY_AFTER = 10 * 60  # seconds from a failed fetch to its second try: on 22-12-2026 the DGT answered 403 to everybody for a few minutes
 MAX_SHRINK = 0.30
 SMALL = 2_000  # bytes: a file this small may shrink freely
 
@@ -243,7 +245,7 @@ def same_data(old: dict, new: dict) -> bool:
 
 
 def refrescar(sources: list[str]) -> dict:
-    report = {"due": sources, "changed": {}, "unchanged": [], "recovered": [], "failed": {}, "finished": False,
+    report = {"due": sources, "changed": {}, "unchanged": [], "recovered": [], "failed": {}, "retried": [], "finished": False,
               "errors": []}
 
     def save():
@@ -274,32 +276,47 @@ def refrescar(sources: list[str]) -> dict:
             report["changed"][sid] = ["(the bucket copy is ahead of git)"]
     # 2. fetch
     saved: dict[str, bytes | None] = {}  # manifest as it was, until the source is processed
-    for sid in sources:
-        mode, _ = POLICY[sid]
-        path = _manifest(sid)
-        saved[sid] = path.read_bytes() if path.exists() else None
-        before = _read(path)
-        if mode == "forzar" and sid in HEAD_CHECK and server_unchanged(before):
-            report["unchanged"].append(sid)
-            saved.pop(sid)
-            save()
-            continue
-        args = ["fetch", sid] + (["--force"] if mode == "forzar" else [])
+    before: dict[str, dict] = {}  # the same, parsed
+
+    def fetch(sid: str, last: bool) -> bool:
+        """False: it failed and may be tried again (nothing is put back yet: a file that did arrive counts as new in the next try)."""
+        path, args = _manifest(sid), ["fetch", sid] + (["--force"] if POLICY[sid][0] == "forzar" else [])
         try:
             ok = _pipeline(*args, timeout=FETCH_TIMEOUT).returncode == 0
         except subprocess.TimeoutExpired:
-            ok = False
-        new = changed_files(before, _read(path)) if ok else []
+            ok, last = False, True
+        if not ok and not last:
+            return False
+        new = changed_files(before[sid], _read(path)) if ok else []
         if not ok:
             report["failed"][sid] = "fetch"
         elif new:
             report["changed"].setdefault(sid, []).extend(new)
             save()
-            continue
+            return True
         else:
             report["unchanged"].append(sid)
         _restore(path, saved.pop(sid))  # same bytes, or a failed fetch: the manifest stays as it was
         save()
+        return True
+
+    again: dict[str, float] = {}  # source -> when its first try failed
+    for sid in sources:
+        path = _manifest(sid)
+        before[sid] = _read(path)
+        if POLICY[sid][0] == "forzar" and sid in HEAD_CHECK and server_unchanged(before[sid]):
+            report["unchanged"].append(sid)
+            save()
+            continue
+        saved[sid] = path.read_bytes() if path.exists() else None
+        if not fetch(sid, last=False):
+            again[sid] = time.monotonic()
+    for sid, failed_at in again.items():
+        wait = max(0.0, failed_at + RETRY_AFTER - time.monotonic())
+        print(f"{sid}: fetch failed, second try in {wait:.0f} s", flush=True)
+        time.sleep(wait)
+        report["retried"].append(sid)
+        fetch(sid, last=True)
     # 3. process what changed; a source whose figures did not change is put back as it was
     for sid in [s for s in report["changed"] if s in saved]:
         interim = ROOT / "data" / "interim" / f"{sid}.json"
@@ -443,7 +460,11 @@ def fallos() -> int:
     report = _read(REPORT)
     failed = report.get("failed", {})
     for sid, step in failed.items():
-        print(f"::error::{sid}: {step} failed; the published data of this source is the previous one")
+        twice = " twice" if step == "fetch" and sid in report.get("retried", []) else ""
+        print(f"::error::{sid}: {step} failed{twice}; the published data of this source is the previous one")
+    for sid in report.get("retried", []):
+        if sid not in failed:
+            print(f"::notice::{sid}: the first fetch failed, the second one worked")
     return 1 if failed or not report.get("finished") else 0
 
 

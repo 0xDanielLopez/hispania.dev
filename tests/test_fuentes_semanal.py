@@ -145,6 +145,70 @@ class Recovery(unittest.TestCase):
         self.assertFalse(semanal.same_data({}, {"data": None}))
 
 
+class SecondTry(unittest.TestCase):
+    """refrescar with a fake pipeline: `answers` = what each fetch of a source does, in order (bytes it leaves, "403" or "timeout")."""
+
+    def run_it(self, answers):
+        calls, sleeps, clock = [], [], [0.0]
+        with tempfile.TemporaryDirectory() as td:
+            raw = Path(td) / "raw"
+            for sid in answers:
+                (raw / sid).mkdir(parents=True)
+                (raw / sid / "manifest.json").write_text(json.dumps({"a.bin": {"sha256": "old"}}))
+
+            def pipeline(*args, timeout=None):
+                calls.append(args)
+                code = 0
+                if args[0] == "fetch":
+                    left = answers[args[1]].pop(0)
+                    if left == "timeout":
+                        raise semanal.subprocess.TimeoutExpired("x", timeout)
+                    m = raw / args[1] / "manifest.json"
+                    if left.startswith("half "):  # one of its files arrived before the error
+                        m.write_text(json.dumps({**json.loads(m.read_text()), "b.bin": {"sha256": left[5:]}}))
+                        left = "403"
+                    if left == "403":
+                        code = 1
+                    else:
+                        m.write_text(json.dumps({**json.loads(m.read_text()), "a.bin": {"sha256": left}}))
+                return mock.Mock(returncode=code)
+
+            def sleep(s):
+                sleeps.append(s)
+                clock[0] += s
+
+            with mock.patch.multiple(semanal, _pipeline=pipeline, published_changes=lambda: [], REPORT=Path(td) / "r" / "report.json", ROOT=Path(td),
+                                     _manifest=lambda sid: raw / sid / "manifest.json", HEAD_CHECK=frozenset()), \
+                    mock.patch.object(semanal.time, "sleep", sleep), mock.patch.object(semanal.time, "monotonic", lambda: clock[0]), mock.patch("builtins.print") as out:
+                report = semanal.refrescar(list(answers))
+                code = semanal.fallos()
+            left = {sid: json.loads((raw / sid / "manifest.json").read_text()) for sid in answers}
+        return report, code, [c[1] for c in calls if c[0] == "fetch"], sleeps, left, [str(c.args[0]) for c in out.call_args_list if c.args]
+
+    def test_a_short_outage_no_longer_fails_the_run(self):
+        report, code, fetched, sleeps, left, said = self.run_it({"dgt_radares": ["403", "new"], "ine_ipva": ["old"]})
+        self.assertEqual(fetched, ["dgt_radares", "ine_ipva", "dgt_radares"])  # after all the others
+        self.assertEqual(sleeps, [semanal.RETRY_AFTER])
+        self.assertEqual((report["failed"], report["retried"], list(report["changed"]), report["unchanged"], code), ({}, ["dgt_radares"], ["dgt_radares"], ["ine_ipva"], 0))
+        self.assertIn("::notice::dgt_radares: the first fetch failed, the second one worked", said)
+
+    def test_down_twice_fails_and_keeps_the_old_manifest(self):
+        report, code, fetched, sleeps, left, said = self.run_it({"dgt_radares": ["half x", "403"], "renfe_gtfs": ["403", "old"]})
+        self.assertEqual(fetched, ["dgt_radares", "renfe_gtfs", "dgt_radares", "renfe_gtfs"])
+        self.assertEqual(sleeps, [semanal.RETRY_AFTER, 0.0])  # both waits run at the same time
+        self.assertEqual((report["failed"], report["unchanged"], report["changed"], code), ({"dgt_radares": "fetch"}, ["renfe_gtfs"], {}, 1))
+        self.assertEqual(left["dgt_radares"], {"a.bin": {"sha256": "old"}})
+        self.assertIn("::error::dgt_radares: fetch failed twice; the published data of this source is the previous one", said)
+
+    def test_a_file_that_arrived_in_the_first_try_counts(self):
+        report, code, *_ = self.run_it({"boja": ["half x", "old"]})
+        self.assertEqual((report["changed"], code), ({"boja": ["b.bin"]}, 0))
+
+    def test_a_source_that_ran_out_of_time_is_not_tried_again(self):
+        report, code, fetched, sleeps, *_ = self.run_it({"boja": ["timeout"]})
+        self.assertEqual((fetched, sleeps, report["failed"], report["retried"], code), (["boja"], [], {"boja": "fetch"}, [], 1))
+
+
 class Guardia(unittest.TestCase):
     SRC = [{"id": "sepe_paro", "files": [{"file": "paro_2026.csv", "sha256": "1"}]},
            {"id": "ine", "files": [{"file": "x.csv", "sha256": "9"}]}]

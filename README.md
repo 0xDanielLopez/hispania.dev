@@ -311,6 +311,7 @@ trimestre) y por qué las demás no (`FUERA`: ediciones fijas, ficheros revisado
 edición nueva cuyo nombre no se puede adivinar). Las fuentes con el año en su fichero o en su tabla buscan solas la
 edición más nueva (prueban la del año siguiente o leen el último periodo de la tabla). Las siete fuentes de tablas
 grandes del INE (4,6 GB) solo se vuelven a bajar si el servidor dice que han cambiado (`Last-Modified`). Los embalses tienen su propio workflow (`embalses.yml`, lunes y jueves).
+Si una descarga falla, se intenta otra vez al final, diez minutos después; si vuelve a fallar, se publica el resto y la pasada acaba en rojo.
 
 El runner no tiene `data/`: copia de un bucket privado de Cloudflare R2 los ficheros intermedios, los manifiestos y
 las pocas descargas que necesita (`tools/datos_r2.py`; las claves van en secretos del repositorio). Antes de bajar
