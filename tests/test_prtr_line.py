@@ -45,6 +45,12 @@ class Line(unittest.TestCase):
     def test_link_is_a_line_of_its_own(self):
         self.assertIn(".m-lk{display:block;width:fit-content;", (ROOT / "web" / "simple" / "simple.css").read_text(encoding="utf-8"))
 
+    def test_wiring_in_the_panel_of_the_map(self):
+        js = (ROOT / "web" / "home" / "home.js").read_text(encoding="utf-8")
+        for t in ("cpLine(code) + emLine(code) + fuelLine(prov)", "cpAttr(), emAttr(),", "(!EM.data && !EM.err)", "prtrHTML = (...a) => noEmo(prtrH(...a))", "'../data/emisiones.json'"):
+            self.assertIn(t, js)
+        self.assertIn("#pbody .m-lk{display:block;width:fit-content;", (ROOT / "web" / "home" / "home.css").read_text(encoding="utf-8"))
+
     def test_wiring(self):
         js = (ROOT / "web" / "simple" / "simple.js").read_text(encoding="utf-8")
         self.assertIn("h(F.alq, alqHTML) + h(F.prtr, prtrHTML)", js)

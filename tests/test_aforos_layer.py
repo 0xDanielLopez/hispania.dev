@@ -129,8 +129,8 @@ class WiringTest(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr[:500])
 
     def test_versions(self):
-        self.assertIn("home/home.js?v=105&d=62", HTML)
-        self.assertIn("home/home.css?v=65", HTML)
+        self.assertIn("home/home.js?v=106&d=62", HTML)
+        self.assertIn("home/home.css?v=66", HTML)
 
 
 if __name__ == "__main__":

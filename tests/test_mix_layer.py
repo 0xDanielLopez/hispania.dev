@@ -59,9 +59,9 @@ class MixLayerTest(unittest.TestCase):
         for k in range(8):
             self.assertIn(f"--mx-{k}:", CSS)
         self.assertIn(".mx-a{max-height:38vh;overflow-y:auto", CSS)
-        self.assertIn("home/home.css?v=65", HTML)
+        self.assertIn("home/home.css?v=66", HTML)
         self.assertIn(".lcard{max-height:max(160px,calc(100% - 300px));overflow-y:auto;overscroll-behavior:contain}", CSS)  # review 12-12: the side panel is not squeezed on 768 px screens
-        self.assertIn("home/home.js?v=105&d=62", HTML)
+        self.assertIn("home/home.js?v=106&d=62", HTML)
 
     @unittest.skipUnless(shutil.which("node"), "node not installed")
     def test_shares_on_the_relay_fixtures(self):

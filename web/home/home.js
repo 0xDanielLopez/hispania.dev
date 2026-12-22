@@ -1,9 +1,9 @@
 // Front page: full-screen map of real municipal boundaries (canvas), side panel, data chips and optional point and live layers.
 import { loadProjection } from '../js/geo/projection.js';
 import { liveUrl } from '../js/ext/live/config.js';
-import { MESES, monthLabel, trEur, dvDate, nuclearHTML as nuclearH, hospHTML as hospH, pmpHTML as pmpH, dvHTML as dvH, cpHTML as cpH, muniElecHTML as muniElecH } from './facts.js?v=9'; // the fact blocks are shared with the full page (simple.js), which keeps its emojis; the map draws them without (diseno-spec: no emojis in the map UI)
+import { MESES, monthLabel, trEur, dvDate, nuclearHTML as nuclearH, hospHTML as hospH, pmpHTML as pmpH, dvHTML as dvH, cpHTML as cpH, prtrHTML as prtrH, muniElecHTML as muniElecH } from './facts.js?v=9'; // the fact blocks are shared with the full page (simple.js), which keeps its emojis; the map draws them without (diseno-spec: no emojis in the map UI)
 const noEmo = (h) => h.replace(/(<p[^>]*>)(?:\p{Extended_Pictographic}\uFE0F?\s*)/gu, '$1');
-const nuclearHTML = (...a) => noEmo(nuclearH(...a)), hospHTML = (...a) => noEmo(hospH(...a)), pmpHTML = (...a) => noEmo(pmpH(...a)), dvHTML = (...a) => noEmo(dvH(...a)), cpHTML = (...a) => noEmo(cpH(...a)), muniElecHTML = (...a) => noEmo(muniElecH(...a));
+const nuclearHTML = (...a) => noEmo(nuclearH(...a)), hospHTML = (...a) => noEmo(hospH(...a)), pmpHTML = (...a) => noEmo(pmpH(...a)), dvHTML = (...a) => noEmo(dvH(...a)), cpHTML = (...a) => noEmo(cpH(...a)), prtrHTML = (...a) => noEmo(prtrH(...a)), muniElecHTML = (...a) => noEmo(muniElecH(...a));
 
 // data files carry the data version of the page (home.js?v=N&d=D -> data/x.json?v=D; home and simple share D so the cache is shared), so a cached older file never meets newer code
 const DATA_V = new URL(import.meta.url).searchParams.get('d') || new URL(import.meta.url).searchParams.get('v') || '';
@@ -567,6 +567,23 @@ function cpAttr() {
   if (st.sel == null || st.cmp != null || HS.on || SC.on) return '';
   const d = cpData(); if (!d || !(d.ayuntamientos && d.ayuntamientos[CODES[st.sel]] && isNum(d.ayuntamientos[CODES[st.sel]].g))) return '';
   return 'Presupuesto liquidado. ' + (d.meta && d.meta.attribution ? d.meta.attribution : 'Origen de los datos: Ministerio de Hacienda') + '.';
+}
+/* Industrial and livestock complexes (PRTR-España, MITECO): the line of the full page, with its link to the page of the provinces */
+const EM = { p: null, data: null, err: false };
+function emLoad() {
+  if (!EM.p) EM.p = fetch(dataURL('../data/emisiones.json')).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then((d) => { EM.data = d; EM.err = false; }).catch((e) => { EM.p = null; EM.err = true; throw e; });
+  return EM.p;
+}
+function emLine(code) {
+  if (!EM.data) {
+    if (!EM.err && lazyOk(code)) emLoad().then(() => { if (st.sel != null && CODES[st.sel] === code && !HS.on) { renderPanel(); renderAttr(); } }).catch(() => {});
+    return '';
+  }
+  return prtrHTML(EM.data, code);
+}
+function emAttr() {
+  if (st.sel == null || st.cmp != null || HS.on || SC.on || !EM.data || !prtrHTML(EM.data, CODES[st.sel])) return '';
+  return 'Emisiones. ' + EM.data.meta.attribution;
 }
 function showTip(html, x, y) {
   tip.innerHTML = html; tip.hidden = false;
@@ -2310,7 +2327,7 @@ function renderPanel() {
    on a phone the sheet shows none of them until it is scrolled. One 1px sentinel stands in for the block until then. */
 const LZ = { code: null, io: null, off: null };
 const lazyOk = (code) => LZ.code === code;
-const lazyPending = () => (!NU.data && !NU.err) || (!HO.data && !HO.err) || (!pmpData() && !PM.err) || (!dvData() && !DV.err) || (!cpData() && !CP.err) || (!EL.data && !EL.err) || (!PS.data && !PS.err);
+const lazyPending = () => (!NU.data && !NU.err) || (!HO.data && !HO.err) || (!pmpData() && !PM.err) || (!dvData() && !DV.err) || (!cpData() && !CP.err) || (!EM.data && !EM.err) || (!EL.data && !EL.err) || (!PS.data && !PS.err);
 function lazyWatch() {
   if (LZ.io) { LZ.io.disconnect(); LZ.io = null; } if (LZ.off) { LZ.off(); LZ.off = null; }
   const el = $('pbody').querySelector('[data-lz]'); if (!el) return;
@@ -2331,7 +2348,7 @@ function lazyWatch() {
   LZ.io = new IntersectionObserver((es) => { vis = es[es.length - 1].isIntersecting; chk(); });
   LZ.io.observe(el);
 }
-function panelFacts(code, prov) { const lz = !lazyOk(code) && lazyPending() ? `<div class="m-lazy" data-lz="${esc(code)}"></div>` : ''; const h = nuclearLine(code) + hospLine(code) + pmpLine(code) + dvLine(code) + cpLine(code) + fuelLine(prov) + elecLine(code) + persBlock(code); return lz + (h ? `<div class="m-facts">${h}</div>` : ''); }
+function panelFacts(code, prov) { const lz = !lazyOk(code) && lazyPending() ? `<div class="m-lazy" data-lz="${esc(code)}"></div>` : ''; const h = nuclearLine(code) + hospLine(code) + pmpLine(code) + dvLine(code) + cpLine(code) + emLine(code) + fuelLine(prov) + elecLine(code) + persBlock(code); return lz + (h ? `<div class="m-facts">${h}</div>` : ''); }
 function renderAttr() {
   aireLegend(); mixLegend(); reservoirsLegend();
   $('attr').hidden = false; // hidden until its first content (mapa.html): empty, it sat at the top of the panel and moved down when filled
@@ -2351,7 +2368,7 @@ function renderAttr() {
   if (!TE.on && EL.on) { const e = elecAttrHTML(); if (e) now.push(e); }
   { const tl = trafficLegend(); if (tl) now.push(tl); }
   if (limits) now.push(esc(limits));
-  const panelCr = TE.on ? [] : [!PS.on && psAttr(), !EL.on && elecAttr(), !st.layers.energy && energyAttr(), !st.layers.nuclear && nuclearAttr(), !st.layers.hospitals && hospAttr(), pmpAttr(), dvAttr(), cpAttr(), !st.layers.fuel && fuelAttr()].filter(Boolean); // credits of blocks inside the municipality panel go in the disclosure
+  const panelCr = TE.on ? [] : [!PS.on && psAttr(), !EL.on && elecAttr(), !st.layers.energy && energyAttr(), !st.layers.nuclear && nuclearAttr(), !st.layers.hospitals && hospAttr(), pmpAttr(), dvAttr(), cpAttr(), emAttr(), !st.layers.fuel && fuelAttr()].filter(Boolean); // credits of blocks inside the municipality panel go in the disclosure
   const metaSrc = (D.meta && D.meta.sources || '').replace(limits, '');
   const more = TE.on ? '' : [...panelCr.filter((x) => !metaSrc.replace(/\s+/g, ' ').includes(x.replace(/\s+/g, ' ').trim())), metaSrc].join(' ').replace(/\s+/g, ' ').trim(); // a panel credit already inside the site sources shows once
   const nMore = more ? more.split(/\.\s+(?=[A-ZÁÉÍÓÚ])/).length : 0;
