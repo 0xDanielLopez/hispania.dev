@@ -124,6 +124,8 @@ class Project(unittest.TestCase):
                           "39": {"c": 4, "r": 1, "water": {"n": 1}}}, "nation": {"c": 15}}
     PRTR = {"provinces": {"01": {"complexes": 9, "sectors": {"1": 5, "7": 4}}, "39": {"complexes": 4, "sectors": {"2": 3, "7": 1}}},
             "nation": {"complexes": 15, "farms": {"pigs": 3, "birds": 2}},
+            "water_direct": {n: {"complexes": 30, **{w: {t: {"kg": k * 1000, "n": 3} for t in ("sea", "river")} for w, k in (("edar", 9), ("fish", 2), ("rest", 1))}}
+                             for n in ("Nitrógeno total", "Fósforo total")},
             "history": {"2022": {"01": {P.PAST_KEYS["co2"]: {"kg": 2_500, "n": 3}, P.PAST_KEYS["nox"]: {"kg": 9_000, "n": 2}}, "39": {P.PAST_KEYS["co2"]: {"kg": 80_000, "n": 2}}},
                         "2023": {"01": {P.PAST_KEYS["co2"]: {"kg": 90_400, "n": 5}, P.PAST_KEYS["nox"]: {"kg": 300, "n": 4}}}}}
     OUT = {c: [([(0, 0), (10, 0), (10, 10), (0, 10)], False)] for c in ("01", "39", "51")}
@@ -149,6 +151,13 @@ class Project(unittest.TestCase):
         self.assertEqual(ok(doc), ["PASS"])
         doc["provinces"][0]["h"]["co2"][-1] = 101
         self.assertEqual(ok(doc), ["FAIL"])
+
+    def test_water_is_national_and_from_three_complexes_or_more(self):
+        self.assertEqual(P.project(self.OUT, self.EMI, self.MAPA, self.PRTR)["water"]["n"], {"c": 30, "t": 24, "edar": [9, 9], "fish": [2, 2], "rest": [1, 1]})
+        w = copy.deepcopy(self.PRTR["water_direct"])
+        w["Fósforo total"]["fish"]["river"]["n"] = 2
+        with self.assertRaises(ValueError):
+            P.water_totals(w)
 
     def test_farm_counts_never_show_one_or_two_complexes(self):
         doc = P.project(self.OUT, self.EMI, self.MAPA, self.PRTR)
@@ -187,6 +196,8 @@ class BuiltFile(unittest.TestCase):
         self.assertEqual(rows["22"]["h"]["co2"], [372391, 237270, 364578, 245368, 240248, 212854])  # Huesca, files of 22-12-2026
         self.assertEqual([c for c, r in rows.items() if None in r.get("h", {}).get("co2", [None])], ["32", "39", "51", "52"])  # Ourense without 2022; Cantabria without 2021 and 2024
         self.assertEqual([c for c, r in rows.items() if None in r.get("h", {}).get("nox", [None])], ["39", "51", "52"])
+        self.assertEqual(doc["water"]["n"], {"c": 500, "t": 57165, "edar": [29514, 16967], "fish": [5392, 1021], "rest": [3156, 1115]})
+        self.assertEqual(doc["water"]["p"]["t"], 4886)  # the sum of the rounded cells is 4,887
         self.assertEqual(rows["22"]["g"], 710)  # Huesca, register of 21-12-2026
         self.assertEqual([c for c, r in rows.items() if "c" in r and "g" not in r], ["07", "33", "39"])  # one farm each
         self.assertEqual(rows["01"]["d"].count("M"), 2)  # Araba/Álava with Treviño's hole

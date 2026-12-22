@@ -93,6 +93,14 @@ class EmisionesPageTest(unittest.TestCase):
             self.assertIn(t, JS)
         self.assertRegex(CSS, r"\.em-yr li\.at")  # a finger has no hover
 
+    def test_water_block(self):
+        for w in DATA["water"].values():  # "La mayor parte sale de las ciudades, ya depurada"
+            self.assertGreater(sum(w["edar"]), 0.5 * sum(sum(w[k]) for k in ("edar", "fish", "rest")))
+        for t in ('id="agua"', "No está el abono que llega de los campos de cultivo", "de menos de 100.000 habitantes equivalentes", "para no sumarlo dos veces", "'Al mar'", "'A los ríos'"):
+            self.assertIn(t, JS)
+        self.assertIn('href="#agua"', HTML)
+        self.assertNotIn("water", json.dumps(DATA["provinces"]))  # national only
+
     def test_keyboard_reaches_what_a_click_on_the_map_does(self):
         self.assertIn('<td><button type="button">', JS)  # every province, in the table
         self.assertIn("aria-pressed", JS)
@@ -124,6 +132,11 @@ class PurePartsTest(unittest.TestCase):
     def test_formats(self):
         got = node("process.stdout.write(JSON.stringify([E.fmt(10308527), E.fmt(957123), E.fmt(29), E.fmtPc(10081.4), E.fmtPc(83.9), E.fmtPc(2.34), E.fmtPc(0.154), E.fmtPc(0.0001), E.pct(13.32), E.pct(0.01), E.pct(0)]));")
         self.assertEqual(got, ["10,3 mill. t", "957.123 t", "29 t", "10,1 t", "84 kg", "2,3 kg", "154 g", "< 1 g", "13,3 %", "< 0,1 %", "0,0 %"])
+
+    def test_water_model(self):
+        got = node(f"process.stdout.write(JSON.stringify(E.waterModel({json.dumps(DATA['water']['n'])})));")
+        self.assertEqual(got["t"], 57165)
+        self.assertEqual([(k, round(x)) for k, x in got["from"] + got["to"]], [("edar", 81), ("fish", 11), ("rest", 7), ("sea", 67), ("riv", 33)])
 
     def test_yearly(self):
         got = node("const Y = [2019, 2020, 2021]; process.stdout.write(JSON.stringify([E.yearly([200, null, 50], Y), E.yearly([null, 10, 25], Y), E.yearly([5, 6, null], Y).change, E.yearly([null, null, 4], Y).change, E.yearly([1000, 0, 1], Y).cols[2].pc, E.signed(-42.8), E.signed(155.2), E.signed(0.2)]));")

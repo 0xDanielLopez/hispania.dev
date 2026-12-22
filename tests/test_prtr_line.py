@@ -53,9 +53,9 @@ class Line(unittest.TestCase):
 
     def test_wiring(self):
         js = (ROOT / "web" / "simple" / "simple.js").read_text(encoding="utf-8")
-        self.assertIn("h(F.alq, alqHTML) + h(F.prtr, prtrHTML)", js)
+        self.assertIn("h(F.alq, alqHTML) + h(F.edar, edarHTML) + h(F.prtr, prtrHTML)", js)
         self.assertIn("att('prtr', 'Emisiones. ')", js)
-        self.assertIn("prtrHTML, muniElecHTML } from '../home/facts.js?v=9'", js)
+        self.assertIn("prtrHTML, muniElecHTML } from '../home/facts.js?v=10'", js)
 
 
 if __name__ == "__main__":

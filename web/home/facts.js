@@ -10,7 +10,7 @@ export const monthLabel = (m) => { const a = /^(\d{4})-(\d{2})$/.exec(m || ''); 
 export const trEur = (v) => (isNum(v) ? (v >= 1e6 ? NF1.format(v / 1e6) + ' M€' : NF0.format(v) + ' €') : 'Sin dato');
 const elDot = (c) => `<i class="el-dot" style="background:${esc(c)}"></i>`;
 // file name -> data/<file>.json
-export const FACT_FILES = { nuclear: 'nucleares', hosp: 'hospitales', pmp: 'pmp', deuda: 'deuda_viva', conprel: 'conprel', ibi: 'ibi', veh: 'vehiculos', alq: 'alquiler', prtr: 'emisiones', elec: 'elecciones' };
+export const FACT_FILES = { nuclear: 'nucleares', hosp: 'hospitales', pmp: 'pmp', deuda: 'deuda_viva', conprel: 'conprel', ibi: 'ibi', veh: 'vehiculos', alq: 'alquiler', edar: 'depuradoras_municipios', prtr: 'emisiones', elec: 'elecciones' };
 
 export function nuclearHTML(d, code) {
   const n = d.near && d.near[code], it = n && d.items[n[1]];
@@ -106,6 +106,19 @@ export function alqHTML(d, code) {
   if (isNum(o.u)) parts.push(`casas <b>${esc(NF2.format(o.u))} €/m²${isNum(o.m) ? '' : ' al mes'}</b>`);
   if (!parts.length) return '';
   return `<p class="cap m-extra m-alq">🏘️ Alquiler mediano de vivienda habitual ${esc(d.year)}: ${parts.join('; ')}. Según la declaración de la renta: no son precios de anuncios</p>`;
+}
+
+// Urban waste water treatment plants that serve the municipality (MITECO, questionnaire 2023): how many, treatment, declared performance (Daniel's choice of
+// 22-12-2026, variant A: one sentence). The words are those of the map layer (home.js edar card). No plant to its name = no line: a neighbour's may serve it
+const EDAR_T = ['primario', 'secundario', 'más riguroso (elimina nitrógeno o fósforo)'];
+export function edarHTML(d, code) {
+  const o = d.municipios && d.municipios[code]; if (!o) return '';
+  const n = o.t[0] + o.t[1] + o.t[2], b = o.b || 0, x = o.x || 0, all = n === 2 ? 'las dos' : 'todas';
+  const kinds = [2, 1, 0].filter((k) => o.t[k]).map((k) => [o.t[k], EDAR_T[k]]);
+  const tr = kinds.length === 1 ? `${n === 1 ? '' : `, ${all}`} con tratamiento ${kinds[0][1]}` : `, ${kinds.map(([q, t]) => `${q} con tratamiento ${t}`).join(' y ').replace(/ y (?=.* y )/, ', ')}`;
+  const perf = x === n ? 'rendimiento sin dato' : `rendimiento declarado ${b === n ? `<b>insuficiente</b>${n === 1 ? '' : ` en ${all}`}`
+    : b ? `<b>insuficiente en ${b}</b> (${esc((o.w || []).join(', '))})` : `<b>correcto</b>${n === 1 ? '' : x ? ` en ${n - x}` : ` en ${all}`}`}${x ? `; ${x} sin dato` : ''}`;
+  return `<p class="cap m-extra m-edar">🚰 Aguas residuales ${esc(d.year)}: <b>${esc(NF0.format(n))} ${n === 1 ? 'depuradora' : 'depuradoras'}</b>${tr}; ${perf}</p>`;
 }
 
 // Industrial and livestock complexes of the PRTR-España register (MITECO): how many, how many reported, CO2 to air, and the province.

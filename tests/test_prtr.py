@@ -148,6 +148,15 @@ class Totals(unittest.TestCase):
         self.assertNotIn("Metano (CH4)", P.HISTORY)  # farms changed the way they work it out
         self.assertNotIn("Amoniaco (NH3)", P.HISTORY)
 
+    def test_direct_water_leaves_out_what_goes_to_a_plant(self):
+        cx = P.parse_complexes(P._xml(zipped(COMPLEXES.replace("%%CodPRTRDEI%%", "5.f"), "c.xml")))
+        self.assertEqual({c: v["discharge"] for c, v in cx.items()}, {"2": "rest", "10847": "rest", "8070": "edar", "9": "rest"})
+        got = P.direct_water(P._xml(zipped(EMISSIONS, "e.xml")), cx)  # 1500.25 kg sent to another plant, 0.75 kg to the sea
+        self.assertEqual(got, {"Nitrógeno total": {"complexes": 1, "edar": {"sea": {"kg": 0.75, "n": 1}}}})
+        xml = "<ArrayOfEmisiones>" + emission(2, "Fósforo total", "5", "Laguna nueva") + "</ArrayOfEmisiones>"
+        with self.assertRaisesRegex(ValueError, "unknown receiving water"):
+            P.direct_water(P._xml(zipped(xml, "e.xml")), cx)
+
     def test_bad_rows_are_errors(self):
         with self.assertRaises(ValueError):
             doc(EMISSIONS.replace("218.00000000000000", "n/d"))

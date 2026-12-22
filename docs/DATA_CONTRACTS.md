@@ -1261,6 +1261,20 @@ and `bad` from `uwwBadPf` (`true`, `false`, or null when empty): the plant's per
 - `check`: 2,139 plants within 5 %, each named, with a position in the box and valid load, capacity, size, treatment and `bad`; the count equals the rows the interim kept; no duplicate codes; `counts` equal to the items;
   file under 320 kB; MITECO credit, Directive 91/271/CEE, Ley 37/2007 licence and an https source in `meta`; no em dash.
 
+### depuradoras_municipios.json (depuradoras que sirven a cada municipio)
+
+Builder `pipeline/build/depuradoras_municipios.py`, from the same `miterd_edar` interim. For the line "Aguas residuales" of the town page (`web/home/facts.js` `edarHTML`). About 44 kB.
+
+```jsonc
+{ "meta": {"attribution": "Depuradoras: MITECO, ...", "license": "...", "source": "https://..."}, "year": 2023,
+  "municipios": {"41091": {"t": [0, 0, 4]}, "02003": {"t": [0, 1, 0], "b": 1}, "45041": {"t": [0, 0, 3], "b": 1, "w": ["Monte Boyal"], "x": 1}} }
+```
+
+- `t`: plants with primary, secondary and stricter treatment. `b`: those that declared a poor performance (`bad` of `depuradoras.json`); `w`: their names, only when the municipality has more plants
+  (`NAMES`, written by hand with their accents). `x`: plants without that data. `b`, `w` and `x` are absent when there are none.
+- A plant goes to the municipality it serves: the INE code inside its own code, corrected by hand for 31 plants (`OWNER`; one of them stays out). A municipality that is not in the file has no plant to its
+  name and may be served by a neighbour's (Barcelona, Pamplona): the page says nothing about it. 1,934 municipalities, 2,138 plants, 133 with a poor performance (22-12-2026).
+
 ### aforos.json (estaciones de aforo del MITECO)
 
 Source `miterd_aforos` (`pipeline/sources/miterd_aforos.py`): the gauging stations of the MITECO Anuario de aforos (Red Oficial de Estaciones de Aforo), from the official GeoServer WFS
@@ -1410,6 +1424,7 @@ Builder `pipeline/build/provincias.py` (`uv run python -m pipeline build provinc
 { "meta": {"attribution": "Fuente: PRTR-España, ...", "boundaries": "Límites provinciales: Eurostat GISCO, ... (uso no comercial); fuera de la licencia MIT de este proyecto.", "min_complexes": 3},
   "year": 2024, "years": [2019, 2020, 2021, 2022, 2023, 2024], "w": 1000, "h": 919,
   "farms": {"n": 4819, "c": 9430, "pigs": 4031, "birds": 755, "fish": 33},
+  "water": {"n": {"c": 500, "t": 57165, "edar": [29514, 16967], "fish": [5392, 1021], "rest": [3156, 1115]}, "p": {}},   // p: same shape
   "provinces": [{"code": "01", "name": "Araba/Álava", "ccaa_name": "País Vasco", "population": 344637, "x": 474, "y": 99, "d": "M.. L.. Z M.. Z",
                  "c": 97, "r": 68, "g": 4, "air": {"co2": 209957, "ch4": 1170, "nh3": 57, "nox": 2307},
                  "h": {"co2": [null, 1, 2, 3, 4, 209957], "nox": [1, 2, 3, 4, 5, 2307]}}] }
@@ -1424,6 +1439,9 @@ Builder `pipeline/build/provincias.py` (`uv run python -m pipeline build provinc
 - `h`: tonnes of CO2 and NOx to air in each year of `years`; null when fewer than 3 complexes reported it that year. The last value is `air`; the others come from `history` of the `prtr`
   interim. No methane or ammonia: farms changed the way they work them out between 2021 and 2024 (HISTORY in `pipeline/sources/prtr.py`). Two years of a province can show by
   subtraction what one large plant released: accepted by the owner on 22-12-2026.
+- `water`: Spain, total nitrogen (`n`) and phosphorus (`p`) released straight to the sea or to a river basin: `c` complexes, `t` tonnes and `[tonnes to the sea, tonnes to rivers]` of urban treatment
+  plants (`edar`, code 5.f), fish farms (`fish`, 7.b) and the rest. What a complex sends to a treatment plant or to the sewers is left out (`WATER_TO` in `pipeline/sources/prtr.py`): it would
+  count twice. Every figure comes from 3 complexes or more. No provinces: in 27 of 39 one plant would be half of the figure or more (study of 22-12-2026).
 - `d`: SVG path in the frame of `shapes` of `mapa_municipios.json` (`w` x `h`, same affine, Canarias in its inset), integers, absolute moves, one sub-path per ring, biggest
   ring first. Outer rings run one way and holes the other, so the nonzero and even-odd fill rules give the same picture.
 - How it is made: full-resolution rings of `gisco_lau` (neighbours share the vertices of a border); each edge used by two municipalities of the same province goes out and
@@ -1714,6 +1732,7 @@ on their own, their figures only go into their province). The source stays out o
   "provinces": {"28": {"complexes": 0, "reporting": 0, "sectors": {}, "releases": {}}},   // same shape, over ALL complexes of the province (also those with no municipality)
   "nation": {"complexes": 9430, "reporting": 6643, "farms": {"birds": 755, "fish": 33, "pigs": 4031}, "releases": {}},   // farms: complexes of sector 7 by kind (prtr.FARMS); releases with n too
   "history": {"2019": {"28": {"Dióxido de carbono (CO2)": {"kg": 123.456, "n": 7}}}},   // years 2019 to year-1, per province, to air, CO2 and NOx only (prtr.HISTORY)
+  "water_direct": {"Nitrógeno total": {"complexes": 500, "edar": {"sea": {"kg": 123.456, "n": 61}, "river": {}}, "fish": {}, "rest": {}}, "Fósforo total": {}},   // Spain, direct releases only (prtr.WATER_TO)
   "coverage": {"complexes": 9430, "with_municipality": 9395, "matched": 9395, "unmatched_complexes": 35},
   "unmatched": []                                                   // municipality names the join could not resolve (place names only)
 }

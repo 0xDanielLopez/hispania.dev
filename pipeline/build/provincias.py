@@ -8,6 +8,8 @@
   pigs, birds, fish}. Counts only, never what farms release: that would need its own suppression against the municipal figures.
 * `h`: {co2, nox}, tonnes to air in each year of `years` (2019 to `year`), null when fewer than 3 complexes reported it (or they add up to under half a tonne). The last value is `air` itself, so a
   figure held back in emisiones.json is held back here too; the earlier years come from the `prtr` interim (`history`), where nothing else of those years is published.
+* `water`: Spain, nitrogen (`n`) and phosphorus (`p`) released straight to the sea or to a river basin, from the `prtr` interim: `c` complexes, `t` tonnes and, for urban treatment
+  plants (`edar`), fish farms (`fish`) and the rest, [tonnes to the sea, tonnes to rivers]. Every figure comes from 3 complexes or more. No provinces: one plant would decide most of them.
 * `d`: the outline of the province, an SVG path in the SAME frame as `shapes` of mapa_municipios.json (`w` x `h`, Canarias in its inset).
   Built from the full-resolution rings of the GISCO LAU interim: the edges used by two municipalities of the same province go out, the rest
   chain into rings, those are projected and only then simplified. A border shared with another province is cut into arcs at the points where
@@ -43,6 +45,7 @@ MAX_BYTES = 130_000
 MIN_COMPLEXES = 3
 FARM_KINDS = ("pigs", "birds", "fish")
 N_PROVINCES = 52
+WATER_WHO = ("edar", "fish", "rest")
 NOTICE = ("Límites provinciales: Eurostat GISCO, LAU 2024 1:1 millón, © EuroGeographics (uso no comercial); "
           "fuera de la licencia MIT de este proyecto.")
 
@@ -287,6 +290,18 @@ def farm_totals(nation: dict) -> dict:
     return {"n": sum(kinds.values()), "c": nation["complexes"], **{k: kinds.get(k, 0) for k in FARM_KINDS}}
 
 
+def water_totals(direct: dict) -> dict:
+    out = {}
+    for key, name in (("n", "Nitrógeno total"), ("p", "Fósforo total")):
+        w = direct[name]
+        cells = {who: [w[who][to] for to in ("sea", "river")] for who in WATER_WHO}
+        if any(c["n"] < MIN_COMPLEXES for pair in cells.values() for c in pair):
+            raise ValueError(f"provincias.json: a figure of {name} to water comes from fewer than {MIN_COMPLEXES} complexes")
+        total = sum(c["kg"] for pair in cells.values() for c in pair)
+        out[key] = {"c": w["complexes"], "t": int(total / 1000 + 0.5), **{who: [int(c["kg"] / 1000 + 0.5) for c in pair] for who, pair in cells.items()}}
+    return out
+
+
 def series(code: str, air: dict, history: dict) -> dict:
     """{co2, nox} -> tonnes per year, the earlier years of the interim and then the figure of emisiones.json; {} when there is none at all."""
     out = {}
@@ -323,7 +338,8 @@ def project(outl: dict, emisiones: dict, mapa: dict, prtr: dict) -> dict:
         rows.append(row)
     return {"meta": {"attribution": emisiones["meta"]["attribution"], "boundaries": NOTICE,
                      "min_complexes": emisiones["meta"]["min_complexes"]},
-            "year": emisiones["year"], "years": [*(int(y) for y in sorted(prtr["history"])), emisiones["year"]], "w": mapa["shapes"]["w"], "h": mapa["shapes"]["h"], "farms": farm_totals(prtr["nation"]), "provinces": rows}
+            "year": emisiones["year"], "years": [*(int(y) for y in sorted(prtr["history"])), emisiones["year"]], "w": mapa["shapes"]["w"], "h": mapa["shapes"]["h"], "farms": farm_totals(prtr["nation"]),
+            "water": water_totals(prtr["water_direct"]), "provinces": rows}
 
 
 def build() -> None:
@@ -421,6 +437,10 @@ def check_doc(doc: dict, emisiones: dict, mapa: dict, size: int | None = None) -
     bad = [r["code"] for r in rows if "g" in r and not ("c" in r and all(n == 0 or n >= MIN_COMPLEXES for n in (r["g"], r["c"] - r["g"])))]
     left = farms.get("n", 0) - sum(r.get("g", 0) for r in rows)
     add(not bad and (left == 0 or left >= MIN_COMPLEXES), f"provincias.json: no farm count shows 1 or 2 complexes, nor a subtraction (bad: {bad[:3]}; farms outside the counts: {left})")
+    water = doc.get("water") or {}
+    ok = set(water) == {"n", "p"} and all(set(x) == {"c", "t", *WATER_WHO} and x["c"] >= MIN_COMPLEXES and abs(x["t"] - sum(sum(x[k]) for k in WATER_WHO)) <= 3 and all(len(x[k]) == 2 and min(x[k]) > 0 for k in WATER_WHO) for x in water.values())
+    add(ok and all(sum(x["edar"]) > sum(x["fish"]) + sum(x["rest"]) for x in water.values()),
+        "provincias.json: nitrogen and phosphorus to water, three origins to sea and rivers, most of it from urban treatment plants (the page says so)")
     w, h = doc.get("w") or 0, doc.get("h") or 0
     bad = []
     for r in rows:

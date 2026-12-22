@@ -43,6 +43,11 @@ export function yearly(h, years) {
   const top = Math.max(...h.map((v) => v || 0)), i = h.findIndex((v) => v != null), last = h[h.length - 1];
   return { cols: h.map((v, n) => ({ y: years[n], v, pc: v == null ? 0 : Math.max(2, 100 * v / top) })), from: i < 0 ? null : years[i], change: last == null || i < 0 || i === h.length - 1 ? null : 100 * (last / h[i] - 1) };
 }
+// Nitrogen or phosphorus released straight to the sea and to rivers, Spain: {c, t, edar, fish, rest: [sea, river]} -> total and the two splits, in %
+export function waterModel(w) {
+  const sum = (a) => a[0] + a[1], t = sum(w.edar) + sum(w.fish) + sum(w.rest), sea = w.edar[0] + w.fish[0] + w.rest[0];
+  return { t: w.t, from: ['edar', 'fish', 'rest'].map((k) => [k, 100 * sum(w[k]) / t]), to: [['sea', 100 * sea / t], ['riv', 100 * (t - sea) / t]] };
+}
 export const signed = (x) => { const n = Math.round(x); return (n > 0 ? '+' : n < 0 ? '−' : '') + grp(Math.abs(n)) + ' %'; };
 // Farms per province (field g: 0 or 3 or more; absent when they are 1 or 2): the same order, rank and colour groups; a province with none has no colour group.
 export function farmModel(provinces) {
@@ -83,6 +88,17 @@ function farms() {
 <div class="em-card" data-k="far"><div>${mapSVG(F.bin, 'su número de granjas. La cifra de cada una sale en su ficha y en la tabla.')}${ramp()}</div><div class="tip" hidden></div></div>
 <div class="em-card" data-k="far"><h3>Dónde hay más</h3><ol aria-label="Las ocho provincias con más granjas">${F.order.slice(0, 8).map((p) => `<li><button type="button" data-c="${p.code}" aria-pressed="false"><span>${esc(p.name)}</span><b>${grp(p.g)}</b><span class="track" aria-hidden="true"><i style="width:${(100 * p.g / top).toFixed(1)}%"></i></span></button></li>`).join('')}</ol><div class="tip" hidden></div></div></section>`;
 }
+// Water (Daniel's choice of 22-12-2026, variant A: two bars). National only: by province one treatment plant would decide most of the figures (study of that day).
+const WSUB = { n: 'Nitrógeno', p: 'Fósforo' }, WNAME = { edar: 'Depuradoras de ciudades', fish: 'Piscifactorías', rest: 'Industria y otros', sea: 'Al mar', riv: 'A los ríos' };
+let wk = 'n';
+function water() {
+  const w = D.water[wk], m = waterModel(w);
+  const bar = (h, l) => `<div><h3>${h}</h3><div class="em-wb" aria-hidden="true">${l.map(([k, x]) => `<i class="w-${k}" style="flex:${x.toFixed(2)}"></i>`).join('')}</div><ul class="em-wk">${l.map(([k, x]) => `<li><i class="w-${k}" aria-hidden="true"></i><span>${WNAME[k]}</span><b>${grp(x)} %</b></li>`).join('')}</ul></div>`;
+  $('agua-in').innerHTML = `<p class="em-from">${grp(m.t)} t de ${WSUB[wk].toLowerCase()} en ${esc(D.year)}, de ${grp(w.c)} complejos. La mayor parte sale de las ciudades, ya depurada.</p><div class="em-w2">${bar('De dónde sale', m.from)}${bar('A dónde va', m.to)}</div>`;
+  document.querySelectorAll('#agua [data-w]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.w === wk)));
+}
+const waterBox = () => `<section class="em-wa" id="agua" aria-labelledby="h-wa"><div class="em-wh"><h2 id="h-wa">Qué vierten al agua</h2><div class="em-seg" role="group" aria-label="Sustancia">${Object.keys(WSUB).map((k) => `<button type="button" data-w="${k}" aria-pressed="false">${WSUB[k]}</button>`).join('')}</div></div><div id="agua-in"></div>
+<p class="em-wn">Solo el vertido directo al mar o a los ríos de los complejos del registro. No está el abono que llega de los campos de cultivo, ni las depuradoras de menos de 100.000 habitantes equivalentes.</p></section>`;
 function notes() {
   const low = P.filter((p) => p.c != null && !KEYS.some((k) => p.air && p.air[k] != null)), few = P.filter((p) => p.c == null).map((p) => p.name);
   const a = ['Solo cuentan los complejos del registro PRTR: grandes industrias, centrales, vertederos y granjas grandes. No están el tráfico, las calefacciones ni las granjas pequeñas.',
@@ -97,7 +113,7 @@ function notes() {
 function page() {
   $('app').innerHTML = `<section class="band" aria-labelledby="h-em"><div class="wrap">${head()}</div></section>
 <section class="wrap em" id="mapas" aria-label="Mapas por contaminante"><div class="em-four">${KEYS.map(card).join('')}</div>
-<div class="em-sel" id="fi" tabindex="-1"></div><p class="sh-sr" id="say" aria-live="polite"></p>${farms()}${notes()}</section>
+<div class="em-sel" id="fi" tabindex="-1"></div><p class="sh-sr" id="say" aria-live="polite"></p>${farms()}${waterBox()}${notes()}</section>
 <section class="blk alt" id="provincias" aria-labelledby="h-tb"><div class="wrap"><div class="bh"><h2 id="h-tb">Todas las provincias, ${esc(D.year)}</h2></div><div class="em-tb" id="tb"></div></div></section>`;
   $('foot').innerHTML = `<h2>Fuentes</h2><ul>
 <li><b>Emisiones</b>: ${esc(D.meta.attribution)} <a href="https://prtr-es.miteco.gob.es/informes/descargas.aspx" target="_blank" rel="noopener">PRTR-España</a></li>
@@ -105,6 +121,7 @@ function page() {
 <li><b>Totales y porcentajes</b>: sobre la suma de las ${M.co2.order.length} provincias con cifra, no sobre todas las emisiones de España.</li>
 <li><b>Por habitante</b>: población del INE a 1 de enero de 2026.</li>
 <li><b>Granjas</b>: complejos del sector 7 del registro (cría intensiva de cerdos y aves, y acuicultura). Los tamaños mínimos son los del Real Decreto 508/2007.</li>
+<li><b>Agua</b>: nitrógeno y fósforo totales. No se cuenta lo que un complejo manda a una depuradora o al alcantarillado, para no sumarlo dos veces.</li>
 <li><b>Colores</b>: cinco grupos con casi el mismo número de provincias, hechos aparte para cada contaminante.</li>
 <li><b>Mapa</b>: límites municipales de Eurostat GISCO, © EuroGeographics (uso no comercial), unidos por provincia.</li></ul><p>Elaboración propia a partir de datos oficiales; el Ministerio no respalda esta página.</p>`;
   $('fuentes').hidden = false;
@@ -164,6 +181,7 @@ function wire() {
   $('fi').addEventListener('pointerdown', (e) => { // a finger has no hover: a tap on a column shows its figure
     const li = e.pointerType !== 'mouse' && e.target.closest('.em-yr li'); document.querySelectorAll('.em-yr .at').forEach((x) => x.classList.remove('at')); if (li) li.classList.add('at');
   });
+  $('agua').addEventListener('click', (e) => { const b = e.target.closest('[data-w]'); if (b) { wk = b.dataset.w; water(); } });
   $('tb').addEventListener('click', (e) => {
     const s = e.target.closest('[data-s]');
     if (s) { sort = s.dataset.s; table(); $('tb').querySelector(`[data-s="${sort}"]`).focus(); return; }
@@ -180,8 +198,8 @@ async function start() {
   try { D = await getJSON('../data/provincias.json'); } catch (e) { $('app').innerHTML = `<p class="wrap errmsg" role="alert">No se han podido cargar las emisiones (${esc(e.message)}). Recarga la página o vuelve a <a href="./">España</a>.</p>`; return; }
   try {
     P = D.provinces; BY = Object.fromEntries(P.map((p) => [p.code, p])); M = model(P); F = farmModel(P);
-    page(); tops(); wire(); table(); choose(hashProvince(location.hash, (c) => BY[c]) || DEF);
-    const at = /^#(mapas|granjas|provincias|fuentes)$/.exec(location.hash); if (at) $(at[1]).scrollIntoView({ behavior: 'instant' }); // the target did not exist when the browser read the address
+    page(); tops(); water(); wire(); table(); choose(hashProvince(location.hash, (c) => BY[c]) || DEF);
+    const at = /^#(mapas|granjas|agua|provincias|fuentes)$/.exec(location.hash); if (at) $(at[1]).scrollIntoView({ behavior: 'instant' }); // the target did not exist when the browser read the address
   } catch (e) { $('app').innerHTML = `<p class="wrap errmsg" role="alert">No se ha podido mostrar la página de emisiones (${esc(e.message)}). Recarga la página o vuelve a <a href="./">España</a>.</p>`; return; }
   try { // the sidebar search picks the province of the municipality
     SH = (await import('../shell/shell.js?v=1')).shell;

@@ -8,10 +8,10 @@
   <meta name="theme-color" content="#101214" id="sh-tcolor">
   <!-- shell:theme:end -->
   <!-- the first screen of the card (head and strip) comes from data/ficha/<province>.json: fetch it now, before the module (v = d of simple.js) -->
-  <script>(function () { var m = /(?:^#|&)m=(\d{5})(?:&|$)/.exec(location.hash); if (!m) return; var l = document.createElement("link"); l.rel = "preload"; l.as = "fetch"; l.crossOrigin = "anonymous"; l.href = "data/ficha/" + m[1].slice(0, 2) + ".json?v=63"; document.head.appendChild(l); })();</script>
+  <script>(function () { var m = /(?:^#|&)m=(\d{5})(?:&|$)/.exec(location.hash); if (!m) return; var l = document.createElement("link"); l.rel = "preload"; l.as = "fetch"; l.crossOrigin = "anonymous"; l.href = "data/ficha/" + m[1].slice(0, 2) + ".json?v=64"; document.head.appendChild(l); })();</script>
   <!-- the modules simple.js imports, fetched with it instead of after it (same URLs as its import lines) -->
   <link rel="modulepreload" href="simple/cambios.js?v=3">
-  <link rel="modulepreload" href="home/facts.js?v=9">
+  <link rel="modulepreload" href="home/facts.js?v=10">
   <link rel="modulepreload" href="simple/search.js?v=1">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="max-image-preview:large">
@@ -75,7 +75,7 @@
     </ul>
     <p class="foot-code"><a href="https://github.com/0xDanielLopez/hispania.dev" rel="noopener">Código abierto</a> (<a href="https://github.com/0xDanielLopez/hispania.dev/blob/main/LICENSE" rel="noopener">licencia MIT</a>) · <a href="https://github.com/0xDanielLopez/hispania.dev/blob/main/PRIVACY.md" rel="noopener">Privacidad</a></p>
   </footer>
-  <script type="module" src="simple/simple.js?v=49&d=63"></script>
+  <script type="module" src="simple/simple.js?v=50&d=64"></script>
 <script src="buzon/buzon.js" defer data-web="spainmap" data-variante="a" data-sitekey="0x4AAAAAAGsUZVIYIFXis7hp" data-api="https://hispania.dev/api/sugerencias" data-fuente="si" data-pie="footer.foot" data-ancla="main#app"></script>
 </body>
 </html>

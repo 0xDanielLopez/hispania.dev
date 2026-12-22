@@ -78,6 +78,13 @@ SECTORS = {str(n) for n in range(1, 10)}  # sectors 1-9 of the register (Annex I
 # annex I): 40,000 places for poultry, 2,000 for production pigs over 30 kg, 750 for sows; 1,000 t a year for aquaculture.
 FARMS = {"7.a.i": "birds", "7.a.ii": "pigs", "7.a.iii": "pigs", "7.b": "fish"}
 MEDIA = {"aire": "air", "suelo": "soil"}  # any other receiving medium is a kind of water (river basins, sea, sewers)
+# Where a release to water goes. Only sea and river basins are direct; what a complex sends to a treatment plant or to the sewers (None) comes out again, or not, in the
+# figures of that plant, so adding it would count the same water twice. A text that is not here is an error: the register has a new kind.
+WATER_TO = {"Litoral": "sea", "Cuenca intercomunitaria de titularidad estatal": "river", "Cuenca intracomunitaria de titularidad estatal": "river",
+            "Cuenca intracomunitaria de titularidad autonómica": "river", "cuenca intercomunitaria gestionada por comunidad autonoma": "river",
+            "EDAR de titularidad pública (municipal o autonómica)": None, "Depuradora privada externa al complejo industrial": None,
+            "Red de alcantarillado sin depuración (municipales o autonómicos)": None}
+WATER_POLLUTANTS = ("Nitrógeno total", "Fósforo total")
 MIN_COMPLEXES = 8000  # 9,430 on 21-12-2026
 MIN_REPORTING = 5000  # 6,643 reported in 2024
 MIN_MATCHED_SHARE = 0.97  # of the complexes with a municipality
@@ -125,13 +132,15 @@ def _xml(zip_bytes: bytes):
 
 
 def parse_complexes(xml_bytes) -> dict:
-    """code -> {"municipality", "province_code", "sector", "farm"}."""
+    """code -> {"municipality", "province_code", "sector", "farm", "discharge"}: discharge is who releases to water, "edar" (5.f, urban waste water
+    treatment plants of 100,000 population equivalents or more), "fish" (7.b, aquaculture of 1,000 t a year or more) or "rest"."""
     out = {}
     for r in _records(xml_bytes, "Complejo", COMPLEX_FIELDS):
         if not r["CodigoPRTR"]:
             continue
         out[r["CodigoPRTR"]] = {"municipality": r["Municipio"], "province_code": province(r["Provincia"]),
-                                "sector": sector(r["CodPRTRDEI"]), "farm": farm(r["CodPRTRDEI"])}
+                                "sector": sector(r["CodPRTRDEI"]), "farm": farm(r["CodPRTRDEI"]),
+                                "discharge": "edar" if r["CodPRTRDEI"].startswith("5.f") else "fish" if farm(r["CodPRTRDEI"]) == "fish" else "rest"}
     return out
 
 
@@ -149,6 +158,27 @@ def parse_emissions(xml_bytes, year: int) -> dict:
             raise ValueError(f"prtr: bad row of complex {r['CodigoPRTR']}: {r['Contaminante']!r} {kg}")
         bucket = out.setdefault(r["CodigoPRTR"], {}).setdefault(medium(r["MedioReceptor"]), {})
         bucket[r["Contaminante"]] = bucket.get(r["Contaminante"], 0.0) + kg
+    return out
+
+
+def direct_water(xml_bytes, complexes: dict) -> dict:
+    """Spain: pollutant of WATER_POLLUTANTS -> {"complexes", "edar"|"fish"|"rest": {"sea"|"river": {"kg", "n"}}}, direct releases only (WATER_TO)."""
+    to = {name_keys(k)[0]: v for k, v in WATER_TO.items()}
+    kg: dict = {}
+    for r in _records(xml_bytes, "Emision", EMISSION_FIELDS):
+        if r["Contaminante"] not in WATER_POLLUTANTS or medium(r["MedioReceptor"]) != "water":
+            continue
+        key = name_keys(r["MedioReceptor"])[0]
+        if key not in to:
+            raise ValueError(f"prtr: unknown receiving water {r['MedioReceptor']!r} (add it to WATER_TO)")
+        if to[key] and float(r["CantidadTotalkgporaño"]) > 0:
+            cell = kg.setdefault(r["Contaminante"], {}).setdefault((complexes[r["CodigoPRTR"]]["discharge"], to[key]), {})
+            cell[r["CodigoPRTR"]] = cell.get(r["CodigoPRTR"], 0.0) + float(r["CantidadTotalkgporaño"])
+    out = {}
+    for p, cells in sorted(kg.items()):
+        out[p] = {"complexes": len({c for cell in cells.values() for c in cell})}
+        for (who, where), cell in sorted(cells.items()):
+            out[p].setdefault(who, {})[where] = {"kg": round(sum(cell.values()), 3), "n": len(cell)}
     return out
 
 
@@ -271,7 +301,7 @@ class Prtr(Source):
         "titulares (muchas granjas son de personas físicas). Contaminante ausente = no notificado, nunca 0.",
         used_for=["Ficha del municipio (Servicios y cuentas): complejos del registro y CO2 emitido al aire, con el total de la "
                   "provincia (emisiones.json); un municipio con 1 o 2 complejos no da cifras propias",
-                  "Página Emisiones por provincia: CO2, metano, amoniaco y óxidos de nitrógeno emitidos al aire, y número de granjas, por provincia, y evolución del CO2 y los óxidos de nitrógeno desde 2019 (provincias.json)"],
+                  "Página Emisiones por provincia: CO2, metano, amoniaco y óxidos de nitrógeno emitidos al aire, y número de granjas, por provincia, evolución del CO2 y los óxidos de nitrógeno desde 2019, y nitrógeno y fósforo vertidos al agua en España (provincias.json)"],
     )
 
     def _emission_files(self):
@@ -305,6 +335,7 @@ class Prtr(Source):
         emissions = parse_emissions(_xml(epath.read_bytes()), year)
         doc = aggregate(complexes, emissions, load_interim("gisco_lau")["municipalities"])
         verify(doc)
+        water = direct_water(_xml(epath.read_bytes()), complexes)
         history = {}
         for y, p in past.items():
             em = parse_emissions(_xml(p.read_bytes()), y)
@@ -317,4 +348,4 @@ class Prtr(Source):
               f"({len(doc['unmatched'])} names not joined)")
         got = (fetch.read_manifest(self.info.id).get(COMPLEXES_RAW) or {}).get("retrieved") or ""
         return {"vintage": f"PRTR-España, emisiones de {year}", "_files": [COMPLEXES_RAW, *(p.name for p in past.values()), epath.name], "year": year,
-                "complexes_date": got[:10] or None, **doc, "history": history}
+                "complexes_date": got[:10] or None, **doc, "history": history, "water_direct": water}

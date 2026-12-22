@@ -4,12 +4,14 @@
 --ch1:#e1f2ee;--ch2:#aedacf;--ch3:#5fb0a3;--ch4:#26817a;--ch5:#0b4f49;--ch:#0f766e;
 --nh1:#fae6ee;--nh2:#eeb5cb;--nh3:#d97aa0;--nh4:#b0457a;--nh5:#6d1f49;--nh:#b0457a;
 --fa1:#efeafb;--fa2:#cfc0f0;--fa3:#a58ade;--fa4:#7652bd;--fa5:#402479;--fa:#7652bd;
+--wa1:#0b86a8;--wa2:#c2502e;--wa3:#a9a498;--wa4:#5d6f9e;--wa5:#b3bedb;
 --no1:#e4eefa;--no2:#b2cff0;--no3:#6fa3dd;--no4:#2f6db0;--no5:#153f70;--no:#2f6db0}
 html[data-theme="dark"]{--em-nd:#3a3f44;--em-edge:#101214;
 --co1:#33260f;--co2:#5f431a;--co3:#96691f;--co4:#cf9530;--co5:#f8d48c;--co:#cf9530;
 --ch1:#143430;--ch2:#1f5f57;--ch3:#2b8a7d;--ch4:#45b3a2;--ch5:#9be8da;--ch:#2cc4b0;
 --nh1:#3a1a2a;--nh2:#6a2b4a;--nh3:#a2436f;--nh4:#d8709f;--nh5:#f7bdd6;--nh:#d8709f;
 --fa1:#251c3f;--fa2:#43307a;--fa3:#6b4fbb;--fa4:#9c82ea;--fa5:#d9ccff;--fa:#9c82ea;
+--wa1:#2fa8c9;--wa2:#e0785a;--wa3:#6b7278;--wa4:#8fa2d6;--wa5:#475482;
 --no1:#152a42;--no2:#224a77;--no3:#3470b3;--no4:#5f9fe6;--no5:#b8d8fb;--no:#5f9fe6}
 .r-co2{--q1:var(--co1);--q2:var(--co2);--q3:var(--co3);--q4:var(--co4);--q5:var(--co5);--q:var(--co)}
 .r-ch4{--q1:var(--ch1);--q2:var(--ch2);--q3:var(--ch3);--q4:var(--ch4);--q5:var(--ch5);--q:var(--ch)}
@@ -65,6 +67,14 @@ sub{font-size:.72em;line-height:0}
 .em-k ul{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:8px}.em-k li{display:grid;grid-template-columns:1fr auto;gap:2px 8px;font-size:13.5px}.em-k li b{font-weight:600;font-variant-numeric:tabular-nums}
 .em-k .track{grid-column:1/-1;display:block;height:6px}.em-k .track i{background:var(--q)}
 .em-far h3{font:600 15px/1.2 var(--head);margin:0 0 4px 6px}
+/* Water: two bars, where it comes from and where it goes. Its own hues: none of them is one of the pollutants to air. */
+.em-wa{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px;margin-top:16px;scroll-margin-top:70px}
+.em-wh{display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:space-between;align-items:center}.em-wa h2{font:700 22px/1.2 var(--head);margin:0}.em-wa h3{font:600 15px/1.2 var(--head);margin:0 0 8px}
+.em-wa .em-from{margin:4px 0 16px;min-height:0;font-size:13px}.em-wn{font-size:13px;color:var(--muted);line-height:1.45;margin:16px 0 0;max-width:900px}
+.em-seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px}.em-seg button{min-height:36px;padding:0 14px;border:0;border-radius:999px;background:none;color:var(--muted);font:500 13.5px/1 var(--text);cursor:pointer}.em-seg button[aria-pressed="true"]{background:var(--surface-2);color:var(--ink)}
+.em-w2{display:grid;grid-template-columns:1fr 1fr;gap:20px 44px}.em-wb{display:flex;gap:2px;height:22px}.em-wb i:first-child{border-radius:4px 0 0 4px}.em-wb i:last-child{border-radius:0 4px 4px 0}
+.em-wk{list-style:none;margin:10px 0 0;padding:0;font-size:14px}.em-wk li{display:grid;grid-template-columns:12px 1fr auto;gap:10px;align-items:center;padding:4px 0}.em-wk i{width:12px;height:12px;border-radius:3px}.em-wk b{font-weight:600;font-variant-numeric:tabular-nums}
+.w-edar{background:var(--wa1)}.w-fish{background:var(--wa2)}.w-rest{background:var(--wa3)}.w-sea{background:var(--wa4)}.w-riv{background:var(--wa5)}
 .em-notes{list-style:none;margin:14px 0 0;padding:0;max-width:900px}.em-notes li{position:relative;padding:5px 0 5px 16px;font-size:13px;color:var(--muted);line-height:1.45}
 .em-notes li::before{content:"";position:absolute;left:2px;top:12px;width:6px;height:6px;border-radius:50%;background:var(--accent)}
 .em-tb{background:var(--surface);border:1px solid var(--line);border-radius:16px;overflow:hidden}
@@ -86,7 +96,7 @@ sub{font-size:.72em;line-height:0}
 .em{padding-top:14px}.em-four{grid-template-columns:minmax(0,1fr);gap:12px}.em-from{min-height:0}
 .em-g{gap:12px}.em-g b{font-size:20px}
 .em-yr{gap:4px}.em-g .em-yr b{font-size:11.5px}.em-yr small{white-space:nowrap}.em-yr li:not(:first-child):not(:last-child) small{visibility:hidden;overflow:hidden}.em-yr li:first-child small{text-align:left}.em-yr li:last-child small{direction:rtl} /* no room for six years */
-.em-far{grid-template-columns:minmax(0,1fr);gap:16px;padding:14px}.em-tb .g{display:none}
+.em-far{grid-template-columns:minmax(0,1fr);gap:16px;padding:14px}.em-wa{padding:14px}.em-w2{grid-template-columns:minmax(0,1fr)}.em-tb .g{display:none}
 .em-tb table{font-size:12.5px;table-layout:fixed}.em-tb th:first-child{width:27%}.em-tb td,.em-tb th button{padding:0 5px}.em-tb td i{display:none}.em-tb th button{font-size:12px;line-height:1.2;overflow-wrap:anywhere}.em-tb td button{font-size:12.5px}
 }
 /* Height held only while main#app holds the skeleton from the HTML (p.loading), so what comes after it starts below the first screen and does not move when the data arrives. */

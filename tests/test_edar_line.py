@@ -1,0 +1,85 @@
+"""The line "Aguas residuales" of the municipality page (web/home/facts.js edarHTML, variant A chosen on 22-12-2026) and its data file
+(pipeline/build/depuradoras_municipios.py): which municipality each treatment plant serves."""
+import json
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+from pipeline.build import depuradoras_municipios as B
+
+ROOT = Path(__file__).resolve().parent.parent
+WEB = ROOT / "web"
+STRICT = "más riguroso (elimina nitrógeno o fósforo)"
+
+
+def plant(code, name="X", treatment="secundario", bad=False):
+    return [code, name, -3.0, 40.0, 10, 20, "< 2.000 h.e.", treatment, bad]
+
+
+class Owner(unittest.TestCase):
+    def test_the_code_carries_the_municipality_with_one_or_two_digits_of_basin(self):
+        self.assertEqual([B.owner(c) for c in ("ES10030020001010E", "ES3330690411010E", "ES9430380002020E", "ES10120270001010E1")], ["03002", "33069", "43038", "12027"])
+
+    def test_wrong_codes_go_to_the_municipality_of_their_name(self):
+        self.assertEqual((B.owner("ES8191300004010E"), B.owner("ES12270130101010E")), ("19262", "27902"))  # Tamajón is not Guadalajara; Burela split from Cervo
+        self.assertIsNone(B.owner("ES1290040001011E"))
+        with self.assertRaises(ValueError):
+            B.owner("ES12E")
+
+    def test_build(self):
+        items = [plant("ES10030020001010E"), plant("ES10030020002010E", "MAZAGON", "mas_riguroso", True), plant("ES3330690411010E", "Y", "primario", None), plant("ES1290040001011E")]
+        doc = B.build_doc({"year": 2023, "items": items}, {"03002", "33069"})
+        self.assertEqual(doc["municipios"], {"03002": {"t": [0, 1, 1], "b": 1, "w": ["Mazagón"]}, "33069": {"t": [1, 0, 0], "x": 1}})
+        with self.assertRaises(ValueError):
+            B.build_doc({"year": 2023, "items": items}, {"03002"})
+
+
+class CommittedFile(unittest.TestCase):
+    def test_check_and_known_towns(self):
+        self.assertEqual([m for s, m in B.check(WEB / "data") if s != "PASS"], [])
+        doc = json.loads((WEB / "data" / "depuradoras_municipios.json").read_text(encoding="utf-8"))
+        m = doc["municipios"]
+        self.assertEqual((m["41091"], m["02003"], m["02901"]), ({"t": [0, 0, 4]}, {"t": [0, 1, 0], "b": 1}, {"t": [0, 1, 0]}))  # Sevilla; Albacete without Pozo Cañada's
+        self.assertNotIn("08019", m)  # Barcelona: its plants carry the codes of its neighbours
+        self.assertNotIn("29004", m)  # Alfarnatejo: not Bajo Guadalhorce
+        self.assertEqual({n for r in m.values() for n in r.get("w", [])}, set(B.NAMES.values()))  # no name left over
+        self.assertEqual(set(B.OWNER) - {i[0] for i in json.loads((WEB / "data" / "depuradoras.json").read_text(encoding="utf-8"))["items"]}, set())
+
+
+@unittest.skipUnless(shutil.which("node"), "node not installed")
+class Line(unittest.TestCase):
+    def test_sentences(self):
+        d = {"year": 2023, "municipios": {
+            "1": {"t": [0, 1, 0]}, "2": {"t": [0, 1, 0], "b": 1}, "3": {"t": [0, 0, 2]}, "4": {"t": [0, 0, 9]}, "5": {"t": [0, 2, 5], "b": 1, "w": ["Mazagón"]},
+            "6": {"t": [1, 1, 1], "b": 1, "w": ["<b>"], "x": 1}, "7": {"t": [1, 0, 0], "x": 1}, "8": {"t": [0, 2, 0], "b": 2, "w": ["A", "B"]}, "9": {"t": [0, 3, 0], "x": 1}}}
+        prog = (f"const {{ edarHTML, FACT_FILES }} = await import({json.dumps((WEB / 'home' / 'facts.js').as_uri())});\nconst d = {json.dumps(d)};\n"
+                "console.log(JSON.stringify({ out: Object.keys(d.municipios).map((c) => edarHTML(d, c)), none: edarHTML(d, '08019'), files: FACT_FILES.edar }));\n")
+        with tempfile.TemporaryDirectory() as td:
+            f = Path(td) / "t.mjs"
+            f.write_text(prog, encoding="utf-8")
+            got = json.loads(subprocess.run(["node", str(f)], capture_output=True, text=True, check=True).stdout)
+        head, end = '<p class="cap m-extra m-edar">🚰 Aguas residuales 2023: <b>', "</p>"
+        self.assertEqual(got["out"], [head + t + end for t in (
+            "1 depuradora</b> con tratamiento secundario; rendimiento declarado <b>correcto</b>",
+            "1 depuradora</b> con tratamiento secundario; rendimiento declarado <b>insuficiente</b>",
+            f"2 depuradoras</b>, las dos con tratamiento {STRICT}; rendimiento declarado <b>correcto</b> en las dos",
+            f"9 depuradoras</b>, todas con tratamiento {STRICT}; rendimiento declarado <b>correcto</b> en todas",
+            f"7 depuradoras</b>, 5 con tratamiento {STRICT} y 2 con tratamiento secundario; rendimiento declarado <b>insuficiente en 1</b> (Mazagón)",
+            f"3 depuradoras</b>, 1 con tratamiento {STRICT}, 1 con tratamiento secundario y 1 con tratamiento primario; rendimiento declarado <b>insuficiente en 1</b> (&lt;b&gt;); 1 sin dato",
+            "1 depuradora</b> con tratamiento primario; rendimiento sin dato",
+            "2 depuradoras</b>, las dos con tratamiento secundario; rendimiento declarado <b>insuficiente</b> en las dos",
+            "3 depuradoras</b>, todas con tratamiento secundario; rendimiento declarado <b>correcto</b> en 2; 1 sin dato")])
+        self.assertEqual((got["none"], got["files"]), ("", "depuradoras_municipios"))
+
+    def test_wiring(self):
+        js = (WEB / "simple" / "simple.js").read_text(encoding="utf-8")
+        self.assertIn("h(F.alq, alqHTML) + h(F.edar, edarHTML) + h(F.prtr, prtrHTML)", js)
+        self.assertIn("F.edar.municipios[code] ? att('edar') : ''", js)
+        self.assertIn('<link rel="modulepreload" href="home/facts.js?v=10">', (WEB / "municipio.html").read_text(encoding="utf-8"))
+        self.assertIn("../home/facts.js?v=10'", js)
+
+
+if __name__ == "__main__":
+    unittest.main()

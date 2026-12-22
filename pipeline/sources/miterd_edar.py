@@ -70,7 +70,7 @@ class MiterdEdar(Source):
         license="Aviso legal del MITECO (Ley 37/2007 y RD 1495/2011): reutilización citando la fuente, sin sugerir respaldo y manteniendo la fecha de los datos; no es CC BY",
         description="Depuradoras de aguas residuales urbanas de España según el cuestionario de 2023 de la Directiva 91/271/CEE: posición, carga entrante, capacidad, "
         "tramo de tamaño, nivel de tratamiento y cumplimiento declarado.",
-        used_for=["Capa de depuradoras"],
+        used_for=["Capa de depuradoras", "Ficha del municipio (Servicios y cuentas): depuradoras que lo sirven, tratamiento y rendimiento declarado (depuradoras_municipios.json)"],
     )
 
     def fetch(self, force=False):
