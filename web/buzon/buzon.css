@@ -52,7 +52,7 @@ html.buz-bloq{overflow:hidden}
 .buz-ok-h{font-weight:600;font-size:1.05rem;color:var(--b-acc)}
 
 /* A: boton junto al contenido */
-.buz-ctx{margin:28px 0 8px}
+.buz-ctx{margin:28px auto 8px}
 .buz-btn2{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border:1px solid var(--b-line);border-radius:999px;
   background:transparent;color:var(--b-ink);font:inherit;font-size:.95rem;cursor:pointer}
 .buz-btn2 .buz-ic{color:var(--b-acc)}

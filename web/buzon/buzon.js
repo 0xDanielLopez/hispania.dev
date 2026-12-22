@@ -255,7 +255,7 @@
       tarjeta.appendChild(form); ctxNodo = tarjeta;
     }
     if (VAR === 'a' && C.ancla) { // boton discreto junto al contenido
-      ctxNodo = el('div', 'buz-ctx'); const b = conIcono(el('button', 'buz-btn2'), P.ctx); b.type = 'button';
+      ctxNodo = el('div', 'buz-ctx wrap'); const b = conIcono(el('button', 'buz-btn2'), P.ctx); b.type = 'button';
       b.addEventListener('click', () => abrir(b, false)); ctxNodo.appendChild(b);
     }
     if (VAR === 'b') { // boton flotante en todas las paginas
@@ -272,7 +272,7 @@
 
     function asegurar() {
       if (ctxNodo && !ctxNodo.isConnected) { const a = document.querySelector(C.ancla); if (a) a.after(ctxNodo); }
-      if (!pieNodo.isConnected) { const f = document.querySelector(C.pie || 'footer'); if (f) f.appendChild(pieNodo); }
+      if (!pieNodo.isConnected) { const f = document.querySelector(C.pie || 'footer'); if (f) (f.querySelector('.wrap:last-child') || f).appendChild(pieNodo); } // dentro del .wrap del pie: mismo margen que su texto
     }
     asegurar();
     let pendiente = false;
