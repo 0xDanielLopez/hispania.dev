@@ -169,6 +169,19 @@ class Assemble(unittest.TestCase):
         self.assertEqual(by, {new: [29.0, 38.0], "Cabildo Insular de Fuerteventura": [10.0, 11.0]})
         self.assertEqual(out["provinciales_without_figures"], ["Consejo Insular de Formentera"])
 
+    def test_renamed_town_hall_is_one_series_and_two_figures_for_a_month_are_an_error(self):
+        # 22-12-2026: the file of 2026-10 turned round the two names of Alicante, Elche, Gijón and Castellón
+        munis = [{"code": "03014", "name": "Alacant/Alicante", "province": "03"}]
+
+        def f(*rows):
+            return {"ccaa": {}, "local": [{"type": "Ayuntamiento", "name": n, "province": "Alicante/Alacant", "days": d} for n, d in rows]}
+        old, new = "Alicante/Alacant", "Alacant/Alicante"
+        out = hp.assemble({"2026-08": f((old, 20.0)), "2026-09": f((old, None)), "2026-10": f((new, 22.0))}, munis)
+        self.assertEqual([(a["code"], a["s"]) for a in out["ayuntamientos"]], [("03014", [20.0, None, 22.0])])
+        self.assertEqual(out["unmatched"], [])
+        with self.assertRaisesRegex(ValueError, "both have a figure in 2026-10"):
+            hp.assemble({"2026-08": f((old, 20.0)), "2026-10": f((old, 21.0), (new, 22.0))}, munis)
+
     def test_alias_needs_the_exact_name_and_province(self):
         x = {"type": "Diputación/Consejo/Cabildo", "name": "Cabildo Insular de Lanzarote", "province": "Palmas, las", "days": 1.0}
         self.assertEqual(hp.canonical_provincial(x)["name"], "Cabildo Insular de Lanzarote y La Graciosa")

@@ -212,10 +212,17 @@ def assemble(files: dict[str, dict], municipalities: list[dict]) -> dict:
         if r["code"] is None or r["code"] not in by_code:
             unmatched.append({"name": r["raw"], "province": r["province"]})
         elif r["code"] in seen:
-            raise ValueError(f"hacienda_pmp: {r['raw']!r} and {seen[r['code']]!r} both match INE {r['code']}")
+            # a renamed town hall ("Alicante/Alacant" until 2026-09, "Alacant/Alicante" from 2026-10) is one series; two figures for one month are not
+            raw, first = seen[r["code"]]
+            clash = [m for m, a, b in zip(months, first["s"], r["s"]) if a is not None and b is not None]
+            if clash:
+                raise ValueError(f"hacienda_pmp: {r['raw']!r} and {raw!r} both match INE {r['code']} and both have a figure in {clash[0]}")
+            first["s"] = [b if a is None else a for a, b in zip(first["s"], r["s"])]
+            print(f"    hacienda_pmp: {r['raw']!r} and {raw!r} are the same town hall ({r['code']})")
         else:
-            seen[r["code"]] = r["raw"]
-            matched.append({"code": r["code"], "name": by_code[r["code"]], "s": r["s"]})
+            row = {"code": r["code"], "name": by_code[r["code"]], "s": r["s"]}
+            seen[r["code"]] = (r["raw"], row)
+            matched.append(row)
     ccaa: dict[str, list] = {}
     for m in months:
         for name, v in files[m]["ccaa"].items():
