@@ -58,7 +58,7 @@ class EmisionesPageTest(unittest.TestCase):
         self.assertIn('role="alert"', JS)
 
     def test_every_figure_says_what_it_is(self):
-        for t in ("Cada cifra suma 3 o más complejos", "sin cifra no significa cero", "y menos de 3 dieron emisiones al aire", "provincias con cifra. ", "No están el tráfico", "no damos su cifra",
+        for t in ("Cada cifra suma 3 o más complejos", "sin cifra no significa cero", "y menos de 3 dieron emisiones al aire", "provincias con cifra. ", "No están el tráfico", "con métodos distintos según la comunidad: compara con cuidado", "no damos su cifra",
                   "no sobre todas las emisiones de España", "el Ministerio no respalda esta página", "D.meta.attribution", "© EuroGeographics (uso no comercial)"):
             self.assertIn(t, JS)
         # the lines on where each pollutant comes from were measured on the files of 2024: measure again before a new year goes out (note above POLL)

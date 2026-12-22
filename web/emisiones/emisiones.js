@@ -80,6 +80,8 @@ function farms() {
 function notes() {
   const low = P.filter((p) => p.c != null && !KEYS.some((k) => p.air && p.air[k] != null)), few = P.filter((p) => p.c == null).map((p) => p.name);
   const a = ['Solo cuentan los complejos del registro PRTR: grandes industrias, centrales, vertederos y granjas grandes. No están el tráfico, las calefacciones ni las granjas pequeñas.',
+    // measured on 2019-2024 (22-12-2026): most pig farms of Aragón still declare with fixed factors (8.5 t of ammonia the median one, 4.2 t in Cataluña); those that changed method declare x0.55 of ammonia and x2.7 of methane
+    'Las granjas calculan su metano y su amoniaco con métodos distintos según la comunidad: compara con cuidado esas dos cifras entre provincias.',
     'Cada cifra suma 3 o más complejos. Por debajo de un umbral no hay obligación de declarar: sin cifra no significa cero.',
     ...low.map((p) => `${p.name} sale en gris: en ${D.year} declararon ${grp(p.r)} de sus ${grp(p.c)} complejos, y menos de 3 dieron emisiones al aire.`)];
   if (few.length) a.push(`${list(few)} ${few.length > 1 ? 'tienen' : 'tiene'} menos de 3 complejos: no damos su cifra.`);
