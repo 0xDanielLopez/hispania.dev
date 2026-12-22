@@ -7,7 +7,8 @@ Two downloads of the register (prtr-es.miteco.gob.es, Informes > Descargas), eac
     (CodPRTRDEI, "7.a.ii": the first number is the sector) and the names of the complex and of its owner.
   - PRTR_Espana_MITECO_emisiones<year>.zip: one row per complex, pollutant and receiving medium of that year (air, water
     in its many kinds, soil), in kg. The newest year published is looked for from last year back (2024 on 21-12-2026;
-    2025 answered 404).
+    2025 answered 404). The files of the years before it, back to 2019, are kept too, only for the totals per province of
+    two pollutants (HISTORY below).
 What this source keeps and what it never keeps:
   - Many complexes are farms whose owner is a natural person, and the file names them (complex and parent company). This
     source reads only the code, the municipality, the province and the activity code of each complex, and the code,
@@ -44,6 +45,12 @@ PAGE = "https://prtr-es.miteco.gob.es/informes/descargas.aspx"
 LICENSE_URL = "https://prtr-es.miteco.gob.es/pie/Aviso-Legal-637102007.html"
 COMPLEXES_RAW = "Complejos.zip"
 FIRST_YEAR = 2020  # the oldest year looked for: older ones are there, but a new year never goes back
+# Year by year, per province: only the two pollutants whose change is a change in what the complexes release. Methane and ammonia
+# stay out: they come from farms, and farms changed the way they work them out between 2021 and 2024, not all regions at once
+# (measured on 22-12-2026: same pig farms of Aragón, x0.55 ammonia and x2.7 methane for those that left the fixed factors, x1.00 for the rest).
+HISTORY_FROM = 2019
+HISTORY = ("Dióxido de carbono (CO2)", "Óxidos de nitrógeno (NOx/NO2)")
+MIN_REPORTING_PAST = 5_000  # 5,673 complexes in 2019, the lowest
 # Fields read from each record; nothing else of the record is kept.
 COMPLEX_FIELDS = ("CodigoPRTR", "Municipio", "Provincia", "CodPRTRDEI")
 EMISSION_FIELDS = ("CodigoPRTR", "AnyoReferencia", "Contaminante", "CantidadTotalkgporaño", "MedioReceptor")
@@ -173,6 +180,18 @@ def _count(area: dict, c: dict, rel: dict | None) -> None:
         _add(area["releases"], rel)
 
 
+def past_year(complexes: dict, emissions: dict) -> dict:
+    """province -> {pollutant of HISTORY -> {"kg", "n"}} of one earlier year, to air, over the complexes of today's register. The one or two
+    a year that are no longer in it have no province and stay out (22-12-2026: 6 in five years, under 0.01 % of the CO2 and of the NOx)."""
+    out: dict = {}
+    for cid, rel in emissions.items():
+        prov = (complexes.get(cid) or {}).get("province_code")
+        air = {p: kg for p, kg in rel.get("air", {}).items() if p in HISTORY}
+        if prov and air:
+            _add(out.setdefault(prov, {}), {"air": air})
+    return {p: _rounded(rel)["air"] for p, rel in sorted(out.items())}
+
+
 def _close(area: dict) -> dict:
     area["sectors"] = dict(sorted(area["sectors"].items()))
     area["releases"] = _rounded(area["releases"])
@@ -252,7 +271,7 @@ class Prtr(Source):
         "titulares (muchas granjas son de personas físicas). Contaminante ausente = no notificado, nunca 0.",
         used_for=["Ficha del municipio (Servicios y cuentas): complejos del registro y CO2 emitido al aire, con el total de la "
                   "provincia (emisiones.json); un municipio con 1 o 2 complejos no da cifras propias",
-                  "Página Emisiones por provincia: CO2, metano, amoniaco y óxidos de nitrógeno emitidos al aire, y número de granjas, por provincia (provincias.json)"],
+                  "Página Emisiones por provincia: CO2, metano, amoniaco y óxidos de nitrógeno emitidos al aire, y número de granjas, por provincia, y evolución del CO2 y los óxidos de nitrógeno desde 2019 (provincias.json)"],
     )
 
     def _emission_files(self):
@@ -266,7 +285,8 @@ class Prtr(Source):
         for year in range(datetime.date.today().year - 1, FIRST_YEAR - 1, -1):  # the newest year published
             url = EMISSIONS_URL.format(year=year)
             if fetch.url_exists(url, timeout=60):
-                self.download(url, f"emisiones{year}.zip", force=force, expect_binary=True)
+                for y in range(year, HISTORY_FROM - 1, -1):
+                    self.download(EMISSIONS_URL.format(year=y), f"emisiones{y}.zip", force=force, expect_binary=True)
                 return
         raise RuntimeError(f"prtr: no emissions file from {FIRST_YEAR} on")
 
@@ -277,14 +297,24 @@ class Prtr(Source):
             raise FileNotFoundError("no PRTR files in data/raw/prtr - run: uv run python -m pipeline fetch prtr")
         epath = files[-1]
         year = int(epath.stem.removeprefix("emisiones"))
+        past = {y: self.raw_dir / f"emisiones{y}.zip" for y in range(HISTORY_FROM, year)}
+        missing = [p.name for p in past.values() if not p.exists()]
+        if missing:
+            raise FileNotFoundError(f"prtr: {', '.join(missing)} not in data/raw/prtr - run: uv run python -m pipeline fetch prtr")
         complexes = parse_complexes(_xml(cpath.read_bytes()))
         emissions = parse_emissions(_xml(epath.read_bytes()), year)
         doc = aggregate(complexes, emissions, load_interim("gisco_lau")["municipalities"])
         verify(doc)
+        history = {}
+        for y, p in past.items():
+            em = parse_emissions(_xml(p.read_bytes()), y)
+            history[str(y)] = past_year(complexes, em)
+            if len(em) < MIN_REPORTING_PAST or not all(any(k in v for v in history[str(y)].values()) for k in HISTORY):
+                raise ValueError(f"prtr: the file of {y} has {len(em)} complexes, or none with {' or '.join(HISTORY)}")
         cov = doc["coverage"]
         print(f"    {cov['complexes']} complexes, {doc['nation']['reporting']} reported in {year}; "
               f"{len(doc['municipalities'])} municipalities; {cov['unmatched_complexes']} complexes without a municipality "
               f"({len(doc['unmatched'])} names not joined)")
         got = (fetch.read_manifest(self.info.id).get(COMPLEXES_RAW) or {}).get("retrieved") or ""
-        return {"vintage": f"PRTR-España, emisiones de {year}", "_files": [COMPLEXES_RAW, epath.name], "year": year,
-                "complexes_date": got[:10] or None, **doc}
+        return {"vintage": f"PRTR-España, emisiones de {year}", "_files": [COMPLEXES_RAW, *(p.name for p in past.values()), epath.name], "year": year,
+                "complexes_date": got[:10] or None, **doc, "history": history}

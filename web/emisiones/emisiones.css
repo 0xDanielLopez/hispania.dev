@@ -46,6 +46,17 @@ sub{font-size:.72em;line-height:0}
 .em-g div{border-left:4px solid var(--q);padding-left:12px;min-width:0}
 .em-g b{display:block;font:700 24px/1.15 var(--head);letter-spacing:-.01em}.em-g span{display:block;font-size:13px;color:var(--muted)}
 .em-no{font-size:14px}
+/* Year by year inside the card of the province: the first and the last year carry their figure, the others show it on hover or on a tap. */
+.em-g .em-ev{border:0;padding:0;margin-top:12px}.em-ev strong{color:var(--ink)}
+.em-yr{list-style:none;margin:0;padding:22px 0 0;height:112px;display:flex;gap:6px}
+.em-yr li{position:relative;flex:1;min-width:0;display:grid;grid-template:minmax(0,1fr) auto/minmax(0,1fr);justify-items:center}
+.em-yr i{align-self:end;width:100%;max-width:26px;border-radius:4px 4px 0 0;background:var(--q);opacity:.6}.em-yr li:last-child i,.em-yr li.at i{opacity:1}
+.em-yr small{width:calc(100% + 6px);border-top:1px solid var(--line);padding-top:4px;text-align:center;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.em-g .em-yr b{position:absolute;top:-22px;left:50%;transform:translateX(-50%);white-space:nowrap;font:600 12.5px/1.2 var(--text);letter-spacing:0;display:none}
+.em-g .em-yr li:first-child b{display:block;left:0;transform:none}.em-g .em-yr li:last-child b{display:block;left:auto;right:0;transform:none}
+.em-g .em-yr li.no b{display:block;top:auto;bottom:24px;left:50%;right:auto;transform:translateX(-50%) rotate(180deg);writing-mode:vertical-rl;font-weight:400;font-size:11.5px;color:var(--muted)}
+.em-g .em-yr:has(.at) li:not(.no):not(.at) b{display:none}.em-g .em-yr li.at b{display:block}
+@media (hover:hover){.em-g .em-yr:hover li:not(.no):not(:hover) b{display:none}.em-g .em-yr li:hover b{display:block}.em-yr li:hover i{opacity:1}}
 /* Farms: total and kinds, map, the eight largest. The map and the list reuse .em-card without its box. */
 .em-far{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) minmax(0,1fr);gap:28px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px;margin-top:16px;scroll-margin-top:70px}
 .em-far .em-card{display:block;background:none;border:0;border-radius:0;padding:0;grid-row:auto}
@@ -74,6 +85,7 @@ sub{font-size:.72em;line-height:0}
 .wrap{padding-left:14px;padding-right:14px}h1{font-size:27px}
 .em{padding-top:14px}.em-four{grid-template-columns:minmax(0,1fr);gap:12px}.em-from{min-height:0}
 .em-g{gap:12px}.em-g b{font-size:20px}
+.em-yr{gap:4px}.em-g .em-yr b{font-size:11.5px}.em-yr small{white-space:nowrap}.em-yr li:not(:first-child):not(:last-child) small{visibility:hidden;overflow:hidden}.em-yr li:first-child small{text-align:left}.em-yr li:last-child small{direction:rtl} /* no room for six years */
 .em-far{grid-template-columns:minmax(0,1fr);gap:16px;padding:14px}.em-tb .g{display:none}
 .em-tb table{font-size:12.5px;table-layout:fixed}.em-tb th:first-child{width:27%}.em-tb td,.em-tb th button{padding:0 5px}.em-tb td i{display:none}.em-tb th button{font-size:12px;line-height:1.2;overflow-wrap:anywhere}.em-tb td button{font-size:12.5px}
 }

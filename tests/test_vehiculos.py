@@ -79,7 +79,7 @@ class Html(unittest.TestCase):
         self.assertIn("h(F.ibi, ibiHTML) + h(F.veh, vehHTML)", js)
         self.assertIn("att('veh', 'Vehículos. ')", js)
         self.assertIn("vehHTML, alqHTML, prtrHTML, muniElecHTML } from '../home/facts.js?v=9'", js)
-        self.assertIn("simple/simple.js?v=49&d=62", (ROOT / "web" / "municipio.html").read_text(encoding="utf-8"))
+        self.assertIn("simple/simple.js?v=49&d=63", (ROOT / "web" / "municipio.html").read_text(encoding="utf-8"))
         self.assertTrue((ROOT / "web" / "data" / "vehiculos.json").is_file())
 
 

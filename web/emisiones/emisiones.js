@@ -38,6 +38,12 @@ export function model(provinces) {
   }
   return out;
 }
+// Year by year of one pollutant (field h of a province): a column per year, its height over the largest year, and the change from the first year with a figure to the last one.
+export function yearly(h, years) {
+  const top = Math.max(...h.map((v) => v || 0)), i = h.findIndex((v) => v != null), last = h[h.length - 1];
+  return { cols: h.map((v, n) => ({ y: years[n], v, pc: v == null ? 0 : Math.max(2, 100 * v / top) })), from: i < 0 ? null : years[i], change: last == null || i < 0 || i === h.length - 1 ? null : 100 * (last / h[i] - 1) };
+}
+export const signed = (x) => { const n = Math.round(x); return (n > 0 ? '+' : n < 0 ? '−' : '') + grp(Math.abs(n)) + ' %'; };
 // Farms per province (field g: 0 or 3 or more; absent when they are 1 or 2): the same order, rank and colour groups; a province with none has no colour group.
 export function farmModel(provinces) {
   const order = provinces.filter((p) => p.g > 0).sort((a, b) => b.g - a.g || a.code.localeCompare(b.code)), rank = {}, bin = {};
@@ -82,6 +88,7 @@ function notes() {
   const a = ['Solo cuentan los complejos del registro PRTR: grandes industrias, centrales, vertederos y granjas grandes. No están el tráfico, las calefacciones ni las granjas pequeñas.',
     // measured on 2019-2024 (22-12-2026): most pig farms of Aragón still declare with fixed factors (8.5 t of ammonia the median one, 4.2 t in Cataluña); those that changed method declare x0.55 of ammonia and x2.7 of methane
     'Las granjas calculan su metano y su amoniaco con métodos distintos según la comunidad: compara con cuidado esas dos cifras entre provincias.',
+    `De ${D.years[0]} a ${D.year} solo salen el CO2 y los óxidos de nitrógeno. Un salto grande suele ser una sola planta que abre, para o cierra.`,
     'Cada cifra suma 3 o más complejos. Por debajo de un umbral no hay obligación de declarar: sin cifra no significa cero.',
     ...low.map((p) => `${p.name} sale en gris: en ${D.year} declararon ${grp(p.r)} de sus ${grp(p.c)} complejos, y menos de 3 dieron emisiones al aire.`)];
   if (few.length) a.push(`${list(few)} ${few.length > 1 ? 'tienen' : 'tiene'} menos de 3 complejos: no damos su cifra.`);
@@ -94,6 +101,7 @@ function page() {
 <section class="blk alt" id="provincias" aria-labelledby="h-tb"><div class="wrap"><div class="bh"><h2 id="h-tb">Todas las provincias, ${esc(D.year)}</h2></div><div class="em-tb" id="tb"></div></div></section>`;
   $('foot').innerHTML = `<h2>Fuentes</h2><ul>
 <li><b>Emisiones</b>: ${esc(D.meta.attribution)} <a href="https://prtr-es.miteco.gob.es/informes/descargas.aspx" target="_blank" rel="noopener">PRTR-España</a></li>
+<li><b>Años anteriores</b>: los ficheros del registro desde ${D.years[0]}, con los complejos que siguen en él. Falta el año en que declararon menos de 3.</li>
 <li><b>Totales y porcentajes</b>: sobre la suma de las ${M.co2.order.length} provincias con cifra, no sobre todas las emisiones de España.</li>
 <li><b>Por habitante</b>: población del INE a 1 de enero de 2026.</li>
 <li><b>Granjas</b>: complejos del sector 7 del registro (cría intensiva de cerdos y aves, y acuicultura). Los tamaños mínimos son los del Real Decreto 508/2007.</li>
@@ -108,10 +116,16 @@ function tops() {
     document.querySelector(`.em-card[data-k="${k}"] ol`).innerHTML = o.slice(0, 5).map((p) => `<li><button type="button" data-c="${p.code}" aria-pressed="false"><span>${esc(p.name)}</span><b>${pct(share(k, p))}</b><span class="track" aria-hidden="true"><i style="width:${(100 * p.air[k] / o[0].air[k]).toFixed(1)}%"></i></span></button></li>`).join('');
   }
 }
+// Only CO2 and NOx (field h): methane and ammonia come from farms, which changed the way they work them out (see notes and sources/prtr.py HISTORY).
+function past(p, k) {
+  if (!p.h || !p.h[k]) return '<div class="em-ev"><span>Sin evolución: las granjas han cambiado su forma de calcularlo.</span></div>';
+  const e = yearly(p.h[k], D.years);
+  return `<div class="em-ev">${e.change == null ? '' : `<span><strong>${signed(e.change)}</strong> desde ${e.from}</span>`}<ol class="em-yr" aria-label="${esc(POLL[k].n)}, año a año">${e.cols.map((c) => { const t = c.v == null ? 'sin cifra' : fmt(c.v); return `<li${c.v == null ? ' class="no"' : ''}><span class="sh-sr">${c.y}: ${t}</span><b aria-hidden="true">${t}</b><i style="height:${c.pc.toFixed(1)}%"></i><small aria-hidden="true">${c.y}</small></li>`; }).join('')}</ol></div>`;
+}
 function summary() {
   const p = BY[sel], any = p.air && KEYS.some((k) => p.air[k] != null);
   $('fi').innerHTML = `<div class="em-hd"><h2>${esc(p.name)}</h2>${p.c == null ? '' : `<span>${grp(p.c)} complejos en el registro${p.g > 0 ? `, ${grp(p.g)} de ellos granjas` : ''}${p.r == null ? '' : `; ${grp(p.r)} declararon en ${esc(D.year)}`}</span>`}</div>`
-    + (any ? `<div class="em-g">${KEYS.map((k) => `<div class="r-${k}"><span>${POLL[k].h}</span>${p.air[k] == null ? '<b>Sin cifra</b>' : `<b>${fmt(p.air[k])}</b><span>Puesto ${M[k].rank[sel]} de ${M[k].order.length} · ${pct(share(k, p))} de la suma</span><span>${fmtPc(1000 * p.air[k] / p.population)} por habitante</span>`}</div>`).join('')}</div>` : `<p class="em-no">${esc(why(p))}</p>`);
+    + (any ? `<div class="em-g">${KEYS.map((k) => `<div class="r-${k}"><span>${POLL[k].h}</span>${p.air[k] == null ? '<b>Sin cifra</b>' : `<b>${fmt(p.air[k])}</b><span>Puesto ${M[k].rank[sel]} de ${M[k].order.length} · ${pct(share(k, p))} de la suma</span><span>${fmtPc(1000 * p.air[k] / p.population)} por habitante</span>${past(p, k)}`}</div>`).join('')}</div>` : `<p class="em-no">${esc(why(p))}</p>`);
 }
 function table() {
   const name = (a, b) => a.name.localeCompare(b.name, 'es'), order = sort === 'g' ? F.order : sort === 'n' ? [...P].sort(name) : M[sort].order;
@@ -146,6 +160,9 @@ function wire() {
     b.addEventListener('click', (e) => { const c = codeOf(e); if (!c) return; choose(c, true); if (touch && onMap(e)) tip(b, k, e, c); });
     b.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse') return; const c = onMap(e); hover(c); tip(b, k, e, c); });
     b.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'mouse') return; hover(null); tip(b); });
+  });
+  $('fi').addEventListener('pointerdown', (e) => { // a finger has no hover: a tap on a column shows its figure
+    const li = e.pointerType !== 'mouse' && e.target.closest('.em-yr li'); document.querySelectorAll('.em-yr .at').forEach((x) => x.classList.remove('at')); if (li) li.classList.add('at');
   });
   $('tb').addEventListener('click', (e) => {
     const s = e.target.closest('[data-s]');

@@ -1408,10 +1408,11 @@ Builder `pipeline/build/provincias.py` (`uv run python -m pipeline build provinc
 
 ```jsonc
 { "meta": {"attribution": "Fuente: PRTR-España, ...", "boundaries": "Límites provinciales: Eurostat GISCO, ... (uso no comercial); fuera de la licencia MIT de este proyecto.", "min_complexes": 3},
-  "year": 2024, "w": 1000, "h": 919,
+  "year": 2024, "years": [2019, 2020, 2021, 2022, 2023, 2024], "w": 1000, "h": 919,
   "farms": {"n": 4819, "c": 9430, "pigs": 4031, "birds": 755, "fish": 33},
   "provinces": [{"code": "01", "name": "Araba/Álava", "ccaa_name": "País Vasco", "population": 344637, "x": 474, "y": 99, "d": "M.. L.. Z M.. Z",
-                 "c": 97, "r": 68, "g": 4, "air": {"co2": 209957, "ch4": 1170, "nh3": 57, "nox": 2307}}] }
+                 "c": 97, "r": 68, "g": 4, "air": {"co2": 209957, "ch4": 1170, "nh3": 57, "nox": 2307},
+                 "h": {"co2": [null, 1, 2, 3, 4, 209957], "nox": [1, 2, 3, 4, 5, 2307]}}] }
 ```
 
 - 52 provinces ordered by code. `name`, `ccaa_name`, `population`: `mapa_municipios.json` `provinces`. `c`, `r`, `air` (CO2, CH4, NH3, NOx only): copied from `emisiones.json`
@@ -1420,6 +1421,9 @@ Builder `pipeline/build/provincias.py` (`uv run python -m pipeline build provinc
   other complexes, it is absent (22-12-2026: Illes Balears, Asturias and Cantabria, one farm each). `farms`: Spain, farms `n` of `c` complexes and their kinds (`pigs` = codes 7.a.ii and
   7.a.iii). Counts only: what farms release would need its own suppression against the municipal figures.
   `meta.attribution` and `min_complexes` are those of `emisiones.json`; `meta.boundaries` is the GISCO notice (non-commercial, outside the MIT licence).
+- `h`: tonnes of CO2 and NOx to air in each year of `years`; null when fewer than 3 complexes reported it that year. The last value is `air`; the others come from `history` of the `prtr`
+  interim. No methane or ammonia: farms changed the way they work them out between 2021 and 2024 (HISTORY in `pipeline/sources/prtr.py`). Two years of a province can show by
+  subtraction what one large plant released: accepted by the owner on 22-12-2026.
 - `d`: SVG path in the frame of `shapes` of `mapa_municipios.json` (`w` x `h`, same affine, Canarias in its inset), integers, absolute moves, one sub-path per ring, biggest
   ring first. Outer rings run one way and holes the other, so the nonzero and even-odd fill rules give the same picture.
 - How it is made: full-resolution rings of `gisco_lau` (neighbours share the vertices of a border); each edge used by two municipalities of the same province goes out and
@@ -1709,6 +1713,7 @@ on their own, their figures only go into their province). The source stays out o
   // and n = complexes that reported that pollutant
   "provinces": {"28": {"complexes": 0, "reporting": 0, "sectors": {}, "releases": {}}},   // same shape, over ALL complexes of the province (also those with no municipality)
   "nation": {"complexes": 9430, "reporting": 6643, "farms": {"birds": 755, "fish": 33, "pigs": 4031}, "releases": {}},   // farms: complexes of sector 7 by kind (prtr.FARMS); releases with n too
+  "history": {"2019": {"28": {"Dióxido de carbono (CO2)": {"kg": 123.456, "n": 7}}}},   // years 2019 to year-1, per province, to air, CO2 and NOx only (prtr.HISTORY)
   "coverage": {"complexes": 9430, "with_municipality": 9395, "matched": 9395, "unmatched_complexes": 35},
   "unmatched": []                                                   // municipality names the join could not resolve (place names only)
 }

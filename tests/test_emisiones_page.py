@@ -87,6 +87,12 @@ class EmisionesPageTest(unittest.TestCase):
         self.assertIn(".em-tb .g{display:none}", CSS)  # no room for a sixth column on a phone: the count is in the card of the province
         self.assertIn("de ellos granjas", JS)
 
+    def test_years_only_for_co2_and_nox(self):
+        self.assertEqual({tuple(p["h"]) for p in DATA["provinces"] if "h" in p}, {("co2", "nox")})
+        for t in ("Sin evolución: las granjas han cambiado su forma de calcularlo.", "Un salto grande suele ser una sola planta", 'class="sh-sr">${c.y}: ${t}', "Falta el año en que declararon menos de 3."):
+            self.assertIn(t, JS)
+        self.assertRegex(CSS, r"\.em-yr li\.at")  # a finger has no hover
+
     def test_keyboard_reaches_what_a_click_on_the_map_does(self):
         self.assertIn('<td><button type="button">', JS)  # every province, in the table
         self.assertIn("aria-pressed", JS)
@@ -118,6 +124,12 @@ class PurePartsTest(unittest.TestCase):
     def test_formats(self):
         got = node("process.stdout.write(JSON.stringify([E.fmt(10308527), E.fmt(957123), E.fmt(29), E.fmtPc(10081.4), E.fmtPc(83.9), E.fmtPc(2.34), E.fmtPc(0.154), E.fmtPc(0.0001), E.pct(13.32), E.pct(0.01), E.pct(0)]));")
         self.assertEqual(got, ["10,3 mill. t", "957.123 t", "29 t", "10,1 t", "84 kg", "2,3 kg", "154 g", "< 1 g", "13,3 %", "< 0,1 %", "0,0 %"])
+
+    def test_yearly(self):
+        got = node("const Y = [2019, 2020, 2021]; process.stdout.write(JSON.stringify([E.yearly([200, null, 50], Y), E.yearly([null, 10, 25], Y), E.yearly([5, 6, null], Y).change, E.yearly([null, null, 4], Y).change, E.yearly([1000, 0, 1], Y).cols[2].pc, E.signed(-42.8), E.signed(155.2), E.signed(0.2)]));")
+        self.assertEqual(got[0], {"cols": [{"y": 2019, "v": 200, "pc": 100}, {"y": 2020, "v": None, "pc": 0}, {"y": 2021, "v": 50, "pc": 25}], "from": 2019, "change": -75})
+        self.assertEqual((got[1]["from"], got[1]["change"]), (2020, 150))
+        self.assertEqual(got[2:], [None, None, 2, "−43 %", "+155 %", "0 %"])
 
     def test_province_of_the_hash(self):
         got = node("const k = (c) => ['22', '41'].includes(c); process.stdout.write(JSON.stringify(['#p=22', '#m=41091', '#p=99', '#mapas', '', '#m=4109', '#p=41&m=22125'].map((h) => E.hashProvince(h, k))));")

@@ -123,7 +123,9 @@ class Project(unittest.TestCase):
            "provincias": {"01": {"c": 9, "r": 8, "air": {"co2": 100, "ch4": 5, "co": 3, "sox": 2, "nox": 7}, "water": {"n": 1}},
                           "39": {"c": 4, "r": 1, "water": {"n": 1}}}, "nation": {"c": 15}}
     PRTR = {"provinces": {"01": {"complexes": 9, "sectors": {"1": 5, "7": 4}}, "39": {"complexes": 4, "sectors": {"2": 3, "7": 1}}},
-            "nation": {"complexes": 15, "farms": {"pigs": 3, "birds": 2}}}
+            "nation": {"complexes": 15, "farms": {"pigs": 3, "birds": 2}},
+            "history": {"2022": {"01": {P.PAST_KEYS["co2"]: {"kg": 2_500, "n": 3}, P.PAST_KEYS["nox"]: {"kg": 9_000, "n": 2}}, "39": {P.PAST_KEYS["co2"]: {"kg": 80_000, "n": 2}}},
+                        "2023": {"01": {P.PAST_KEYS["co2"]: {"kg": 90_400, "n": 5}, P.PAST_KEYS["nox"]: {"kg": 300, "n": 4}}}}}
     OUT = {c: [([(0, 0), (10, 0), (10, 10), (0, 10)], False)] for c in ("01", "39", "51")}
 
     def test_figures_are_copied_and_absent_where_absent(self):
@@ -135,6 +137,18 @@ class Project(unittest.TestCase):
         self.assertNotIn("water", rows["01"])
         self.assertTrue({"c", "r", "air"}.isdisjoint(rows["51"]))
         self.assertEqual(rows["51"]["name"], "Ceuta")
+
+    def test_years_never_show_one_or_two_complexes_and_end_in_the_published_figure(self):
+        doc = P.project(self.OUT, self.EMI, self.MAPA, self.PRTR)
+        rows = {r["code"]: r for r in doc["provinces"]}
+        self.assertEqual(doc["years"], [2022, 2023, 2024])
+        self.assertEqual(rows["01"]["h"], {"co2": [3, 90, 100], "nox": [None, None, 7]})  # 2 complexes; then 0.3 t
+        self.assertNotIn("h", rows["39"])  # two complexes and nothing else
+        self.assertNotIn("h", rows["51"])
+        ok = lambda d: [s for s, m in P.check_doc(d, self.EMI, self.MAPA) if "CO2 and NOx of every year" in m]
+        self.assertEqual(ok(doc), ["PASS"])
+        doc["provinces"][0]["h"]["co2"][-1] = 101
+        self.assertEqual(ok(doc), ["FAIL"])
 
     def test_farm_counts_never_show_one_or_two_complexes(self):
         doc = P.project(self.OUT, self.EMI, self.MAPA, self.PRTR)
@@ -169,6 +183,10 @@ class BuiltFile(unittest.TestCase):
         self.assertEqual(len(rows), 52)
         self.assertNotIn("air", rows["39"])  # Cantabria
         self.assertTrue({"c", "r", "air"}.isdisjoint(rows["51"]) and {"c", "r", "air"}.isdisjoint(rows["52"]))
+        self.assertEqual(doc["years"], [2019, 2020, 2021, 2022, 2023, 2024])
+        self.assertEqual(rows["22"]["h"]["co2"], [372391, 237270, 364578, 245368, 240248, 212854])  # Huesca, files of 22-12-2026
+        self.assertEqual([c for c, r in rows.items() if None in r.get("h", {}).get("co2", [None])], ["32", "39", "51", "52"])  # Ourense without 2022; Cantabria without 2021 and 2024
+        self.assertEqual([c for c, r in rows.items() if None in r.get("h", {}).get("nox", [None])], ["39", "51", "52"])
         self.assertEqual(rows["22"]["g"], 710)  # Huesca, register of 21-12-2026
         self.assertEqual([c for c, r in rows.items() if "c" in r and "g" not in r], ["07", "33", "39"])  # one farm each
         self.assertEqual(rows["01"]["d"].count("M"), 2)  # Araba/Álava with Treviño's hole

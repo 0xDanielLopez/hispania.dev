@@ -6,6 +6,8 @@
 * `g`: farms among those complexes (sector 7 of the register: pigs, poultry, aquaculture), from the `prtr` interim; 0 or 3 or more. With 1 or 2 it
   is absent, and so is it when the rest of the complexes would be 1 or 2 (the subtraction would show them). `farms`: Spain, {n: farms, c: complexes,
   pigs, birds, fish}. Counts only, never what farms release: that would need its own suppression against the municipal figures.
+* `h`: {co2, nox}, tonnes to air in each year of `years` (2019 to `year`), null when fewer than 3 complexes reported it (or they add up to under half a tonne). The last value is `air` itself, so a
+  figure held back in emisiones.json is held back here too; the earlier years come from the `prtr` interim (`history`), where nothing else of those years is published.
 * `d`: the outline of the province, an SVG path in the SAME frame as `shapes` of mapa_municipios.json (`w` x `h`, Canarias in its inset).
   Built from the full-resolution rings of the GISCO LAU interim: the edges used by two municipalities of the same province go out, the rest
   chain into rings, those are projected and only then simplified. A border shared with another province is cut into arcs at the points where
@@ -29,6 +31,7 @@ REQUIRES = ["gisco_lau", "prtr", "projection.json", "mapa_municipios.json", "emi
 PRODUCES = ["provincias.json"]
 
 AIR_KEYS = ("co2", "ch4", "nh3", "nox")
+PAST_KEYS = {"co2": "Dióxido de carbono (CO2)", "nox": "Óxidos de nitrógeno (NOx/NO2)"}  # sources/prtr.py HISTORY
 PROVINCE_KEYS = ("code", "name", "ccaa_name", "population")
 EPS = 0.45  # Douglas-Peucker tolerance in map units (the map is 1000 wide, 1 unit is about 1,1 km)
 MIN_PART_AREA = 2.0  # secondary rings smaller than this (map units squared, about 2,5 km2) are dropped
@@ -284,6 +287,15 @@ def farm_totals(nation: dict) -> dict:
     return {"n": sum(kinds.values()), "c": nation["complexes"], **{k: kinds.get(k, 0) for k in FARM_KINDS}}
 
 
+def series(code: str, air: dict, history: dict) -> dict:
+    """{co2, nox} -> tonnes per year, the earlier years of the interim and then the figure of emisiones.json; {} when there is none at all."""
+    out = {}
+    for key, name in PAST_KEYS.items():
+        cells = [(history[y].get(code) or {}).get(name) or {"kg": 0, "n": 0} for y in sorted(history)]
+        out[key] = [int(c["kg"] / 1000 + 0.5) or None if c["n"] >= MIN_COMPLEXES else None for c in cells] + [air.get(key)]
+    return out if any(v is not None for s in out.values() for v in s) else {}
+
+
 def project(outl: dict, emisiones: dict, mapa: dict, prtr: dict) -> dict:
     """The document from the outlines (`outlines()` result), emisiones.json, mapa_municipios.json and the prtr interim."""
     prov = {p["code"]: p for p in mapa["provinces"]}
@@ -302,13 +314,16 @@ def project(outl: dict, emisiones: dict, mapa: dict, prtr: dict) -> dict:
             air = {k: e["air"][k] for k in AIR_KEYS if k in (e.get("air") or {})}
             if air:
                 row["air"] = air
+            h = series(code, air, prtr["history"])
+            if h:
+                row["h"] = h
             g = farm_count(prtr["provinces"][code])
             if g is not None:
                 row["g"] = g
         rows.append(row)
     return {"meta": {"attribution": emisiones["meta"]["attribution"], "boundaries": NOTICE,
                      "min_complexes": emisiones["meta"]["min_complexes"]},
-            "year": emisiones["year"], "w": mapa["shapes"]["w"], "h": mapa["shapes"]["h"], "farms": farm_totals(prtr["nation"]), "provinces": rows}
+            "year": emisiones["year"], "years": [*(int(y) for y in sorted(prtr["history"])), emisiones["year"]], "w": mapa["shapes"]["w"], "h": mapa["shapes"]["h"], "farms": farm_totals(prtr["nation"]), "provinces": rows}
 
 
 def build() -> None:
@@ -394,6 +409,12 @@ def check_doc(doc: dict, emisiones: dict, mapa: dict, size: int | None = None) -
         if have != want:
             bad.append(r.get("code"))
     add(not bad, f"provincias.json: c, r and air equal emisiones.json (4 pollutants, absent where absent) (differ: {bad[:3]})")
+    years = doc.get("years") or []
+    bad = [r["code"] for r in rows if set(r.get("h") or PAST_KEYS) != set(PAST_KEYS) or any(
+        len(s) != len(years) or s[-1] != (r.get("air") or {}).get(k) or any(v is not None and v <= 0 for v in s) for k, s in (r.get("h") or {}).items())]
+    whole = sum(all(v is not None for v in r["h"]["co2"]) for r in rows if "h" in r and not bad)
+    add(len(years) > 1 and years == list(range(years[0], doc.get("year", 0) + 1)) and not bad,
+        f"provincias.json: CO2 and NOx of every year {years[:1]}-{years[-1:]}, the last one equal to air ({whole} provinces with CO2 every year; bad: {bad[:3]})")
     farms = doc.get("farms") or {}
     add(farms.get("n", 0) > 0 and farms["n"] == sum(farms.get(k, 0) for k in FARM_KINDS) and farms.get("c") == emisiones["nation"]["c"] and farms["n"] <= farms["c"],
         f"provincias.json: {farms.get('n')} farms of {farms.get('c')} complexes, the sum of their kinds")

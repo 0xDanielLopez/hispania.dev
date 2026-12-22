@@ -138,6 +138,16 @@ class Totals(unittest.TestCase):
         self.assertEqual(d["unmatched"], [{"municipality": "Esparraguera", "province_code": "08"}])
         self.assertNotIn("08077", d["municipalities"])
 
+    def test_past_year_adds_only_co2_and_nox_to_air_by_province(self):
+        nox, xml = P.HISTORY[1], ("<ArrayOfEmisiones>" + emission(2, CO2, "1000", year="2019") + emission(8070, CO2, "500", year="2019")
+                                  + emission(8070, "Óxidos de nitrógeno (NOx/NO2)", "7", year="2019") + emission(2, "Metano (CH4)", "9", year="2019")
+                                  + emission(2, CO2, "3", "Litoral", year="2019") + emission(9, CO2, "0", year="2019")
+                                  + emission(777, CO2, "900", year="2019") + "</ArrayOfEmisiones>")  # 777: no longer in the register
+        got = P.past_year(P.parse_complexes(P._xml(zipped(COMPLEXES, "c.xml"))), P.parse_emissions(P._xml(zipped(xml, "e.xml")), 2019))
+        self.assertEqual(got, {"08": {CO2: {"kg": 1500.0, "n": 2}, nox: {"kg": 7.0, "n": 1}}, "28": {CO2: {"kg": 0.0, "n": 0}}})
+        self.assertNotIn("Metano (CH4)", P.HISTORY)  # farms changed the way they work it out
+        self.assertNotIn("Amoniaco (NH3)", P.HISTORY)
+
     def test_bad_rows_are_errors(self):
         with self.assertRaises(ValueError):
             doc(EMISSIONS.replace("218.00000000000000", "n/d"))
@@ -175,7 +185,7 @@ class Source(unittest.TestCase):
                     mock.patch.object(P.Prtr, "download") as dl, \
                     mock.patch.object(P.fetch, "url_exists", side_effect=lambda u, timeout=30: "emisiones2023" in u):
                 src.fetch()
-            self.assertEqual([c.args[1] for c in dl.call_args_list], ["Complejos.zip", "emisiones2023.zip"])
+            self.assertEqual([c.args[1] for c in dl.call_args_list], ["Complejos.zip", *(f"emisiones{y}.zip" for y in (2023, 2022, 2021, 2020, 2019))])
             (raw / "emisiones2023.zip").write_bytes(b"")
             with mock.patch.object(P.Prtr, "raw_dir", new_callable=mock.PropertyMock, return_value=raw), \
                     mock.patch.object(P.Prtr, "offline", new_callable=mock.PropertyMock, return_value=True), \
