@@ -56,7 +56,7 @@ sub{font-size:.72em;line-height:0}
 .em-tb td:first-child{text-align:left}.em-tb td button{font:600 14px/1.3 var(--text);color:inherit;background:none;border:0;padding:6px 0;text-align:left;cursor:pointer}
 .em-tb td i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-left:10px;vertical-align:-1px}
 .em-tb tbody tr{cursor:pointer}.em-tb tbody tr:hover,.em-tb tbody tr.on{background:var(--accent-soft)}
-.foot a{overflow-wrap:anywhere;color:var(--accent)}
+.foot a{overflow-wrap:anywhere;color:var(--accent)}.foot li a{display:block;width:fit-content} /* the source link on its own line: links are not underlined on this site and colour alone does not tell one apart inside a sentence */
 @media (max-width:1399px){.em-g b{font-size:21px}}
 @media (max-width:1240px){.em-four,.em-g{grid-template-columns:1fr 1fr}}
 @media (max-width:760px){
