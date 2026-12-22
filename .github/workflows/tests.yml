@@ -1,0 +1,37 @@
+name: Tests
+
+# The whole test suite on every push. It does not hold the deploy back: pages.yml and Cloudflare publish the same push on
+# their own, so a red run means "fix it or revert it" (GitHub mails whoever pushed). The commits of the weekly workflows do
+# not start it (a push made with GITHUB_TOKEN starts no workflow): those run the suite themselves before they push.
+# No secrets and no copy of data/raw or data/interim: the few tests that read those downloads skip here and run on a
+# machine that has them. The pipeline and the tests are standard library only, so nothing is installed.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Only the newest push matters: an older run still going is cancelled.
+concurrency:
+  group: tests
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      # Some tests run node (node:sqlite needs 22.13 or later).
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Tests
+        run: python -m unittest discover -s tests

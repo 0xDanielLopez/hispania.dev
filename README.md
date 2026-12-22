@@ -80,6 +80,7 @@ uv run python -m pipeline serve     # abre http://127.0.0.1:8765
 
 `uv run python -m pipeline all --offline` reconstruye con las descargas en caché, sin red.
 `uv run python -m unittest discover -s tests` ejecuta los tests.
+En GitHub corren enteros en cada push a `main` (`.github/workflows/tests.yml`): avisan si algo falla, no frenan la publicación. Los pocos que leen `data/raw` o `data/interim` solo corren en un equipo que tenga esos datos.
 
 ## Mapas de ciudad
 
