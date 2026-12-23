@@ -44,7 +44,7 @@ class ShpTest(unittest.TestCase):
 
 class ParseTest(unittest.TestCase):
     def test_rules(self):
-        items, drop = src.parse(ROWS, PTS)
+        items, no_plant, drop = src.parse(ROWS, PTS)
         self.assertEqual([i[0] for i in items], ["A", "B", "C", "D", "G"])
         self.assertEqual(drop["source_rows"], 7)
         self.assertEqual((drop["inactive"], drop["outside_spain"], drop["state"]), (1, 1, {"1": 6, "0": 1}))
@@ -53,6 +53,12 @@ class ParseTest(unittest.TestCase):
         self.assertEqual([m[k][8] for k in "ABC"], [True, None, False])
         self.assertEqual((m["D"][4], m["D"][5]), (1000, None))
         self.assertEqual(m["A"][:4], ["A", "PLANTA", -8.1, 42.0])
+        self.assertEqual((no_plant, drop["sin_depuradora"]), ([], 0))
+
+    def test_agglomerations_without_a_plant_go_apart(self):
+        rows = [row("Z", name="SIN EDAR B", prim="false", load="0", capa="", size=src.NO_PLANT), row("A"), row("C", size=src.NO_PLANT), row("E", state="0", size=src.NO_PLANT)]
+        items, no_plant, drop = src.parse(rows, PTS[:4])
+        self.assertEqual(([i[0] for i in items], no_plant, drop["sin_depuradora"]), (["A"], [["C", "PLANTA", 1000, 2000, "primario"], ["Z", "SIN EDAR B", 0, None, None]], 2))
 
     def test_mismatched_counts_and_unknown_size_fail(self):
         with self.assertRaises(ValueError):
@@ -97,8 +103,8 @@ class RealDataTest(unittest.TestCase):
         self.assertEqual((len(rows), len(pts)), (2357, 2357))
         self.assertTrue(all(p and -18.5 < p[0] < 4.5 and 27.5 < p[1] < 44 for p in pts))
         self.assertEqual(pts[0], (-0.635839, 38.425654))  # AGOST, the first row of the DBF
-        items, drop = src.parse(rows, pts)
-        self.assertEqual((len(items), drop["state"], drop["outside_spain"], drop["sin_depuradora"]), (2139, {"1": 2322, "0": 35}, 0, 183))
+        items, no_plant, drop = src.parse(rows, pts)
+        self.assertEqual((len(items), len(no_plant), drop["state"], drop["outside_spain"], drop["sin_depuradora"]), (2139, 183, {"1": 2322, "0": 35}, 0, 183))
         self.assertEqual(len({i[0] for i in items}), 2139)
         self.assertFalse(any(i[6] == "Sistemas de colectores sin depuradora" for i in items))
 

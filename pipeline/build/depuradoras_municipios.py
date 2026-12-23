@@ -3,7 +3,8 @@ the town page (web/home/facts.js edarHTML). Counts only, from the interim `miter
 
 A plant belongs to the municipality it serves. Its code carries an INE code (ES + basin + INE + 7 digits + E): usually the municipality served, not the one where the
 plant stands (Galindo, in Sestao, is Bilbao's). 30 codes are wrong or old (OWNER below), found on 22-12-2026 by comparing three signals: the code, the name of the plant and the
-municipality under its coordinates. A municipality without a plant to its name is absent: it may well be served by a neighbour's (Barcelona, Pamplona), so the page says nothing.
+municipality under its coordinates. A municipality without a plant to its name is absent: it may well be served by a neighbour's (Pamplona), so the page says nothing.
+The exception is the one whose sewers were declared "without a treatment plant" (interim `no_plant`): the page says so, for the whole municipality or for the villages of PLACES.
 Format: see docs/DATA_CONTRACTS.md "depuradoras_municipios.json".
 """
 
@@ -54,6 +55,21 @@ OWNER = {
     "ES9252150001010E": "25234",    # Tremp (Talarn)
     "ES9431400003010E": "43163",    # El Vendrell (Santa Oliva)
     "ES1290040001011E": None,       # Bajo Guadalhorce: stands in Málaga, coded as Alfarnatejo, 33 km away
+    # agglomerations without a plant that carry the code of the municipality they split from (San José del Valle: a code that never existed)
+    "ES11100760001010E": "10903",   # Alagón del Río (Galisteo)
+    "ES1110210003020E": "11903",    # San Martín del Tesorillo (Jimena de la Frontera)
+    "ES1119000001010E": "11902",    # San José del Valle (Jerez de la Frontera)
+    "ES1410950002010E": "41904",    # El Palmar de Troya (Utrera)
+}
+# Agglomerations declared without a plant that have, or may have, one that serves them: Poio-Sanxenxo is Raxó and Samieira (the town of Poio goes to Os Praceres, in Pontevedra);
+# Artesa de Lleida opened its own in 2023 (Agència Catalana de l'Aigua); La Canonja agreed in 2014 to send its water to the plant of a factory.
+SERVED = {"ES12360410412010E", "ES9250330001010E", "ES9439070001010E"}
+# Agglomerations without a plant that are one village and not the municipality: the page names them. The rest carry the name of the municipality (read one by one on 23-12-2026).
+PLACES = {
+    "ES1181320003010E": ["Tiena", "Olivares"], "ES1230810006010E": ["Cortijos Nuevos"],             # Moclín, Segura de la Sierra
+    "ES2220060002010E": ["Candanchú"], "ES2220780002010E": ["Canfranc-Estación"],                   # Aísa, Canfranc
+    "ES2229010002010E": ["Hecho"], "ES2229070001010E": ["Aínsa"],                                   # Valle de Hecho, Aínsa-Sobrarbe
+    "ES7342250001010E": ["Calabazanos"], "ES8169030001010E": ["Valera de Abajo"],                   # Villamuriel de Cerrato, Las Valeras
 }
 # Only the plants whose name goes out: those that declare a poor performance in a municipality with several. The source writes them in capitals and mostly without accents.
 NAMES = {
@@ -74,8 +90,26 @@ def owner(code: str) -> str | None:
     return m.group(1)
 
 
+def without_plant(rows: list, known: set[str], own: set[str]) -> dict:
+    """{code: {s: 1, or the villages}} for the municipalities whose sewers were declared without a treatment plant and that have no plant to their name (`own`).
+
+    A row that also declares a treatment level is left out (20 of 183): there the plant exists but was broken, idle or being built (Palos de la Frontera, Orcera, Doña Mencía, which
+    has worked again since 2021), so "no plant" would mislead; found on 23-12-2026 against the news and the regional government's notes."""
+    by: dict[str, list] = {}
+    for r in rows:
+        if r[4] is not None or r[0] in SERVED:
+            continue
+        c = owner(r[0])
+        if c not in known:
+            raise ValueError(f"depuradoras_municipios.json: {r[0]} {r[1]!r} points to {c}, not a municipality (add it to OWNER)")
+        if c not in own:
+            by.setdefault(c, []).append(PLACES.get(r[0]))
+    return {c: {"s": 1 if None in v else [p for places in v for p in places]} for c, v in by.items()}
+
+
 def build_doc(payload: dict, known: set[str]) -> dict:
-    """`known`: INE codes of the municipalities. {code: {t: [primary, secondary, stricter], b?: plants with a poor performance, w?: their names when there are more plants, x?: plants without the data}}"""
+    """`known`: INE codes of the municipalities. {code: {t: [primary, secondary, stricter], b?: plants with a poor performance, w?: their names when there are more plants, x?: plants without the data}},
+    or {code: {s}} for those declared without a plant (without_plant)."""
     by: dict[str, list] = {}
     for i in payload["items"]:
         c = owner(i[0])
@@ -100,6 +134,8 @@ def build_doc(payload: dict, known: set[str]) -> dict:
         if none:
             row["x"] = none
         out[c] = row
+    out.update(without_plant(payload["no_plant"], known, set(out)))
+    out = {c: out[c] for c in sorted(out)}
     return {"meta": {"attribution": ATTRIBUTION, "license": LICENSE, "source": SOURCE}, "year": payload["year"], "municipios": out}
 
 
@@ -107,8 +143,8 @@ def build() -> None:
     mapa = json.loads((WEB_DATA / "mapa_municipios.json").read_text(encoding="utf-8"))
     doc = build_doc(load_interim_payload("miterd_edar")["data"], {r[0] for r in mapa["munis"]["rows"]})
     write_web("depuradoras_municipios.json", doc)
-    rows = doc["municipios"].values()
-    print(f"    depuradoras_municipios: {len(rows)} municipalities, {sum(sum(r['t']) for r in rows)} plants, {sum('b' in r for r in rows)} with a poor performance declared")
+    rows = [r for r in doc["municipios"].values() if "t" in r]
+    print(f"    depuradoras_municipios: {len(rows)} municipalities, {sum(sum(r['t']) for r in rows)} plants, {sum('b' in r for r in rows)} with a poor performance declared; {len(doc['municipios']) - len(rows)} without a plant")
 
 
 def check(web_dir) -> list[tuple[str, str]]:
@@ -128,10 +164,13 @@ def check_doc(doc: dict, plants: dict, known: set[str], size: int) -> list[tuple
     def line(ok: bool, msg: str):
         out.append(("PASS" if ok else "FAIL", msg))
 
-    rows = doc.get("municipios") or {}
+    none = {c: r for c, r in (doc.get("municipios") or {}).items() if "s" in r}
+    rows = {c: r for c, r in (doc.get("municipios") or {}).items() if c not in none}
     bad = [c for c, r in rows.items() if c not in known or len(r.get("t") or []) != 3 or sum(r["t"]) < 1 or r.get("b", 0) + r.get("x", 0) > sum(r["t"])
            or ("w" in r) != (r.get("b", 0) > 0 and sum(r["t"]) > 1) or len(r.get("w") or []) not in (0, r.get("b", 0))]
     line(len(rows) > 1800 and not bad, f"depuradoras_municipios.json: {len(rows)} municipalities with a plant, each a known INE code and coherent counts (bad: {bad[:3]})")
+    odd = [c for c, r in none.items() if c not in known or set(r) != {"s"} or not (r["s"] == 1 or (isinstance(r["s"], list) and r["s"] and all(isinstance(p, str) and p for p in r["s"])))]
+    line(len(none) > 100 and not odd, f"depuradoras_municipios.json: {len(none)} municipalities declared without a plant, each a known INE code without plants (bad: {odd[:3]})")
     lost = sum(v is None for v in OWNER.values())
     n, b = sum(sum(r["t"]) for r in rows.values()), sum(r.get("b", 0) for r in rows.values())
     line(n == len(plants["items"]) - lost and b == sum(i[8] is True for i in plants["items"]), f"depuradoras_municipios.json: {n} plants and {b} with a poor performance, those of depuradoras.json but {lost}")

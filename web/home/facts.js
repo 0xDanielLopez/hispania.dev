@@ -113,6 +113,7 @@ export function alqHTML(d, code) {
 const EDAR_T = ['primario', 'secundario', 'más riguroso (elimina nitrógeno o fósforo)'];
 export function edarHTML(d, code) {
   const o = d.municipios && d.municipios[code]; if (!o) return '';
+  if (o.s) return `<p class="cap m-extra m-edar">🚰 Aguas residuales: declaró en ${esc(d.year)} <b>no tener depuradora</b>${o.s.length ? ` en ${esc(o.s.join(' y '))}` : ''}; desde entonces puede haber entrado una en servicio</p>`;
   const n = o.t[0] + o.t[1] + o.t[2], b = o.b || 0, x = o.x || 0, all = n === 2 ? 'las dos' : 'todas';
   const kinds = [2, 1, 0].filter((k) => o.t[k]).map((k) => [o.t[k], EDAR_T[k]]);
   const tr = kinds.length === 1 ? `${n === 1 ? '' : `, ${all}`} con tratamiento ${kinds[0][1]}` : `, ${kinds.map(([q, t]) => `${q} con tratamiento ${t}`).join(' y ').replace(/ y (?=.* y )/, ', ')}`;

@@ -3,8 +3,8 @@
 The raw file is the zip `depuradorasq2023.zip` of the MITECO download centre (shapefile `Depuradoras_Aguas_Residuales_Urbanas_Q2023`, WGS84, points).
 The DBF has no coordinates: the position comes from the Point geometry of the .shp, which has the same order of records as the DBF.
 `process` keeps the rows with `uwwState` 1 (active) inside the box of Spain with Canarias. NB: 183 of the active rows are placeholders of an agglomeration
-"without a treatment plant" (`Leyenda` "Sistemas de colectores sin depuradora", name "SIN EDAR ..."): they are not plants, so they are left out
-and only counted (`sin_depuradora`). The treatment is the best level the plant declares; `bad` is the plant's own performance declaration in the questionnaire.
+"without a treatment plant" (`Leyenda` "Sistemas de colectores sin depuradora", `uwwCollSy` NOTCON, name mostly "SIN EDAR ..."): they are not plants, so they go
+apart (`no_plant`, for the town page) and are counted (`sin_depuradora`). The treatment is the best level the plant declares; `bad` is the plant's own performance declaration in the questionnaire.
 """
 
 from __future__ import annotations
@@ -37,11 +37,11 @@ def treatment(r: dict):
     return None
 
 
-def parse(rows: list, points: list) -> tuple[list, dict]:
-    """Items [code, name, lon, lat, load, capacity, size, treatment, bad] sorted by code, and the counts of what was left out."""
+def parse(rows: list, points: list) -> tuple[list, list, dict]:
+    """Items [code, name, lon, lat, load, capacity, size, treatment, bad] and agglomerations without a plant [code, name, load, capacity, treatment], both sorted by code, and the counts of what was left out."""
     if len(rows) != len(points):
         raise ValueError(f"dbf has {len(rows)} rows but shp has {len(points)} points")
-    items, drop = [], {"source_rows": len(rows), "state": {}, "inactive": 0, "outside_spain": 0, "sin_depuradora": 0}
+    items, no_plant, drop = [], [], {"source_rows": len(rows), "state": {}, "inactive": 0, "outside_spain": 0, "sin_depuradora": 0}
     for r, pt in zip(rows, points):
         drop["state"][r["uwwState"]] = drop["state"].get(r["uwwState"], 0) + 1
         if r["uwwState"] != "1":
@@ -54,11 +54,11 @@ def parse(rows: list, points: list) -> tuple[list, dict]:
             raise ValueError(f"unknown size class {r['Leyenda']!r}")
         if r["Leyenda"] == NO_PLANT:  # an agglomeration without a treatment plant: not a plant, not drawn
             drop["sin_depuradora"] += 1
+            no_plant.append([r["uwwCode"], r["uwwName"], _int(r["uwwLoadEn"]), _int(r["uwwCapaci"]), treatment(r)])
             continue
         bad = {"true": True, "false": False}.get(r["uwwBadPf"])
         items.append([r["uwwCode"], r["uwwName"], round(pt[0], 5), round(pt[1], 5), _int(r["uwwLoadEn"]), _int(r["uwwCapaci"]), r["Leyenda"], treatment(r), bad])
-    items.sort(key=lambda i: i[0])
-    return items, drop
+    return sorted(items, key=lambda i: i[0]), sorted(no_plant, key=lambda i: i[0]), drop
 
 
 class MiterdEdar(Source):
@@ -70,7 +70,7 @@ class MiterdEdar(Source):
         license="Aviso legal del MITECO (Ley 37/2007 y RD 1495/2011): reutilización citando la fuente, sin sugerir respaldo y manteniendo la fecha de los datos; no es CC BY",
         description="Depuradoras de aguas residuales urbanas de España según el cuestionario de 2023 de la Directiva 91/271/CEE: posición, carga entrante, capacidad, "
         "tramo de tamaño, nivel de tratamiento y cumplimiento declarado.",
-        used_for=["Capa de depuradoras", "Ficha del municipio (Servicios y cuentas): depuradoras que lo sirven, tratamiento y rendimiento declarado (depuradoras_municipios.json)"],
+        used_for=["Capa de depuradoras", "Ficha del municipio (Servicios y cuentas): depuradoras que lo sirven, tratamiento y rendimiento declarado, o que declaró no tener depuradora (depuradoras_municipios.json)"],
     )
 
     def fetch(self, force=False):
@@ -87,7 +87,7 @@ class MiterdEdar(Source):
             points = read_points(z.open(BASE + ".shp"))
         if any(r is None for r in rows):
             raise ValueError("deleted dbf records: the positions would not match")
-        items, drop = parse(rows, points)
+        items, no_plant, drop = parse(rows, points)
         date = fetch.read_manifest(self.id)[RAW_FILE]["retrieved"][:10]
         print(f"    {len(items)} plants kept of {drop['source_rows']}: uwwState {drop['state']}, {drop['sin_depuradora']} without a plant, {drop['outside_spain']} outside Spain")
-        return {"vintage": "Cuestionario 2023 de la Directiva 91/271/CEE (MITECO), archivo recibido el " + date, "_files": [RAW_FILE], "date": date, "year": 2023, "dropped": drop, "items": items}
+        return {"vintage": "Cuestionario 2023 de la Directiva 91/271/CEE (MITECO), archivo recibido el " + date, "_files": [RAW_FILE], "date": date, "year": 2023, "dropped": drop, "items": items, "no_plant": no_plant}
