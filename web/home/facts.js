@@ -110,16 +110,19 @@ export function alqHTML(d, code) {
 
 // Urban waste water treatment plants that serve the municipality (MITECO, questionnaire 2023): how many, treatment, declared performance (Daniel's choice of
 // 22-12-2026, variant A: one sentence). The words are those of the map layer (home.js edar card). No plant to its name = no line: a neighbour's may serve it
+// `n`: the names of the plants, when some are a neighbour's (Cataluña); `p`: they serve other settlements of the municipality, not its town
 const EDAR_T = ['primario', 'secundario', 'más riguroso (elimina nitrógeno o fósforo)'];
 export function edarHTML(d, code) {
   const o = d.municipios && d.municipios[code]; if (!o) return '';
-  if (o.s) return `<p class="cap m-extra m-edar">🚰 Aguas residuales: declaró en ${esc(d.year)} <b>no tener depuradora</b>${o.s.length ? ` en ${esc(o.s.join(' y '))}` : ''}; desde entonces puede haber entrado una en servicio</p>`;
+  const list = (a) => esc(a.join(', ')).replace(/, (?=[^,]*$)/, /^h?i(?!e)/i.test(a[a.length - 1]) ? ' e ' : ' y ');
+  if (o.s) return `<p class="cap m-extra m-edar">🚰 Aguas residuales: declaró en ${esc(d.year)} <b>no tener depuradora</b>${o.s.length ? ` en ${list(o.s)}` : ''}; desde entonces puede haber entrado una en servicio</p>`;
   const n = o.t[0] + o.t[1] + o.t[2], b = o.b || 0, x = o.x || 0, all = n === 2 ? 'las dos' : 'todas';
   const kinds = [2, 1, 0].filter((k) => o.t[k]).map((k) => [o.t[k], EDAR_T[k]]);
-  const tr = kinds.length === 1 ? `${n === 1 ? '' : `, ${all}`} con tratamiento ${kinds[0][1]}` : `, ${kinds.map(([q, t]) => `${q} con tratamiento ${t}`).join(' y ').replace(/ y (?=.* y )/, ', ')}`;
+  const who = (o.n ? ` (${list(o.n)})` : '') + (o.p ? ' para una parte del municipio' : '');
+  const tr = kinds.length === 1 ? `${n === 1 ? (o.p ? ',' : '') : `, ${all}`} con tratamiento ${kinds[0][1]}` : `, ${kinds.map(([q, t]) => `${q} con tratamiento ${t}`).join(' y ').replace(/ y (?=.* y )/, ', ')}`;
   const perf = x === n ? 'rendimiento sin dato' : `rendimiento declarado ${b === n ? `<b>insuficiente</b>${n === 1 ? '' : ` en ${all}`}`
     : b ? `<b>insuficiente en ${b}</b> (${esc((o.w || []).join(', '))})` : `<b>correcto</b>${n === 1 ? '' : x ? ` en ${n - x}` : ` en ${all}`}`}${x ? `; ${x} sin dato` : ''}`;
-  return `<p class="cap m-extra m-edar">🚰 Aguas residuales ${esc(d.year)}: <b>${esc(NF0.format(n))} ${n === 1 ? 'depuradora' : 'depuradoras'}</b>${tr}; ${perf}</p>`;
+  return `<p class="cap m-extra m-edar">🚰 Aguas residuales ${esc(d.year)}: <b>${esc(NF0.format(n))} ${n === 1 ? 'depuradora' : 'depuradoras'}</b>${who}${tr}; ${perf}</p>`;
 }
 
 // Industrial and livestock complexes of the PRTR-España register (MITECO): how many, how many reported, CO2 to air, and the province.

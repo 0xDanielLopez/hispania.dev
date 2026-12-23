@@ -50,7 +50,6 @@ class CommittedFile(unittest.TestCase):
         doc = json.loads((WEB / "data" / "depuradoras_municipios.json").read_text(encoding="utf-8"))
         m = doc["municipios"]
         self.assertEqual((m["41091"], m["02003"], m["02901"]), ({"t": [0, 0, 4]}, {"t": [0, 1, 0], "b": 1}, {"t": [0, 1, 0]}))  # Sevilla; Albacete without Pozo Cañada's
-        self.assertNotIn("08019", m)  # Barcelona: its plants carry the codes of its neighbours
         self.assertNotIn("29004", m)  # Alfarnatejo: not Bajo Guadalhorce
         self.assertEqual({n for r in m.values() for n in r.get("w", [])}, set(B.NAMES.values()))  # no name left over
         self.assertEqual([m[c] for c in ("29038", "23060", "11902", "34225")], [{"s": 1}, {"s": 1}, {"s": 1}, {"s": ["Calabazanos"]}])  # Cártama, Martos, San José del Valle, Villamuriel de Cerrato
@@ -63,7 +62,8 @@ class Line(unittest.TestCase):
     def test_sentences(self):
         d = {"year": 2023, "municipios": {
             "1": {"t": [0, 1, 0]}, "2": {"t": [0, 1, 0], "b": 1}, "3": {"t": [0, 0, 2]}, "4": {"t": [0, 0, 9]}, "5": {"t": [0, 2, 5], "b": 1, "w": ["Mazagón"]},
-            "6": {"t": [1, 1, 1], "b": 1, "w": ["<b>"], "x": 1}, "7": {"t": [1, 0, 0], "x": 1}, "8": {"t": [0, 2, 0], "b": 2, "w": ["A", "B"]}, "9": {"t": [0, 3, 0], "x": 1}, "a": {"s": 1}, "b": {"s": ["Tiena", "<i>"]}}}
+            "6": {"t": [1, 1, 1], "b": 1, "w": ["<b>"], "x": 1}, "7": {"t": [1, 0, 0], "x": 1}, "8": {"t": [0, 2, 0], "b": 2, "w": ["A", "B"]}, "9": {"t": [0, 3, 0], "x": 1}, "a": {"s": 1}, "b": {"s": ["Tiena", "<i>"]},
+            "c": {"t": [0, 1, 2], "n": ["Besòs", "El Prat de Llobregat", "Vallvidrera"]}, "d": {"t": [0, 0, 1], "n": ["Centelles"], "p": 1}, "e": {"t": [0, 2, 0], "n": ["Abrera", "Igualada"], "p": 1}, "f": {"t": [0, 1, 0], "n": ["<b>"]}}}
         prog = (f"const {{ edarHTML, FACT_FILES }} = await import({json.dumps((WEB / 'home' / 'facts.js').as_uri())});\nconst d = {json.dumps(d)};\n"
                 "console.log(JSON.stringify({ out: Object.keys(d.municipios).map((c) => edarHTML(d, c)), none: edarHTML(d, '08019'), files: FACT_FILES.edar }));\n")
         with tempfile.TemporaryDirectory() as td:
@@ -71,7 +71,12 @@ class Line(unittest.TestCase):
             f.write_text(prog, encoding="utf-8")
             got = json.loads(subprocess.run(["node", str(f)], capture_output=True, text=True, check=True).stdout)
         head, end = '<p class="cap m-extra m-edar">🚰 Aguas residuales 2023: <b>', "</p>"
-        self.assertEqual(got["out"][9:], [f'<p class="cap m-extra m-edar">🚰 Aguas residuales: declaró en 2023 <b>no tener depuradora</b>{w}; desde entonces puede haber entrado una en servicio</p>' for w in ("", " en Tiena y &lt;i&gt;")])
+        self.assertEqual(got["out"][11:], [head + t + end for t in (
+            f"3 depuradoras</b> (Besòs, El Prat de Llobregat y Vallvidrera), 2 con tratamiento {STRICT} y 1 con tratamiento secundario; rendimiento declarado <b>correcto</b> en todas",
+            f"1 depuradora</b> (Centelles) para una parte del municipio, con tratamiento {STRICT}; rendimiento declarado <b>correcto</b>",
+            "2 depuradoras</b> (Abrera e Igualada) para una parte del municipio, las dos con tratamiento secundario; rendimiento declarado <b>correcto</b> en las dos",
+            "1 depuradora</b> (&lt;b&gt;) con tratamiento secundario; rendimiento declarado <b>correcto</b>")])
+        self.assertEqual(got["out"][9:11], [f'<p class="cap m-extra m-edar">🚰 Aguas residuales: declaró en 2023 <b>no tener depuradora</b>{w}; desde entonces puede haber entrado una en servicio</p>' for w in ("", " en Tiena y &lt;i&gt;")])
         self.assertEqual(got["out"][:9], [head + t + end for t in (
             "1 depuradora</b> con tratamiento secundario; rendimiento declarado <b>correcto</b>",
             "1 depuradora</b> con tratamiento secundario; rendimiento declarado <b>insuficiente</b>",
@@ -87,9 +92,9 @@ class Line(unittest.TestCase):
     def test_wiring(self):
         js = (WEB / "simple" / "simple.js").read_text(encoding="utf-8")
         self.assertIn("h(F.alq, alqHTML) + h(F.edar, edarHTML) + h(F.prtr, prtrHTML)", js)
-        self.assertIn("F.edar.municipios[code] ? att('edar') : ''", js)
-        self.assertIn('<link rel="modulepreload" href="home/facts.js?v=11">', (WEB / "municipio.html").read_text(encoding="utf-8"))
-        self.assertIn("../home/facts.js?v=11'", js)
+        self.assertIn("F.edar.municipios[code] ? att('edar') + (F.edar.municipios[code].n ? ' ' + F.edar.meta.aca : '') : ''", js)
+        self.assertIn('<link rel="modulepreload" href="home/facts.js?v=12">', (WEB / "municipio.html").read_text(encoding="utf-8"))
+        self.assertIn("../home/facts.js?v=12'", js)
 
 
 if __name__ == "__main__":

@@ -1263,17 +1263,21 @@ and `bad` from `uwwBadPf` (`true`, `false`, or null when empty): the plant's per
 
 ### depuradoras_municipios.json (depuradoras que sirven a cada municipio)
 
-Builder `pipeline/build/depuradoras_municipios.py`, from the same `miterd_edar` interim. For the line "Aguas residuales" of the town page (`web/home/facts.js` `edarHTML`). About 47 kB.
+Builder `pipeline/build/depuradoras_municipios.py`, from the same `miterd_edar` interim and, for Cataluña, `gencat_depuradoras`. For the line "Aguas residuales" of the town page (`web/home/facts.js` `edarHTML`). About 59 kB.
 
 ```jsonc
-{ "meta": {"attribution": "Depuradoras: MITECO, ...", "license": "...", "source": "https://..."}, "year": 2023,
-  "municipios": {"41091": {"t": [0, 0, 4]}, "02003": {"t": [0, 1, 0], "b": 1}, "45041": {"t": [0, 0, 3], "b": 1, "w": ["Monte Boyal"], "x": 1}, "29038": {"s": 1}, "34225": {"s": ["Calabazanos"]}} }
+{ "meta": {"attribution": "Depuradoras: MITECO, ...", "license": "...", "source": "https://...", "plants": 2138, "bad": 135, "aca": "Municipios que sirve cada depuradora de Cataluña: ..."}, "year": 2023,
+  "municipios": {"08019": {"t": [0, 1, 2], "n": ["Besòs", "El Prat de Llobregat", "Vallvidrera"]}, "08067": {"t": [0, 0, 1], "n": ["Centelles"], "p": 1}, "41091": {"t": [0, 0, 4]}, "02003": {"t": [0, 1, 0], "b": 1}, "45041": {"t": [0, 0, 3], "b": 1, "w": ["Monte Boyal"], "x": 1}, "29038": {"s": 1}, "34225": {"s": ["Calabazanos"]}} }
 ```
 
 - `t`: plants with primary, secondary and stricter treatment. `b`: those that declared a poor performance (`bad` of `depuradoras.json`); `w`: their names, only when the municipality has more plants
   (`NAMES`, written by hand with their accents). `x`: plants without that data. `b`, `w` and `x` are absent when there are none.
 - A plant goes to the municipality it serves: the INE code inside its own code, corrected by hand for 31 plants (`OWNER`; one of them stays out). A municipality that is not in the file has no plant to its
-  name and may be served by a neighbour's (Barcelona, Pamplona): the page says nothing about it. 1,934 municipalities, 2,138 plants, 133 with a poor performance (22-12-2026).
+  name and may be served by a neighbour's (Pamplona): the page says nothing about it. 2,152 municipalities, 2,138 plants, 135 with a poor performance (23-12-2026).
+- Cataluña: the sheets of the Agència Catalana de l'Aigua say which municipalities each plant serves and win over the code (`served_by`; the 241 Catalan plants of the questionnaire have a sheet, joined by the code of
+  the agglomeration, two of them with a digit short in the questionnaire, `SHEET_CODE`). `n`: the names of all the plants of the municipality, biggest load first, when at least one carries the code of another municipality; `p` (only with `n`): 1 when none of them serves the town
+  itself (`TOWN` when it has another name), only other settlements, or the sheet just says "parcial": "para una parte del municipio". A municipality with `n` shows also the credit `meta.aca`. 251 municipalities with `n`, 26 with `p`. The small systems (265 with a code RL..., and
+  73 of the 315 with a code ES...) are not in the questionnaire: a municipality served only by those has no line (Mura).
 - `s` (alone, without `t`): the municipality has no plant to its name and its sewers were declared "sin depuradora" (interim `no_plant`, 183 rows): 1, or the villages the row is about (`PLACES`).
   Left out: the rows that also declare a treatment level (a plant that exists but was idle, broken or being built), the three of `SERVED` (another plant takes their water, or may) and the municipalities with a plant.
   151 municipalities, 548,830 people (23-12-2026).

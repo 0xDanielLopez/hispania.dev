@@ -4,6 +4,8 @@ the town page (web/home/facts.js edarHTML). Counts only, from the interim `miter
 A plant belongs to the municipality it serves. Its code carries an INE code (ES + basin + INE + 7 digits + E): usually the municipality served, not the one where the
 plant stands (Galindo, in Sestao, is Bilbao's). 30 codes are wrong or old (OWNER below), found on 22-12-2026 by comparing three signals: the code, the name of the plant and the
 municipality under its coordinates. A municipality without a plant to its name is absent: it may well be served by a neighbour's (Pamplona), so the page says nothing.
+In Cataluña the sheets of the Agència Catalana de l'Aigua (interim `gencat_depuradoras`) say which municipalities each plant serves, and they win over the code: Barcelona gets
+Besòs, El Prat de Llobregat and Vallvidrera. Treatment and performance are always those of the questionnaire.
 The exception is the one whose sewers were declared "without a treatment plant" (interim `no_plant`): the page says so, for the whole municipality or for the villages of PLACES.
 Format: see docs/DATA_CONTRACTS.md "depuradoras_municipios.json".
 """
@@ -12,15 +14,19 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 from pathlib import Path
 
 from ..core.store import WEB_DATA, load_interim_payload, write_web
 from .depuradoras import ATTRIBUTION, LICENSE, SOURCE, TREATMENTS
 
-REQUIRES = ["miterd_edar", "mapa_municipios.json"]
+REQUIRES = ["miterd_edar", "gencat_depuradoras", "mapa_municipios.json"]
 PRODUCES = ["depuradoras_municipios.json"]
 
-MAX_BYTES = 60_000
+MAX_BYTES = 80_000
+CATALAN = ("08", "17", "25", "43")
+ACA = ("Municipios que sirve cada depuradora de Cataluña: Generalitat de Catalunya, Departament de Territori, Habitatge i Transició Ecològica, Agència Catalana de l'Aigua, "
+       "fichas de los sistemas de saneamiento, la última del {date} (Llicència oberta d'ús d'informació - Catalunya).")
 # Plant code -> INE code of the municipality it serves, where the code says another one (None: no way to tell). The plant is named after the municipality.
 OWNER = {
     "ES10466670000000E": "46045",   # Barxeta (no such INE code)
@@ -80,6 +86,80 @@ NAMES = {
 }
 
 
+# Names of Catalan systems that the rule of `system_name` does not write well.
+SYSTEM_NAMES = {
+    "BAGÀ/GUARDIOLA B.": "Bagà/Guardiola de Berguedà", "VILA-SECA/SALOU": "Vila-seca/Salou", "CAN MASSUET- EL FAR": "Can Massuet-El Far", "PUIG-REIG": "Puig-reig",
+    "TORREFARRERA I TORRE-SERONA": "Torrefarrera i Torre-serona", "VIELHA E MIJARAN": "Vielha e Mijaran", "BELL-LLOC D'URGELL": "Bell-lloc d'Urgell", "PALAU-SAVERDERA": "Palau-saverdera",
+}
+# Main settlement of the municipalities that are not called like it, as the sheets write it (elsewhere the name of the municipality, or the mark "(Capital)", is enough).
+TOWN = {
+    "08013": "Avinyó Nou", "08041": "Barriada Nova", "08065": "Múnia", "08086": "Corró d'Avall",   # Avinyonet del Penedès, Canovelles, Castellví de la Marca, Les Franqueses del Vallès
+    "08286": "Torre Baixa", "17137": "Mata", "17902": "Vullpellac",                                 # La Torre de Claramunt, Porqueres, Forallac
+}
+# Codes of the questionnaire with a digit short (see OWNER) -> the agglomeration in the sheets.
+SHEET_CODE = {"ES9117103001000E": "9171030010010", "ES9117142000601E": "9171420006010"}
+
+
+def fold(text: str) -> str:
+    t = "".join(c for c in unicodedata.normalize("NFD", text.lower().replace("·", "")) if not unicodedata.combining(c))
+    return " ".join(re.sub(r"[^a-z0-9]+", " ", t).split())
+
+
+def article_first(name: str) -> str:
+    """"PRAT DE LLOBREGAT, EL" -> "EL PRAT DE LLOBREGAT"."""
+    m = re.fullmatch(r"(.+), (l'|el|la|els|les)", name.strip(), re.I)
+    return m[2] + ("" if m[2].endswith("'") else " ") + m[1] if m else name.strip()
+
+
+def system_name(name: str) -> str:
+    """Name of a Catalan system, that the source writes in capitals: "HOSPITALET DE L'INFANT, L'" -> "L'Hospitalet de l'Infant"."""
+    if name in SYSTEM_NAMES:
+        return SYSTEM_NAMES[name]
+    out: list[str] = []
+    for w in re.split(r"([ /-]+)", article_first(name).lower()):
+        first = not out or "/" in out[-1] or "-" in out[-1]
+        m = re.fullmatch(r"([dl]')(.+)", w)
+        if m:
+            w = (m[1].capitalize() if first else m[1]) + m[2].capitalize()
+        elif first or w not in ("de", "del", "dels", "la", "el", "els", "les", "i", "en"):
+            w = w[:1].upper() + w[1:]
+        out.append(w)
+    return "".join(out)
+
+
+def _covers_town(code: str, name: str, settlements: str | None) -> bool:
+    """Whether the settlements a plant serves include the main one of the municipality: TOWN, the one marked "(Capital)" or one that shares a word with its name (None: the sheet
+    does not split the municipality). Industrial estates do not count."""
+    if settlements is None or "(Capital)" in settlements:
+        return True
+    if code in TOWN:
+        return f" {fold(TOWN[code])} " in f" {fold(settlements)} "
+    words = {w for w in fold(name).split() if len(w) > 3 and w not in ("sant", "santa", "vall", "valls", "masies", "torre", "pont")} or set(fold(name).split())
+    return any(words & set(fold(s).split()) for s in settlements.split(";") if not re.match(r"(pol\.|pol[ií]gon|urb\.|urbanitzaci)", s.strip(), re.I))
+
+
+def served_by(aca: list, names: dict[str, str]) -> dict:
+    """{agglomeration code without padding: (names of its systems, {INE code: the plant serves its town})} from the items of `gencat_depuradoras`. `names`: INE code -> name."""
+    index = {fold(article_first(p)): c for c, n in names.items() if c[:2] in CATALAN for p in n.split("/")}
+    out: dict[str, tuple[list, dict]] = {}
+    for code, system, towns in aca:
+        systems, where = out.setdefault(join_key(code), ([], {}))
+        systems.append(system_name(system))
+        for town, settlements in towns:
+            c = index.get(fold(article_first(town)))
+            if c is None:
+                if town != "FRANÇA":  # Puigcerdà also serves a town across the border
+                    raise ValueError(f"depuradoras_municipios.json: {town!r}, served by {system!r}, is not a Catalan municipality")
+                continue
+            where[c] = where.get(c, False) or _covers_town(c, names[c], settlements)
+    return out
+
+
+def join_key(code: str) -> str:
+    """The same agglomeration in both sources: ES09081940001010 (ACA) and ES9081940001010E (MITECO)."""
+    return SHEET_CODE.get(code) or re.sub(r"^ES0?", "", code).rstrip("E")
+
+
 def owner(code: str) -> str | None:
     """INE code of the municipality a plant serves: OWNER, or the five digits before the last seven of its code."""
     if code in OWNER:
@@ -107,44 +187,61 @@ def without_plant(rows: list, known: set[str], own: set[str]) -> dict:
     return {c: {"s": 1 if None in v else [p for places in v for p in places]} for c, v in by.items()}
 
 
-def build_doc(payload: dict, known: set[str]) -> dict:
-    """`known`: INE codes of the municipalities. {code: {t: [primary, secondary, stricter], b?: plants with a poor performance, w?: their names when there are more plants, x?: plants without the data}},
-    or {code: {s}} for those declared without a plant (without_plant)."""
+def build_doc(payload: dict, known: dict[str, str], aca: dict | None = None) -> dict:
+    """`known`: INE code -> name of the municipalities. {code: {t: [primary, secondary, stricter], b?: plants with a poor performance, w?: their names when there are more plants, x?: plants without the data}},
+    or {code: {s}} for those declared without a plant (without_plant). With `aca`, a Catalan municipality served by a plant that carries another one's code also has n: the names of all
+    its plants, and p: 1 when none of them serves the town itself, only other settlements of the municipality."""
+    sheets = served_by(aca["items"], known) if aca else {}
     by: dict[str, list] = {}
+    counted = []
     for i in payload["items"]:
         c = owner(i[0])
-        if c is None:
-            continue
-        if c not in known:
-            raise ValueError(f"depuradoras_municipios.json: {i[0]} {i[1]!r} points to {c}, not a municipality (add it to OWNER)")
-        by.setdefault(c, []).append(i)
+        where = list(sheets[join_key(i[0])][1]) if join_key(i[0]) in sheets else [c] if c else []
+        for c in where:
+            if c not in known:
+                raise ValueError(f"depuradoras_municipios.json: {i[0]} {i[1]!r} points to {c}, not a municipality (add it to OWNER)")
+            by.setdefault(c, []).append(i)
+        if where:
+            counted.append(i)
     out = {}
     for c in sorted(by):
-        plants = by[c]
+        plants = sorted(by[c], key=lambda i: -(i[4] or 0))
+        guest = any(owner(i[0]) != c for i in plants)  # a plant with the code of another municipality: only from the sheets of Cataluña
+        name = {i[0]: "/".join(sheets[join_key(i[0])][0]) if join_key(i[0]) in sheets else NAMES.get(i[1]) for i in plants}
         t = [sum(i[7] == k for i in plants) for k in TREATMENTS]
         if sum(t) != len(plants):
             raise ValueError(f"depuradoras_municipios.json: a plant of {c} has no treatment level")
         row: dict = {"t": t}
-        bad = [i[1] for i in plants if i[8] is True]
+        bad = [name[i[0]] for i in plants if i[8] is True]
         if bad:
             row["b"] = len(bad)
             if len(plants) > 1:
-                row["w"] = sorted(NAMES[n] for n in bad)
+                if None in bad:
+                    raise ValueError(f"depuradoras_municipios.json: a plant of {c} with a poor performance has no name (add it to NAMES)")
+                row["w"] = sorted(bad)
         none = sum(i[8] is None for i in plants)
         if none:
             row["x"] = none
+        if guest:
+            row["n"] = [name[i[0]] for i in plants]
+            if not any(sheets[join_key(i[0])][1][c] for i in plants):
+                row["p"] = 1
         out[c] = row
     out.update(without_plant(payload["no_plant"], known, set(out)))
     out = {c: out[c] for c in sorted(out)}
-    return {"meta": {"attribution": ATTRIBUTION, "license": LICENSE, "source": SOURCE}, "year": payload["year"], "municipios": out}
+    meta = {"attribution": ATTRIBUTION, "license": LICENSE, "source": SOURCE, "plants": len(counted), "bad": sum(i[8] is True for i in counted)}
+    if aca:
+        meta["aca"] = ACA.format(date="-".join(reversed(aca["date"].split("-"))))
+    return {"meta": meta, "year": payload["year"], "municipios": out}
 
 
 def build() -> None:
     mapa = json.loads((WEB_DATA / "mapa_municipios.json").read_text(encoding="utf-8"))
-    doc = build_doc(load_interim_payload("miterd_edar")["data"], {r[0] for r in mapa["munis"]["rows"]})
+    doc = build_doc(load_interim_payload("miterd_edar")["data"], {r[0]: r[1] for r in mapa["munis"]["rows"]}, load_interim_payload("gencat_depuradoras")["data"])
     write_web("depuradoras_municipios.json", doc)
     rows = [r for r in doc["municipios"].values() if "t" in r]
-    print(f"    depuradoras_municipios: {len(rows)} municipalities, {sum(sum(r['t']) for r in rows)} plants, {sum('b' in r for r in rows)} with a poor performance declared; {len(doc['municipios']) - len(rows)} without a plant")
+    print(f"    depuradoras_municipios: {len(rows)} municipalities, {doc['meta']['plants']} plants, {doc['meta']['bad']} with a poor performance declared; {sum('n' in r for r in rows)} served by a "
+          f"neighbour's plant ({sum('p' in r for r in rows)} only in part); {len(doc['municipios']) - len(rows)} without a plant")
 
 
 def check(web_dir) -> list[tuple[str, str]]:
@@ -167,12 +264,15 @@ def check_doc(doc: dict, plants: dict, known: set[str], size: int) -> list[tuple
     none = {c: r for c, r in (doc.get("municipios") or {}).items() if "s" in r}
     rows = {c: r for c, r in (doc.get("municipios") or {}).items() if c not in none}
     bad = [c for c, r in rows.items() if c not in known or len(r.get("t") or []) != 3 or sum(r["t"]) < 1 or r.get("b", 0) + r.get("x", 0) > sum(r["t"])
-           or ("w" in r) != (r.get("b", 0) > 0 and sum(r["t"]) > 1) or len(r.get("w") or []) not in (0, r.get("b", 0))]
+           or ("w" in r) != (r.get("b", 0) > 0 and sum(r["t"]) > 1) or len(r.get("w") or []) not in (0, r.get("b", 0))
+           or ("n" in r and (c[:2] not in CATALAN or len(r["n"]) != sum(r["t"]) or not all(r["n"]) or len(set(r["n"])) != len(r["n"]))) or ("p" in r and "n" not in r)]
     line(len(rows) > 1800 and not bad, f"depuradoras_municipios.json: {len(rows)} municipalities with a plant, each a known INE code and coherent counts (bad: {bad[:3]})")
     odd = [c for c, r in none.items() if c not in known or set(r) != {"s"} or not (r["s"] == 1 or (isinstance(r["s"], list) and r["s"] and all(isinstance(p, str) and p for p in r["s"])))]
     line(len(none) > 100 and not odd, f"depuradoras_municipios.json: {len(none)} municipalities declared without a plant, each a known INE code without plants (bad: {odd[:3]})")
     lost = sum(v is None for v in OWNER.values())
-    n, b = sum(sum(r["t"]) for r in rows.values()), sum(r.get("b", 0) for r in rows.values())
+    meta = doc.get("meta") or {}
+    n, b = meta.get("plants"), meta.get("bad")
+    line(sum(sum(r["t"]) for r in rows.values()) >= (n or 0) > 0 and "Agència Catalana de l'Aigua" in meta.get("aca", ""), "depuradoras_municipios.json: every plant is in a municipality and the Catalan source is credited")
     line(n == len(plants["items"]) - lost and b == sum(i[8] is True for i in plants["items"]), f"depuradoras_municipios.json: {n} plants and {b} with a poor performance, those of depuradoras.json but {lost}")
     line(doc.get("year") == plants["meta"]["year"] and (doc.get("meta") or {}).get("attribution") == plants["meta"]["attribution"], "depuradoras_municipios.json: year and credit of depuradoras.json")
     line(size <= MAX_BYTES, f"depuradoras_municipios.json {size / 1e3:.0f} kB (limit {MAX_BYTES // 1000} kB)")

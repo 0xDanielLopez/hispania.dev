@@ -5,7 +5,7 @@
 import { shell } from '../shell/shell.js?v=1';
 const DATA_V = new URL(import.meta.url).searchParams.get('d') || new URL(import.meta.url).searchParams.get('v') || '';
 const dataURL = (p) => { const u = new URL(p, import.meta.url); if (DATA_V) u.searchParams.set('v', DATA_V); return u; };
-import { FACT_FILES, nuclearHTML, hospHTML, pmpHTML, dvHTML, cpHTML, ibiHTML, vehHTML, alqHTML, edarHTML, prtrHTML, muniElecHTML } from '../home/facts.js?v=11'; // the same builders as the front-page panel
+import { FACT_FILES, nuclearHTML, hospHTML, pmpHTML, dvHTML, cpHTML, ibiHTML, vehHTML, alqHTML, edarHTML, prtrHTML, muniElecHTML } from '../home/facts.js?v=12'; // the same builders as the front-page panel
 import { changesHTML, changesInner } from './cambios.js?v=3'; // the strip "Lo que ha cambiado" at the top of the card
 
 const NF0 = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0, useGrouping: 'always' });
@@ -789,7 +789,7 @@ function showCard(root, code) {
     const body = h(F.nuclear, nuclearHTML) + h(F.hosp, hospHTML) + h(F.pmp, pmpHTML) + h(F.deuda, dvHTML) + h(F.conprel, cpHTML) + h(F.ibi, ibiHTML) + h(F.veh, vehHTML) + h(F.alq, alqHTML) + h(F.edar, edarHTML) + h(F.prtr, prtrHTML) + (F.elec ? muniElecHTML(F.elec, code, elYear) : '');
     if (!body) return;
     const att = (k, pre) => { const d = F[k]; return d && d.meta && d.meta.attribution ? (pre || '') + d.meta.attribution : ''; };
-    const srcs = [F.nuclear && F.nuclear.near && F.nuclear.near[code] ? 'Centrales nucleares: MITECO, BOE, Enresa y World Nuclear Association; coordenadas de Wikidata (CC0).' : '', att('hosp'), att('pmp', 'Periodo medio de pago. '), att('deuda', 'Deuda viva. '), att('conprel', 'Presupuesto liquidado. '), F.ibi && F.ibi.ayuntamientos && F.ibi.ayuntamientos[code] ? 'IBI: Dirección General del Catastro, ejercicio ' + F.ibi.year + '.' : '', F.veh && F.veh.municipios && F.veh.municipios[code] ? att('veh', 'Vehículos. ') : '', F.alq && F.alq.municipios && F.alq.municipios[code] ? att('alq', 'Alquiler. ') : '', F.edar && F.edar.municipios && F.edar.municipios[code] ? att('edar') : '', F.prtr && prtrHTML(F.prtr, code) ? att('prtr', 'Emisiones. ') : '', att('elec')].filter(Boolean);
+    const srcs = [F.nuclear && F.nuclear.near && F.nuclear.near[code] ? 'Centrales nucleares: MITECO, BOE, Enresa y World Nuclear Association; coordenadas de Wikidata (CC0).' : '', att('hosp'), att('pmp', 'Periodo medio de pago. '), att('deuda', 'Deuda viva. '), att('conprel', 'Presupuesto liquidado. '), F.ibi && F.ibi.ayuntamientos && F.ibi.ayuntamientos[code] ? 'IBI: Dirección General del Catastro, ejercicio ' + F.ibi.year + '.' : '', F.veh && F.veh.municipios && F.veh.municipios[code] ? att('veh', 'Vehículos. ') : '', F.alq && F.alq.municipios && F.alq.municipios[code] ? att('alq', 'Alquiler. ') : '', F.edar && F.edar.municipios && F.edar.municipios[code] ? att('edar') + (F.edar.municipios[code].n ? ' ' + F.edar.meta.aca : '') : '', F.prtr && prtrHTML(F.prtr, code) ? att('prtr', 'Emisiones. ') : '', att('elec')].filter(Boolean);
     sec.innerHTML = `<h2 class="h2" id="fh">🏛️ Servicios y cuentas</h2>${body}${srcs.map((x) => `<p class="src">${esc(/[.)]$/.test(x) ? x : x + '.')}</p>`).join('')}`;
     sec.hidden = false;
   };

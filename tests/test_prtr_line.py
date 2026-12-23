@@ -55,7 +55,7 @@ class Line(unittest.TestCase):
         js = (ROOT / "web" / "simple" / "simple.js").read_text(encoding="utf-8")
         self.assertIn("h(F.alq, alqHTML) + h(F.edar, edarHTML) + h(F.prtr, prtrHTML)", js)
         self.assertIn("att('prtr', 'Emisiones. ')", js)
-        self.assertIn("prtrHTML, muniElecHTML } from '../home/facts.js?v=11'", js)
+        self.assertIn("prtrHTML, muniElecHTML } from '../home/facts.js?v=12'", js)
 
 
 if __name__ == "__main__":

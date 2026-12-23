@@ -113,6 +113,7 @@ FUERA = {
     "atlas_elecciones_republica": _FIXED,
     "boe_sueldos": _HAND,
     "etopo": _FIXED,
+    "gencat_depuradoras": "names of municipalities and settlements read from 315 sheets and matched by name: a person reviews each update",
     "gencat_mossos": _HAND,
     "gppd": _FIXED,
     "hacienda_conprel": "the newest year is first a provisional advance at the same address as the final one: a person chooses",
