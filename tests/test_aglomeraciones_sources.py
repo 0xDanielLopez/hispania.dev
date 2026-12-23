@@ -1,10 +1,12 @@
 """The regional sources of the plants that serve several municipalities: the order of Andalucía (pipeline/sources/boja_aglomeraciones.py), the map of the Basque Country (ura_aglomeraciones.py) and
-the data bank of the Comunitat Valenciana (argos_depuradoras.py). And the inventories of the river basin authorities for the rest of Spain (pigss_aglomeraciones.py)."""
+the data bank of the Comunitat Valenciana (argos_depuradoras.py). And the inventories of the river basin authorities for the rest of Spain (pigss_aglomeraciones.py) and the
+register of Galicia (augas_galicia.py)."""
 import unittest
 from urllib.parse import parse_qs, urlsplit
 
 from pipeline.sources import argos_depuradoras as V
 from pipeline.sources import boja_aglomeraciones as J
+from pipeline.sources import augas_galicia as G
 from pipeline.sources import pigss_aglomeraciones as P
 from pipeline.sources import ura_aglomeraciones as U
 
@@ -90,6 +92,29 @@ class Argos(unittest.TestCase):
 
     def test_both_encodings(self):
         self.assertEqual({V.decode("Túria".encode(e)) for e in ("utf-8", "cp1252")}, {"Túria"})
+
+
+class AugasGalicia(unittest.TestCase):
+    PAGE = """<table><tr><th>INE</th><th>Concello</th><th>Código</th></tr>
+<tr><td rowspan="2">32008</td><td rowspan="2">Barbadás</td><td>32.054.13.02.01.0</td><td>Ourense</td></tr>
+<tr><td>32.008.05.01.01.0</td><td>Barbad&aacute;s Norte</td></tr><tr><td>32026</td><td>Coles</td><td> 32.054.13.02.01.0 </td><td>Ourense</td></tr></table>"""
+
+    def test_the_municipality_spans_its_rows(self):
+        self.assertEqual(G.register(self.PAGE), {("32008", "320541302010"), ("32008", "320080501010"), ("32026", "320541302010")})
+        with self.assertRaises(ValueError):
+            G.register("<tr><td>32.054.13.02.01.0</td></tr>")
+
+    def test_what_the_register_no_longer_says(self):
+        items = [["ES12320541302011", [["32008", "Barbadás", 0], ["32054", "Ourense", 0]]]]  # plant number 1 in the questionnaire, 0 in the register
+        self.assertEqual(G.missing(items, G.register(self.PAGE)), ["32054 Ourense in ES12320541302011"])
+
+    def test_the_table(self):
+        for code, towns in G.TABLE.items():
+            got = P.rows(towns)
+            self.assertRegex(code, r"^ES12\d{12}$")
+            self.assertEqual((got[0][0], got[0][2]), (code[4:9], 0), code)  # the municipality of the code, first
+            self.assertGreater(len(got), 1)
+            self.assertEqual(len({t[0] for t in got}), len(got))
 
 
 if __name__ == "__main__":

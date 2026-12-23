@@ -62,14 +62,10 @@ def build_doc(payload: dict, write=lambda code, name: name) -> dict:
 
 
 def build() -> None:
-    from .depuradoras_municipios import join_key, served_by  # they import this module
-    from .depuradoras_nombres import plant_name, words_of
+    from .depuradoras_nombres import writer  # it imports this module
 
     payload = load_interim_payload("miterd_edar")["data"]
-    names = {r[0]: r[1] for r in json.loads((WEB_DATA / "mapa_municipios.json").read_text(encoding="utf-8"))["munis"]["rows"]}
-    words, sheets = words_of(names), served_by(load_interim_payload("gencat_depuradoras")["data"]["items"], names)
-    systems = {i[0]: "/".join(sheets[join_key(i[0])][0]) for i in payload["items"] if join_key(i[0]) in sheets}
-    out = build_doc(payload, lambda code, name: plant_name(code, name, names, words, systems))
+    out = build_doc(payload, writer())
     write_web("depuradoras.json", out)
     print(f"    depuradoras: {out['meta']['counts']}")
 

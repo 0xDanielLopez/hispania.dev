@@ -5,14 +5,17 @@ system in Cataluña, and else a rule: words in lower case with their capital, an
 
 from __future__ import annotations
 
+import json
 import re
 from collections import Counter
 
-from .depuradoras_municipios import NAMES, REST_NAMES, SHARED_NAMES, article_first, fold, owner
+from ..core.store import WEB_DATA, load_interim_payload
+from .depuradoras_municipios import NAMES, REST_NAMES, SHARED_NAMES, article_first, fold, join_key, owner, served_by
 
 LOWER = {"de", "del", "dels", "la", "las", "el", "els", "los", "les", "y", "i", "e", "en", "do", "da", "dos", "das", "des", "sa", "ses", "es", "a", "o", "al", "d", "l"}
 # What the rule does not write well (read one by one on 23-12-2026).
 WRITTEN = {
+    "CARRAS (O CARBALLIÑO)": "Carrás (O Carballiño)", "COMARCAL BREÑAS_MAZO": "Breñas-Mazo",
     "VALLE DEL VINALOPO": "Valle del Vinalopó", "SISTEMA CALLOSA DEL SEGURA": "Callosa de Segura", "CREVILLENTE - DERRAMADOR_URBANA": "Crevillente-Derramador Urbana",
     "CREVILLENTE - DERRAMADOR_INDUSTRIAL": "Crevillente-Derramador Industrial", "LLIBER - JALON": "Llíber-Xaló", "ROJALES - LO PEPIN": "Rojales-Lo Pepín", "ORIHUELA - COSTA": "Orihuela Costa",
     "ALACANTI NORTE": "Alacantí Norte", "POBLETS - VERGER": "Els Poblets-El Verger", "ALCORA": "L'Alcora", "COVES DE VINROMA": "Les Coves de Vinromà",
@@ -91,3 +94,11 @@ def plant_name(code: str, name: str, names: dict[str, str], words: dict, systems
         if part and fold(article_first(part)) == plain:
             return article_first(part)
     return systems[code].replace(" - ", "-") if code in systems else by_rule(name, (owner(code) or "")[:2], words)
+
+
+def writer():
+    """`plant_name` with the municipalities and the Catalan systems loaded: (code, name) -> how it is written."""
+    names = {r[0]: r[1] for r in json.loads((WEB_DATA / "mapa_municipios.json").read_text(encoding="utf-8"))["munis"]["rows"]}
+    words, sheets = words_of(names), served_by(load_interim_payload("gencat_depuradoras")["data"]["items"], names)
+    systems = {code: "/".join(names_) for code, (names_, _) in sheets.items()}
+    return lambda code, name: plant_name(code, name, names, words, {code: systems[join_key(code)]} if join_key(code) in systems else {})

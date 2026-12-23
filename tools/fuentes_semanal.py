@@ -141,6 +141,7 @@ FUERA = {
     "wikidata_personajes": "people: a person reviews each update",
     "worldcover": _FIXED,
     "pigss_aglomeraciones": "a table read by hand from eight resolutions, reviewed every five years: a person reads the new ones",
+    "augas_galicia": "a table read by hand from the forms of the register: a person reads the new ones",
     "ura_aglomeraciones": "read point by point and completed by hand from cut descriptions: a person reviews each update",
 }
 

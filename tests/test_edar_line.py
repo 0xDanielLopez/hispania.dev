@@ -1,6 +1,7 @@
 """The line "Aguas residuales" of the municipality page (web/home/facts.js edarHTML, variant A chosen on 22-12-2026) and its data file
 (pipeline/build/depuradoras_municipios.py): which municipality each treatment plant serves."""
 import json
+import re
 import shutil
 import subprocess
 import tempfile
@@ -117,6 +118,20 @@ class Regions(unittest.TestCase):
         with self.assertRaises(ValueError):  # a town that is not of the INE
             B.served_argos([["X", "València", ["Atlantis"]]], names, [])
 
+    def test_the_towns_named_by_the_plant(self):
+        names = {r[0]: r[1] for r in json.loads((WEB / "data" / "mapa_municipios.json").read_text(encoding="utf-8"))["munis"]["rows"]}
+        drawn = json.loads((WEB / "data" / "depuradoras.json").read_text(encoding="utf-8"))
+        plants = {B.join_key(i[0]): (i[0], B.fold(i[1])) for i in drawn["items"] + drawn["meta"]["sin_posicion"]}
+        served = B.served_pigss([], names)  # stops with a name that is not that of its code
+        for code, towns in B.NAMED.items():
+            plant, text = plants[B.join_key(code)]
+            self.assertEqual(B.owner(plant), towns[:5], code)
+            for ine, name, part in B.rows(towns)[1:]:
+                self.assertEqual((served[B.join_key(code)][1][ine], part), (True, 0))
+                self.assertTrue({w for w in B.fold(name).split() if len(w) > 3} & set(text.split()), (code, name, text))
+        with self.assertRaises(ValueError):  # an official source for a plant of NAMED
+            B.served_pigss([["ES8130530003010", [["13053", "Manzanares", 0]]]], names)
+
     def test_the_tables_point_to_the_towns_they_say(self):
         names = {r[0]: r[1] for r in json.loads((WEB / "data" / "mapa_municipios.json").read_text(encoding="utf-8"))["munis"]["rows"]}
         src = Path(B.__file__).read_text(encoding="utf-8")
@@ -159,20 +174,29 @@ class CommittedFile(unittest.TestCase):
         self.assertEqual({n for n in B.SHARED_NAMES.values() if n not in shared}, set())  # no name left over
         self.assertEqual((m["21055"]["n"], m["21055"]["p"]), (["Mazagón"], 1))  # Palos de la Frontera: its town declares a treatment, but the plant did not work; half of Mazagón is its own
         self.assertNotIn("29004", m)  # Alfarnatejo: Bajo Guadalhorce is not its own
-        self.assertEqual({n for c, r in m.items() for n in r.get("w", []) if c[:2] not in B.VALENCIAN} - set(B.REST_NAMES.values()), set(B.NAMES.values()))  # no name left over (the Valencian ones come from ARGOS)
+        drawn = json.loads((WEB / "data" / "depuradoras.json").read_text(encoding="utf-8"))
+        written = {re.sub(r" \([^()]*\)$", "", i[1]) for i in drawn["items"] + drawn["meta"]["sin_posicion"]}
+        self.assertEqual([n for c, r in m.items() if c[:2] not in B.CATALAN for n in r.get("n", []) if "(" in n], [])  # the line has its own brackets
+        w = {n for c, r in m.items() for n in r.get("w", []) if c[:2] not in B.VALENCIAN}
+        self.assertEqual((set(B.NAMES.values()) - w, w - {*B.NAMES.values(), *B.REST_NAMES.values(), *written}), (set(), set()))  # no name left over (the Valencian ones come from ARGOS)
         rest = {n for c, r in m.items() for n in r.get("n", []) if c[:2] not in B.CATALAN + B.ANDALUSIAN + B.BASQUE_COUNTRY + B.VALENCIAN}
-        self.assertEqual({n for n in B.REST_NAMES.values() if n not in rest} | {n for n in rest if n not in {**B.NAMES, **B.REST_NAMES}.values()}, set())
+        self.assertEqual({n for n in B.REST_NAMES.values() if n not in rest} | {n for n in rest if n not in {*B.NAMES.values(), *B.REST_NAMES.values(), *written}}, set())
         strict = lambda *names: {"t": [0, 0, len(names)], "n": list(names)}
         self.assertEqual([m[c] for c in ("28074", "31201", "39087", "13056", "28065")], [strict("Arroyo Culebro Cuenca Media-Alta"), strict("Arazuri"), strict("Vuelta Ostrera"), strict("Ciudad Real-Miguelturra"),
                                                                                        strict("Sur", "Arroyo Culebro Cuenca Baja", "Arroyo Culebro Cuenca Media-Alta", "Butarque")])  # Leganés, Pamplona, Torrelavega, Miguelturra, Getafe
-        self.assertEqual((sum(m["28079"]["t"]), sum(m["50297"]["t"]), "n" in m["37274"], "10035" in m), (8, 4, False, False))  # Madrid without the two of Arroyo Culebro, Zaragoza, Salamanca; Cabezuela del Valle
+        self.assertEqual((sum(m["28079"]["t"]), sum(m["50297"]["t"]), "n" in m["37274"], "Hervás" in str(m["10035"])), (8, 4, False, False))  # Madrid without the two of Arroyo Culebro, Zaragoza, Salamanca; Cabezuela del Valle
         self.assertEqual([m[c] for c in ("28066", "28149", "28050", "28036", "28150")], [strict("Guatén")] * 4 + [{"t": [0, 0, 1]}])  # Griñón, Torrejón de la Calzada, Cubas de la Sagra, Casarrubuelos; Torrejón de Velasco
+        self.assertEqual([m[c] for c in ("15054", "15017", "36026", "32008")], [strict("Ferrol-Narón"), strict("Bens"), strict("Placeres"), strict("Ourense")])  # Narón, Cambre, Marín, Barbadás
+        self.assertEqual([(m[c]["n"], m[c]["p"]) for c in ("15034", "36030")], [(["Carnota"], 1), (["Mondariz-Balneario"], 1)])  # Dumbría, Mondariz: less than half of each
+        self.assertEqual([c for c in ("27039", "36043", "32058", "15029") if c in m], [])  # Outeiro de Rei, Ponte Caldelas, O Pereiro de Aguiar, Coristanco: less than a tenth
+        self.assertEqual([m[c]["n"] for c in ("35022", "35011", "35018", "38008", "13054")], [["Sureste"], ["Sureste"], ["Arrecife"], ["Breñas-Mazo"], ["Manzanares-Membrilla"]])
+        self.assertEqual([c for c in ("35021", "38026", "38031", "38053", "38027", "31083") if c in m], [])  # Santa Brígida, La Orotava, Los Realejos, Mazo, El Paso, Echarri: no official text says it
         self.assertEqual(m["47052"], {"s": 1})  # La Cistérniga: its declaration wins over the inventory
         self.assertEqual([m[c] for c in ("29038", "23060", "11902", "18132")], [{"s": 1}, {"s": 1}, {"s": 1}, {"s": ["Tiena", "Olivares"]}])  # Cártama, Martos, San José del Valle, Moclín
         self.assertEqual(m["34225"], {**strict("Palencia"), "v": ["Calabazanos"]})  # Villamuriel de Cerrato
         self.assertEqual({c: r["v"] for c, r in m.items() if "v" in r}, {"02037": ["Isso"], "06153": ["Valdivia"], "11006": ["Jédula"], "14007": ["Albendín"], "14038": ["Navas del Selpillar"], "34225": ["Calabazanos"],
                                                                         "41049": ["el núcleo de Guillena"], "41095": ["Guadalema de los Quintero"]})
-        self.assertEqual([c for c in ("36041", "41041", "25033", "43907") if c in m], [])  # they declare a treatment too, or the town is served by a neighbour
+        self.assertEqual([c for c in ("41041", "25033", "43907") if c in m], [])  # they declare a treatment too, or the town is served by a neighbour
         plants = json.loads((WEB / "data" / "depuradoras.json").read_text(encoding="utf-8"))
         self.assertEqual(set(B.OWNER) - {"ES11100760001010E", "ES1110210003020E", "ES1119000001010E", "ES1410950002010E"} - {i[0] for i in [*plants["items"], *plants["meta"]["sin_posicion"]]}, set())
 
@@ -214,7 +238,7 @@ class Line(unittest.TestCase):
     def test_wiring(self):
         js = (WEB / "simple" / "simple.js").read_text(encoding="utf-8")
         self.assertIn("h(F.alq, alqHTML) + h(F.edar, edarHTML) + h(F.prtr, prtrHTML)", js)
-        self.assertIn("F.edar.municipios[code] ? att('edar') + (F.edar.municipios[code].n ? ' ' + F.edar.meta[/^(08|17|25|43)/.test(code) ? 'aca' : /^(01|20|48)/.test(code) ? 'ura' : /^(03|12|46)/.test(code) ? 'argos' : /^(04|11|14|18|21|23|29|41)/.test(code) ? 'boja' : 'pigss'] : '') : ''", js)
+        self.assertIn("F.edar.municipios[code] ? att('edar') + (F.edar.municipios[code].n ? ' ' + F.edar.meta[/^(08|17|25|43)/.test(code) ? 'aca' : /^(01|20|48)/.test(code) ? 'ura' : /^(03|12|46)/.test(code) ? 'argos' : /^(04|11|14|18|21|23|29|41)/.test(code) ? 'boja' : /^(15|27|32|36)/.test(code) ? 'augas' : /^3[58]/.test(code) ? 'canarias' : 'pigss'] : '') : ''", js)
         self.assertIn('<link rel="modulepreload" href="home/facts.js?v=14">', (WEB / "municipio.html").read_text(encoding="utf-8"))
         self.assertIn("../home/facts.js?v=14'", js)
 
