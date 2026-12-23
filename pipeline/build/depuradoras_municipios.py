@@ -27,6 +27,7 @@ REQUIRES = ["miterd_edar", "gencat_depuradoras", "boja_aglomeraciones", "ura_agl
 PRODUCES = ["depuradoras_municipios.json"]
 
 MAX_BYTES = 100_000
+STATE = {2023: 2022}  # each questionnaire describes the plants on 31 December of the year before (MITECO: "estado de avance de la Directiva 91/271/CEE a fecha 31/12/2022")
 CATALAN = ("08", "17", "25", "43")
 ANDALUSIAN = ("04", "11", "14", "18", "21", "23", "29", "41")
 BASQUE_COUNTRY = ("01", "20", "48")
@@ -72,7 +73,7 @@ OWNER = {
     "ES9171100007010E": "17118",    # Palamós (Mont-ras)
     "ES9252150001010E": "25234",    # Tremp (Talarn)
     "ES9431400003010E": "43163",    # El Vendrell (Santa Oliva)
-    "ES1290040001011E": None,       # Bajo Guadalhorce: stands in Málaga, coded as Alfarnatejo, 33 km away. The BOJA gives it Álora, Coín and Pizarra: out until it is known to have served them in 2023
+    "ES1290040001011E": "29080",    # Bajo Guadalhorce, coded as Alfarnatejo and drawn in Málaga: it stands in Pizarra and serves Pizarra and Álora since 2019 and Coín since 2020 (coin.es; Revista Lugar de Encuentro, 22-03-2023)
     # agglomerations without a plant that carry the code of the municipality they split from (San José del Valle: a code that never existed)
     "ES11100760001010E": "10903",   # Alagón del Río (Galisteo)
     "ES1110210003020E": "11903",    # San Martín del Tesorillo (Jimena de la Frontera)
@@ -115,7 +116,7 @@ NAMES = {
 SHARED_NAMES = {
     "ALCARACEJOS-VILLANUEVA DEL DUQUE": "Alcaracejos-Villanueva del Duque", "ALGARROBO": "Algarrobo", "ALHAMA DE ALMERIA": "Alhama de Almería", "ALJARAFE III-B": "Aljarafe III-B",
     "ALMACHAR - EL BORGE": "Almáchar-El Borge", "ALMOGÍA": "Almogía", "ALMUÑECAR": "Almuñécar", "ARROYO DE LA MIEL": "Arroyo de la Miel", "ARROYO DE LA VIBORA": "Arroyo de la Víbora",
-    "AYAMONTE": "Ayamonte", "AZNALCOLLAR": "Aznalcóllar", "AÑORA-DOS TORRES": "Añora-Dos Torres", "BAEZA NUEVA": "Baeza", "BALERMA": "Balerma", "BEAS-TRIGUEROS-S.JUAN": "Beas-Trigueros-San Juan",
+    "AYAMONTE": "Ayamonte", "AZNALCOLLAR": "Aznalcóllar", "BAJO GUADALHORCE": "Bajo Guadalhorce", "AÑORA-DOS TORRES": "Añora-Dos Torres", "BAEZA NUEVA": "Baeza", "BALERMA": "Balerma", "BEAS-TRIGUEROS-S.JUAN": "Beas-Trigueros-San Juan",
     "BUJALANCE-CAÑETE DE LAS TORRES": "Bujalance-Cañete de las Torres", "CABO DE GATA": "Cabo de Gata", "CADIZ-SAN FERNANDO": "Cádiz-San Fernando", "CALA DE MIJAS": "La Cala de Mijas",
     "CASTRO DEL RIO-ESPEJO": "Castro del Río-Espejo", "CHUCENA-ESCACENA-PATERNA-MANZANILLA": "Chucena-Escacena-Paterna-Manzanilla", "CONDADO DE HUELVA I": "Condado de Huelva I", "COPERO": "El Copero",
     "EDAR HUETOR TAJAR-VILLANUEVA DE MESIA": "Huétor Tájar-Villanueva Mesía", "EL BOBAR": "El Bobar", "EL CARPIO-PEDRO ABAD": "El Carpio-Pedro Abad", "EL ROMPIDO": "El Rompido", "EL RUBIO": "El Rubio",
@@ -419,7 +420,7 @@ def build_doc(payload: dict, known: dict[str, str], aca: dict | None = None, boj
         meta["ura"] = URA.format(date="-".join(reversed(ura["date"].split("-"))))
     if argos:
         meta["argos"] = ARGOS.format(year=argos["year"], date="-".join(reversed(argos["date"].split("-"))))
-    return {"meta": meta, "year": payload["year"], "municipios": out}
+    return {"meta": meta, "year": payload["year"], "at": STATE[payload["year"]], "municipios": out}
 
 
 def build() -> None:
@@ -464,6 +465,6 @@ def check_doc(doc: dict, plants: dict, known: set[str], size: int) -> list[tuple
     line(sum(sum(r["t"]) for r in rows.values()) >= (n or 0) > 0 and all(w in meta.get(k, "") for k, w in (("aca", "Agència Catalana de l'Aigua"), ("boja", "Junta de Andalucía"), ("ura", "Agencia Vasca del Agua"), ("argos", "ARGOS"))),
          "depuradoras_municipios.json: every plant is in a municipality and the four regional sources are credited")
     line(n == len(plants["items"]) - lost and b == sum(i[8] is True for i in plants["items"]), f"depuradoras_municipios.json: {n} plants and {b} with a poor performance, those of depuradoras.json but {lost}")
-    line(doc.get("year") == plants["meta"]["year"] and (doc.get("meta") or {}).get("attribution") == plants["meta"]["attribution"], "depuradoras_municipios.json: year and credit of depuradoras.json")
+    line(doc.get("year") == plants["meta"]["year"] and doc.get("at") == STATE.get(doc.get("year")) and (doc.get("meta") or {}).get("attribution") == plants["meta"]["attribution"], "depuradoras_municipios.json: year and credit of depuradoras.json")
     line(size <= MAX_BYTES, f"depuradoras_municipios.json {size / 1e3:.0f} kB (limit {MAX_BYTES // 1000} kB)")
     return out
