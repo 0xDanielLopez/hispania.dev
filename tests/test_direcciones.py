@@ -38,6 +38,27 @@ class ListTest(unittest.TestCase):
         self.assertEqual([direcciones.slug(n) for n in ("Donostia / San Sebastián", "L'Hospitalet de Llobregat", "Logroño")], ["donostia-san-sebastian", "l-hospitalet-de-llobregat", "logrono"])
 
 
+class HomeTest(unittest.TestCase):
+    HOME = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+
+    def test_the_front_page_links_to_the_70_and_shows_ten(self):
+        block = self.HOME.split("<!-- fichas:start -->")[1].split("<!-- fichas:end -->")[0]
+        shown, folded = block.split("<details>")
+        slugs = direcciones.read_module()
+        self.assertEqual(len(re.findall('<a href="https://hispania.dev/municipio/', shown)), 10)
+        self.assertEqual(sorted(re.findall('<a href="https://hispania.dev/municipio/([a-z0-9-]+)">', folded)), sorted(slugs.values()))
+        self.assertEqual(folded.count("<h3>"), 17)  # every region but Ceuta and Melilla
+        self.assertIn(">San Sebastián</a>", folded)
+
+    def test_the_ten_are_the_biggest(self):
+        people = {c: p for c, (_, p) in direcciones.towns().items()}
+        self.assertGreater(min(people[c] for c in direcciones.TOP), 0.8 * sorted(people.values())[-10])  # by hand: a small change of order does not matter
+
+    def test_an_empty_list_leaves_no_trace(self):
+        self.assertNotIn("municipio/", direcciones.home_text(self.HOME, {}).split("<!-- fichas:start -->")[1].split("<!-- fichas:end -->")[0])
+        self.assertNotIn("/municipio/", direcciones.sitemap_text((ROOT / "web" / "sitemap.xml").read_text(encoding="utf-8"), {}))
+
+
 class WiringTest(unittest.TestCase):
     def test_the_worker_only_runs_for_these_addresses(self):
         conf = json.loads(re.sub(r"^\s*//.*$", "", (ROOT / "site" / "wrangler.jsonc").read_text(encoding="utf-8"), flags=re.M))

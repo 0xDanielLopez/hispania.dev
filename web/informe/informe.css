@@ -119,3 +119,16 @@ html:not(.sh-js) #top>#report{display:none}
 .vc.w{column-span:all}
 .vc .vsrc{margin-top:0}
 .lk-city a.go{gap:8px}
+/* La ficha de tu ciudad (portada): the towns with an address of their own (tools/direcciones.py), ten in view and all of them folded by region. */
+.fl .cap{margin:6px 0 0}
+.fl a{color:var(--accent);text-decoration:none}
+.fl-t{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.fl-t a{display:inline-flex;align-items:center;min-height:40px;border:1px solid var(--line);border-radius:999px;padding:0 16px;font-size:14px;color:var(--ink)}
+.fl-t a:hover{background:var(--accent-soft)}
+.fl summary{display:inline-flex;align-items:center;min-height:40px;margin-top:14px;font-size:14px;color:var(--accent);cursor:pointer}
+.fl summary::after{content:"\25BE";margin-left:6px}
+.fl [open]>summary::after{content:"\25B4"}
+.fl-c{columns:4 250px;column-gap:28px;margin-top:14px}
+.fl-g{break-inside:avoid;margin:0 0 16px}
+.fl-g h3{margin:0 0 4px;font-size:13px;font-weight:600;color:var(--ink)}
+.fl-g p{margin:0;font-size:14px;line-height:1.75}
