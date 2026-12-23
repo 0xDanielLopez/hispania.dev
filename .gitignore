@@ -14,3 +14,4 @@ spain-strategy-map*.zip
 buzon/.dev.vars
 buzon/.wrangler/
 buzon/node_modules/
+.wrangler/

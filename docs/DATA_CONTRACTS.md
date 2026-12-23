@@ -561,6 +561,7 @@ One file per province (`ficha/01.json` ... `ficha/52.json`, by the first two dig
 Burgos 163 kB (46 kB). Nothing is computed: every value is copied from `simple.json` and `simple_series.json`, so the card can paint its head
 and the strip "Lo que ha cambiado" before `simple.json` (about 1 MB compressed) arrives; `municipio.html` preloads the file of the
 province in the hash.
+The Worker of the web (`site/src/`) reads the same file for `hispania.dev/municipio/<name>`: title, description and the table of figures.
 
 ```jsonc
 {

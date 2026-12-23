@@ -6,6 +6,7 @@ import { shell } from '../shell/shell.js?v=1';
 const DATA_V = new URL(import.meta.url).searchParams.get('d') || new URL(import.meta.url).searchParams.get('v') || '';
 const dataURL = (p) => { const u = new URL(p, import.meta.url); if (DATA_V) u.searchParams.set('v', DATA_V); return u; };
 import { FACT_FILES, nuclearHTML, hospHTML, pmpHTML, dvHTML, cpHTML, ibiHTML, vehHTML, alqHTML, edarHTML, prtrHTML, muniElecHTML } from '../home/facts.js?v=12'; // the same builders as the front-page panel
+import { DIR } from './direcciones.js?v=1'; // municipalities with an address of their own (hispania.dev/municipio/<name>)
 import { changesHTML, changesInner } from './cambios.js?v=3'; // the strip "Lo que ha cambiado" at the top of the card
 
 const NF0 = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0, useGrouping: 'always' });
@@ -429,9 +430,14 @@ const state = { key: 'income', yi: 0, evo: false };
 let leadKey = null; // indicator asked by #i=, shown first in the municipality card
 let current = null; // { destroy() }
 
+// hispania.dev/municipio/<name> is this same page with its municipality in <html data-m> (the Worker of site/src writes it); the hash then only carries the rest
+const PAGE_M = document.documentElement.dataset.m || null;
+const OWN = location.hostname === 'hispania.dev'; // nowhere else is that Worker
+const cardURL = (code, i) => (OWN && DIR[code] ? `municipio/${DIR[code]}${i ? '#i=' + encodeURIComponent(i) : ''}` : `municipio.html#m=${encodeURIComponent(code)}${i ? '&i=' + encodeURIComponent(i) : ''}`);
+
 function parseHash() {
   const p = new URLSearchParams(location.hash.replace(/^#/, ''));
-  return { i: p.get('i'), m: p.get('m'), y: p.get('y'), h: p.get('h') };
+  return { i: p.get('i'), m: p.get('m') || PAGE_M, y: p.get('y'), h: p.get('h') };
 }
 function hashFor(o) {
   const p = new URLSearchParams();
@@ -442,6 +448,7 @@ function hashFor(o) {
   const s = p.toString(); return s ? '#' + s : '';
 }
 function go(o) {
+  if (PAGE_M && o.m && o.m !== PAGE_M) { location.href = cardURL(o.m, o.i); return; } // the address names a municipality: another one has its own
   const h = hashFor(o);
   if (h === location.hash || (!h && !location.hash)) route(); else location.hash = h;
 }
@@ -450,6 +457,7 @@ const homeHash = (code) => (code ? '#m=' + encodeURIComponent(code) + '&i=' + en
 
 function route() {
   const h = parseHash();
+  if (PAGE_M && h.m !== PAGE_M) { location.replace(cardURL(h.m, h.i)); return; }
   if (current) { current.destroy(); current = null; }
   if (h.i && IND_BY[h.i]) state.key = h.i;
   leadKey = h.i && IND_BY[h.i] ? h.i : null; // an explicit valid i opens the card on that indicator
@@ -458,7 +466,7 @@ function route() {
   if (wl) wl.setAttribute('href', 'mapa.html' + homeHash(h.m && IDX[h.m] != null ? h.m : null));
   const root = document.getElementById('app');
   if (!h.m || root.dataset.early !== h.m) { delete root.dataset.early; root.innerHTML = ''; window.scrollTo(0, 0); } // the early head stays (and so does the reader's scroll)
-  if (h.m && IDX[h.m] != null) { document.title = ROWS[IDX[h.m]][1] + ' | hispania.dev'; current = showCard(root, h.m); return; }
+  if (h.m && IDX[h.m] != null) { if (!PAGE_M) document.title = ROWS[IDX[h.m]][1] + ' | hispania.dev'; current = showCard(root, h.m); return; }
   // No valid municipality: this page is only the municipality card, the map lives on the front page.
   const q = new URLSearchParams(location.search);
   const qc = q.get('m') || q.get('id');
@@ -744,7 +752,7 @@ function showCard(root, code) {
       <section class="panel" id="change">${changeHTML(row)}</section>
       <section class="panel" aria-labelledby="sh">
         <h2 class="h2" id="sh">🧩 Se parecen a ${esc(name)}</h2>
-        ${sim.length ? `<p class="note">Municipios de tamaño parecido con indicadores parecidos.</p><div class="chips">${sim.map((i) => `<a class="chip sim" href="#m=${CODES[i]}&i=${state.key}"><b>${esc(ROWS[i][1])}</b><span>${esc(PROV[ROWS[i][2]] ? PROV[ROWS[i][2]].name : '')}</span></a>`).join('')}</div>` : `<p class="note">No hay municipios comparables: ${NA}.</p>`}
+        ${sim.length ? `<p class="note">Municipios de tamaño parecido con indicadores parecidos.</p><div class="chips">${sim.map((i) => `<a class="chip sim" href="${esc(cardURL(CODES[i], state.key))}"><b>${esc(ROWS[i][1])}</b><span>${esc(PROV[ROWS[i][2]] ? PROV[ROWS[i][2]].name : '')}</span></a>`).join('')}</div>` : `<p class="note">No hay municipios comparables: ${NA}.</p>`}
         <p class="note">${sim.length ? `<a href="mapa.html#m=${esc(code)}&c=${CODES[sim[0]]}&i=${state.key}">Comparar con ${esc(ROWS[sim[0]][1])} en el mapa</a>` : `<a href="mapa.html${homeHash(code)}">Compáralo con otro municipio en el mapa</a>`}</p>
         <p class="note"><a href="comparar.html#m=${esc(code)}${sim.length ? '&c=' + CODES[sim[0]] : ''}">Compararlo indicador a indicador con otro municipio</a></p>
         <h2 class="h2 share-h">🔗 Comparte</h2>
@@ -851,6 +859,7 @@ function loadPers() { return PERS || (PERS = fetch(dataURL('../data/personajes.j
 /* ---------- boot ---------- */
 // Decide the route before downloading anything: no code -> the front page; ?m= / ?id= / #<code> -> normalise to #m=<code> in place.
 function preRoute() {
+  if (PAGE_M) { const h = parseHash(); if (h.m !== PAGE_M) { location.replace(cardURL(h.m, h.i)); return false; } return true; }
   const q = new URLSearchParams(location.search);
   const raw = location.hash.replace(/^#/, '');
   const qc = q.get('m') || q.get('id');
@@ -906,7 +915,7 @@ function earlyCard(root) {
     const row = j.rows[j.idx[code]];
     root.innerHTML = headHTML(code, row, j.province) + '<p class="loading">Cargando el resto de la ficha…</p>';
     root.dataset.early = code;
-    document.title = row[1] + ' | hispania.dev';
+    if (!PAGE_M) document.title = row[1] + ' | hispania.dev';
     return painted();
   }).catch(() => {});
 }
@@ -922,6 +931,7 @@ async function warm() {
 async function boot() {
   if (!preRoute()) return;
   const app = document.getElementById('app');
+  const plain = PAGE_M && app.querySelector('.seo-intro'); // the table of figures the page came with: shown if the data does not load
   const early = earlyCard(app);
   try {
     // simple.json (about 1 MB) is asked for once the head and the strip of the province shard have painted (2 s at most): PageSpeed
@@ -938,6 +948,7 @@ async function boot() {
   } catch (err) {
     bootFailed = true;
     app.innerHTML = '<p class="loading">No se han podido cargar los datos. Recarga la página.</p>';
+    if (plain) { plain.className = 'wrap'; app.append(plain); }
     return;
   }
   state.yi = LAST;
@@ -946,7 +957,7 @@ async function boot() {
   // Sources text from the data builder, with the geometry credit normalised to the full attribution (never duplicated).
   const src = String(D.meta.sources || '').replace(/\s*Límites municipales:[^.]*\.?(?:\s*©[^.]*\.)?/, '').trim();
   f.textContent = (src ? src + ' ' : '') + 'Límites municipales: Eurostat GISCO, © EuroGeographics (uso no comercial).';
-  window.addEventListener('hashchange', route);
+  window.addEventListener('hashchange', () => { if (location.hash !== '#app') route(); }); // #app is the link "Saltar al contenido", not a card
   route();
   // simple_more.json and simple_series.json may have come during warm(), with no card to fill: fill it now, in this task (before
   // the next paint, as when route() ran right after prepare()), so the dates of the strip and the MORE lines are never missing

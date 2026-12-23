@@ -1,4 +1,8 @@
-// The web on Cloudflare Workers (static assets only, no script): the same files GitHub Pages publishes (web/).
+// The web on Cloudflare Workers: the same files GitHub Pages publishes (web/), served as static assets, and a small Worker
+// (src/index.js, 23-12-2026) that only makes hispania.dev/municipio/<name>, the pages of the trial of tools/direcciones.py. A request for a
+// file never runs it; an address that is not a file does, and gets the 404 of the assets. To retire the trial empty the list
+// (python tools/direcciones.py --min 100000000): the addresses answer 404 and no page links to them. simple.js imports that list, so the
+// file web/simple/direcciones.js stays.
 // Own domain https://hispania.dev attached 17-12-2026 (routes, custom_domain): it is the public and canonical address; it
 // is indexable. No workers.dev copy since 19-12-2026 (workers_dev false). The github.io address still serves the same files.
 // html_handling "none" (09-12-2026): every page answers 200 at its .html address, the canonical one, as on GitHub Pages
@@ -8,9 +12,10 @@
 // deploy command npx wrangler deploy, preview builds off). By hand: cd site && npx wrangler deploy
 {
   "name": "spain-strategy-map-web",
+  "main": "src/index.js",
   "compatibility_date": "2026-12-01",
   "workers_dev": false,
   "routes": [{ "pattern": "hispania.dev", "custom_domain": true }],
   "preview_urls": false,
-  "assets": { "directory": "../web", "html_handling": "none" }
+  "assets": { "directory": "../web", "html_handling": "none", "binding": "ASSETS", "run_worker_first": ["/municipio/*"] }
 }

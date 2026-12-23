@@ -1,4 +1,4 @@
-"""web/sitemap.xml lists every public page and every <loc> maps to a real file."""
+"""web/sitemap.xml lists every public page and every <loc> maps to a real file, or to a municipality with an address of its own (tests/test_direcciones.py)."""
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -11,7 +11,7 @@ EXCLUDED: set[str] = set()  # municipio.html was a redirect on 04-12; it is the 
 
 def _locs():
     root = ET.parse(WEB / "sitemap.xml").getroot()
-    return [e.text.strip() for e in root.iter(NS + "loc")]
+    return [t for e in root.iter(NS + "loc") if not (t := e.text.strip()).startswith(BASE + "municipio/")]  # those are made by the Worker of site/
 
 
 class SitemapTest(unittest.TestCase):
