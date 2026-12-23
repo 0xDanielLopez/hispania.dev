@@ -50,6 +50,54 @@ class Owner(unittest.TestCase):
             B.build_doc({"year": 2023, "items": [], "no_plant": none}, {"03002"})
 
 
+class Regions(unittest.TestCase):
+    """Andalucía (`boja_aglomeraciones`) and the Basque Country (`ura_aglomeraciones`): the municipalities that share the plant of another one."""
+    KNOWN = {"41091": "Sevilla", "41038": "Dos Hermanas", "41004": "Alcalá de Guadaíra", "29067": "Málaga", "29008": "Alhaurín el Grande", "11027": "El Puerto de Santa María", "18905": "Las Gabias", "18087": "Granada",
+             "18097": "Huéneja", "48020": "Bilbao", "48013": "Barakaldo", "48055": "Lemoa", "48014": "Barrika", "48065": "Ugao-Miraballes", "48002": "Abanto y Ciérvana-Abanto Zierbena", "48071": "Muskiz", "48913": "Zierbena"}
+
+    def test_bare_names(self):
+        self.assertEqual([B.bare(n) for n in ("GANGOSA (LA)", "PUERTO DE SANTA MARÍA, EL", "El Puerto de Santa María", "HUERTO SAN ANTONIO Y SAN VICENTE")], ["la gangosa", "el puerto de santa maria", "el puerto de santa maria", "huerto san antonio y san vicente"])
+
+    def test_andalucia(self):
+        items = [plant("ES1410910002012E", "COPERO"), plant("ES1410910002014E", "SAN JERONIMO"), plant("ES1290670005022E", "GUADALHORCE"), plant("ES1180870004011E", "LOS VADOS (EDAR OESTE)")]
+        boja = {"items": [["ES1410910002012", "SEVILLA I (COPERO)", {"41091": ["SEVILLA"], "41038": ["DOS HERMANAS", "QUINTO"], "41004": ["URBANIZACIÓN SEVILLA-GOLF"]}],
+                          ["ES1410040002010", "OTRA", {"41004": ["ALCALÁ DE GUADAÍRA"]}],  # not in the questionnaire: it only says where the town is
+                          ["ES1290670005022", "MALAGA OESTE", {"29067": ["MÁLAGA"], "29008": ["VILLAFRANCO DEL GUADALHORCE"]}], ["ES1290080001010", "ALHAURÍN EL GRANDE", {"29008": ["ALHAURÍN EL GRANDE"]}],
+                          ["ES1180870004011", "GRANADA LOS VADOS", {"18087": ["GRANADA"], "18905": ["GABIA GRANDE"], "18097": ["URBANIZACIÓN LOS OLIVOS"]}]]}
+        none = [["ES1290080001010E", "SIN EDAR ALHAURIN EL GRANDE", 0, 0, None]]
+        m = B.build_doc({"year": 2023, "items": items, "no_plant": none}, self.KNOWN, None, boja)
+        self.assertEqual(m["municipios"], {
+            "18087": {"t": [0, 1, 0]}, "18905": {"t": [0, 1, 0], "n": ["Los Vados"]},  # and not Huéneja, 58 km away
+            "29008": {"s": 1}, "29067": {"t": [0, 1, 0]},  # the declaration of the town wins over the settlement that has a plant
+            "41004": {"t": [0, 1, 0], "n": ["El Copero"], "p": 1}, "41038": {"t": [0, 1, 0], "n": ["El Copero"]}, "41091": {"t": [0, 2, 0]}})  # San Jerónimo, that the order no longer has, stays in Sevilla
+        self.assertIn("Junta de Andalucía", m["meta"]["boja"])
+        with self.assertRaises(ValueError):  # a town that is not called like its municipality
+            B.served_boja([["ES1180870004011", "X", {"18087": ["GRANADA"], "29008": ["VILLAFRANCO"]}]], self.KNOWN)
+
+    def test_basque_country(self):
+        items = [plant("ES16480200001010E", "Galindo"), plant("ES16480710004010E", "Muskiz")]
+        ura = {"date": "2026-12-23", "items": [["ES16480200001010", "GRAN BILBAO", "Municipios de Barakaldo, Bilbao" + "x" * 240, ["48013", "48020", "48055", "48002"]],
+                                               ["ES16480710004010", "MUSKIZ", "Núcleos de La Arena del municipio de Zierbena", []], ["ES16999990001010", "OTRA", "", ["48013"]]]}
+        m = B.build_doc({"year": 2023, "items": items, "no_plant": []}, self.KNOWN, None, None, ura)
+        self.assertEqual(m["municipios"], {
+            "48002": {"t": [0, 2, 0], "n": ["Galindo", "Muskiz"]}, "48013": {"t": [0, 1, 0], "n": ["Galindo"]}, "48014": {"t": [0, 1, 0], "n": ["Galindo"]}, "48020": {"t": [0, 1, 0]},  # Lemoa stays out
+            "48065": {"t": [0, 1, 0], "n": ["Galindo"]}, "48071": {"t": [0, 1, 0]}, "48913": {"t": [0, 1, 0], "n": ["Muskiz"], "p": 1}})
+        self.assertIn("consulta del 23-12-2026", m["meta"]["ura"])
+        ura["items"][1][3] = ["48013"]  # inside the drawing and not in a description that is whole
+        with self.assertRaises(ValueError):
+            B.build_doc({"year": 2023, "items": items, "no_plant": []}, self.KNOWN, None, None, ura)
+
+    def test_the_tables_point_to_the_towns_they_say(self):
+        names = {r[0]: r[1] for r in json.loads((WEB / "data" / "mapa_municipios.json").read_text(encoding="utf-8"))["munis"]["rows"]}
+        src = Path(B.__file__).read_text(encoding="utf-8")
+        for line in src.split("BASQUE = {")[1].split("\n}")[0].splitlines()[1:]:
+            code, note = line.split(": {")[0].strip(' "'), B.fold(line.split("#")[1])
+            for c in B.BASQUE[code]:
+                self.assertIn(B.fold(names[c]).split()[0], note, line)
+        self.assertEqual({names[c] for _, c in B.BASQUE_OUT}, {"Murueta", "Antzuola", "Arantzazu", "Artea", "Zeanuri", "Lemoa", "Bedia", "Areatza", "Igorre"})
+        self.assertEqual({names[c] for _, c in B.BOJA_WRONG} | {names[c] for c in B.ANDALUSIAN_TOWN}, {"Bédar", "Huéneja", "Las Gabias", "Vegas del Genil"})
+
+
 class CommittedFile(unittest.TestCase):
     def test_the_other_towns_of_a_row_are_the_ones_it_names(self):
         import unicodedata
@@ -67,12 +115,19 @@ class CommittedFile(unittest.TestCase):
         doc = json.loads((WEB / "data" / "depuradoras_municipios.json").read_text(encoding="utf-8"))
         m = doc["municipios"]
         self.assertEqual((m["41091"], m["02003"], m["02901"]), ({"t": [0, 0, 4]}, {"t": [0, 1, 0], "b": 1}, {"t": [0, 1, 0]}))  # Sevilla; Albacete without Pozo Cañada's
+        self.assertEqual([m[c] for c in ("41038", "11031", "48013", "48044", "20067")], [{"t": [0, 0, 1], "n": ["El Copero"]}, {"t": [0, 1, 0], "n": ["Cádiz-San Fernando"]}, {"t": [0, 0, 1], "n": ["Galindo"]},
+                                                                                       {"t": [0, 0, 1], "n": ["Galindo"]}, {"t": [0, 1, 0], "n": ["Loiola"]}])  # Dos Hermanas, San Fernando, Barakaldo, Getxo, Errenteria
+        self.assertEqual((m["29008"], m["18050"], m["41903"]), ({"s": 1}, {"s": 1}, {"t": [0, 0, 1]}))  # Alhaurín el Grande, Cogollos de la Vega, El Cuervo de Sevilla
+        self.assertEqual([c for c in ("48055", "48094", "18097", "29042") if c in m and "n" in m[c]], [])  # Lemoa, Igorre, Huéneja, Coín
+        shared = {n for c, r in m.items() for n in r.get("n", []) if c[:2] in B.ANDALUSIAN + B.BASQUE_COUNTRY}
+        self.assertEqual({n for n in B.SHARED_NAMES.values() if n not in shared}, set())  # no name left over
+        self.assertEqual((m["21055"]["n"], m["21055"]["p"]), (["Mazagón"], 1))  # Palos de la Frontera: its town declares a treatment, but the plant did not work; half of Mazagón is its own
         self.assertNotIn("29004", m)  # Alfarnatejo: not Bajo Guadalhorce
         self.assertEqual({n for r in m.values() for n in r.get("w", [])}, set(B.NAMES.values()))  # no name left over
         self.assertEqual([m[c] for c in ("29038", "23060", "11902", "34225")], [{"s": 1}, {"s": 1}, {"s": 1}, {"s": ["Calabazanos"]}])  # Cártama, Martos, San José del Valle, Villamuriel de Cerrato
         self.assertEqual({c: r["v"] for c, r in m.items() if "v" in r}, {"02037": ["Isso"], "06153": ["Valdivia"], "11006": ["Jédula"], "14007": ["Albendín"], "14038": ["Navas del Selpillar"],
                                                                         "41049": ["el núcleo de Guillena"], "41095": ["Guadalema de los Quintero"]})
-        self.assertEqual([c for c in ("21055", "36041", "41041", "25033", "43907") if c in m], [])  # they declare a treatment too, or the town is served by a neighbour
+        self.assertEqual([c for c in ("36041", "41041", "25033", "43907") if c in m], [])  # they declare a treatment too, or the town is served by a neighbour
         self.assertEqual(set(B.OWNER) - {"ES11100760001010E", "ES1110210003020E", "ES1119000001010E", "ES1410950002010E"} - {i[0] for i in json.loads((WEB / "data" / "depuradoras.json").read_text(encoding="utf-8"))["items"]}, set())
 
 
@@ -113,7 +168,7 @@ class Line(unittest.TestCase):
     def test_wiring(self):
         js = (WEB / "simple" / "simple.js").read_text(encoding="utf-8")
         self.assertIn("h(F.alq, alqHTML) + h(F.edar, edarHTML) + h(F.prtr, prtrHTML)", js)
-        self.assertIn("F.edar.municipios[code] ? att('edar') + (F.edar.municipios[code].n ? ' ' + F.edar.meta.aca : '') : ''", js)
+        self.assertIn("F.edar.municipios[code] ? att('edar') + (F.edar.municipios[code].n ? ' ' + F.edar.meta[/^(08|17|25|43)/.test(code) ? 'aca' : /^(01|20|48)/.test(code) ? 'ura' : 'boja'] : '') : ''", js)
         self.assertIn('<link rel="modulepreload" href="home/facts.js?v=13">', (WEB / "municipio.html").read_text(encoding="utf-8"))
         self.assertIn("../home/facts.js?v=13'", js)
 

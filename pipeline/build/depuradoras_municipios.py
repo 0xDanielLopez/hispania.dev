@@ -5,7 +5,9 @@ A plant belongs to the municipality it serves. Its code carries an INE code (ES 
 plant stands (Galindo, in Sestao, is Bilbao's). 30 codes are wrong or old (OWNER below), found on 22-12-2026 by comparing three signals: the code, the name of the plant and the
 municipality under its coordinates. A municipality without a plant to its name is absent: it may well be served by a neighbour's (Pamplona), so the page says nothing.
 In Cataluña the sheets of the Agència Catalana de l'Aigua (interim `gencat_depuradoras`) say which municipalities each plant serves, and they win over the code: Barcelona gets
-Besòs, El Prat de Llobregat and Vallvidrera. Treatment and performance are always those of the questionnaire.
+Besòs, El Prat de Llobregat and Vallvidrera. In Andalucía the settlements of each agglomeration (interim `boja_aglomeraciones`, from the official gazette) and in the Basque Country the map of the
+water agency (interim `ura_aglomeraciones`, completed by hand with BASQUE) do the same, except that there the declaration "without a treatment plant" of a municipality wins. Treatment and
+performance are always those of the questionnaire.
 The exception is the one whose sewers were declared "without a treatment plant" (interim `no_plant`): the page says so, for the whole municipality or for the villages of PLACES.
 Format: see docs/DATA_CONTRACTS.md "depuradoras_municipios.json".
 """
@@ -20,13 +22,18 @@ from pathlib import Path
 from ..core.store import WEB_DATA, load_interim_payload, write_web
 from .depuradoras import ATTRIBUTION, LICENSE, SOURCE, TREATMENTS
 
-REQUIRES = ["miterd_edar", "gencat_depuradoras", "mapa_municipios.json"]
+REQUIRES = ["miterd_edar", "gencat_depuradoras", "boja_aglomeraciones", "ura_aglomeraciones", "mapa_municipios.json"]
 PRODUCES = ["depuradoras_municipios.json"]
 
 MAX_BYTES = 80_000
 CATALAN = ("08", "17", "25", "43")
+ANDALUSIAN = ("04", "11", "14", "18", "21", "23", "29", "41")
+BASQUE_COUNTRY = ("01", "20", "48")
 ACA = ("Municipios que sirve cada depuradora de Cataluña: Generalitat de Catalunya, Departament de Territori, Habitatge i Transició Ecològica, Agència Catalana de l'Aigua, "
        "fichas de los sistemas de saneamiento, la última del {date} (Llicència oberta d'ús d'informació - Catalunya).")
+BOJA = ("Municipios que comparten depuradora en Andalucía: Junta de Andalucía, Orden de 6 de agosto de 2026 (BOJA 155), aglomeraciones urbanas. "
+        "Información obtenida del Portal de la Junta de Andalucía (CC BY 3.0).")
+URA = "Municipios que comparten depuradora en el País Vasco: Agencia Vasca del Agua (URA), aglomeraciones urbanas vigentes, consulta del {date} (CC BY 4.0)."
 # Plant code -> INE code of the municipality it serves, where the code says another one (None: no way to tell). The plant is named after the municipality.
 OWNER = {
     "ES10466670000000E": "46045",   # Barxeta (no such INE code)
@@ -40,6 +47,7 @@ OWNER = {
     "ES12360610500010E": "36901",   # Illa de Arousa (Vilanova de Arousa)
     "ES1290150010010E": "29902",    # Villanueva de la Concepción (Antequera)
     "ES13280270001010E": "28902",   # Puentes Viejas (Buitrago del Lozoya)
+    "ES1410530002010E": "41903",    # El Cuervo de Sevilla (Lebrija)
     "ES1410790005020E": "41902",    # Isla Mayor (La Puebla del Río)
     "ES8020030010010E": "02901",    # Pozo Cañada (Albacete)
     "ES9081810001010E": "08902",    # Vilanova del Vallès (La Roca del Vallès)
@@ -60,7 +68,7 @@ OWNER = {
     "ES9171100007010E": "17118",    # Palamós (Mont-ras)
     "ES9252150001010E": "25234",    # Tremp (Talarn)
     "ES9431400003010E": "43163",    # El Vendrell (Santa Oliva)
-    "ES1290040001011E": None,       # Bajo Guadalhorce: stands in Málaga, coded as Alfarnatejo, 33 km away
+    "ES1290040001011E": None,       # Bajo Guadalhorce: stands in Málaga, coded as Alfarnatejo, 33 km away. The BOJA gives it Álora, Coín and Pizarra: out until it is known to have served them in 2023
     # agglomerations without a plant that carry the code of the municipality they split from (San José del Valle: a code that never existed)
     "ES11100760001010E": "10903",   # Alagón del Río (Galisteo)
     "ES1110210003020E": "11903",    # San Martín del Tesorillo (Jimena de la Frontera)
@@ -97,7 +105,23 @@ NAMES = {
     "CUEVAS DE ALMANZORA": "Cuevas del Almanzora", "EL EJIDO": "El Ejido", "LOS BARRIOS": "Los Barrios", "GUADIARO": "Guadiaro", "SAN ROQUE": "San Roque",
     "MATALASCAÑAS": "Matalascañas", "MAZAGON": "Mazagón", "BALCON TAJO OESTE": "Balcón Tajo Oeste", "CIUDALCAMPO": "Ciudalcampo", "PORTOCRISTO": "Porto Cristo",
     "AEROPUERTO FUERTEVENTURA": "Aeropuerto de Fuerteventura", "PUERTO DEL ROSARIO": "Puerto del Rosario", "EDAR Parque La Reina": "Parque La Reina",
-    "ETAR de Los Gigantes": "Los Gigantes", "MONTE BOYAL (CASARRUBIOS DEL MONTE)": "Monte Boyal",
+    "ETAR de Los Gigantes": "Los Gigantes", "MONTE BOYAL (CASARRUBIOS DEL MONTE)": "Monte Boyal", "CASARES": "Casares",
+}
+# The plants of the Andalusian municipalities that share one, and the Basque ones that are not written well: there the line names all of them.
+SHARED_NAMES = {
+    "ALCARACEJOS-VILLANUEVA DEL DUQUE": "Alcaracejos-Villanueva del Duque", "ALGARROBO": "Algarrobo", "ALHAMA DE ALMERIA": "Alhama de Almería", "ALJARAFE III-B": "Aljarafe III-B",
+    "ALMACHAR - EL BORGE": "Almáchar-El Borge", "ALMOGÍA": "Almogía", "ALMUÑECAR": "Almuñécar", "ARROYO DE LA MIEL": "Arroyo de la Miel", "ARROYO DE LA VIBORA": "Arroyo de la Víbora",
+    "AYAMONTE": "Ayamonte", "AZNALCOLLAR": "Aznalcóllar", "AÑORA-DOS TORRES": "Añora-Dos Torres", "BAEZA NUEVA": "Baeza", "BALERMA": "Balerma", "BEAS-TRIGUEROS-S.JUAN": "Beas-Trigueros-San Juan",
+    "BUJALANCE-CAÑETE DE LAS TORRES": "Bujalance-Cañete de las Torres", "CABO DE GATA": "Cabo de Gata", "CADIZ-SAN FERNANDO": "Cádiz-San Fernando", "CALA DE MIJAS": "La Cala de Mijas",
+    "CASTRO DEL RIO-ESPEJO": "Castro del Río-Espejo", "CHUCENA-ESCACENA-PATERNA-MANZANILLA": "Chucena-Escacena-Paterna-Manzanilla", "CONDADO DE HUELVA I": "Condado de Huelva I", "COPERO": "El Copero",
+    "EDAR HUETOR TAJAR-VILLANUEVA DE MESIA": "Huétor Tájar-Villanueva Mesía", "EL BOBAR": "El Bobar", "EL CARPIO-PEDRO ABAD": "El Carpio-Pedro Abad", "EL ROMPIDO": "El Rompido", "EL RUBIO": "El Rubio",
+    "ESTEPONA": "Estepona", "FUENGIROLA": "Fuengirola", "FUENTE DE PIEDRA II": "Fuente de Piedra II", "GARRUCHA-MOJACAR-TURRE": "Garrucha-Mojácar-Turre", "GIBRALEON": "Gibraleón", "GRANADA SUR": "Granada Sur",
+    "GUADALHORCE": "Guadalhorce", "HUMILLADERO": "Humilladero", "LA ANTILLA": "La Antilla", "LA LINEA DE LA CONCEPCION": "La Línea de la Concepción", "LA RANILLA": "La Ranilla", "LOS ALCORES": "Los Alcores",
+    "LOS VADOS (EDAR OESTE)": "Los Vados", "MACAEL": "Macael", "MANILVA": "Manilva", "MOTRIL-SALOBREÑA": "Motril-Salobreña", "NERVA-RIO TINTO-EL CAMPILLO": "Nerva-Riotinto-El Campillo",
+    "PALOMARES": "Palomares del Río", "PRADOLLANO": "Pradollano", "PUENTE ESURI": "Puente Esuri", "PUNTA UMBRIA": "Punta Umbría", "RINCON DE LA VICTORIA": "Rincón de la Victoria", "ROQUETAS": "Roquetas de Mar",
+    "RUS-LA YEDRA-CANENA": "Rus-La Yedra-Canena", "SAN ISIDRO-CAMPOHERMOSO": "San Isidro-Campohermoso", "SAN JOSE": "San José", "SOTOGRANDE-TORREGUADIARO": "Sotogrande-Torreguadiaro", "TIJOLA": "Tíjola",
+    "UTRERA": "Utrera", "VELEZ-MALAGA": "Vélez-Málaga", "VILLABLANCA-SAN SILVESTRE": "Villablanca-San Silvestre", "VILLANUEVA DE LOS CASTILLEJOS-EL ALMENDRO": "Villanueva de los Castillejos-El Almendro",
+    "VISO-VILLARALTO": "El Viso-Villaralto", "ZALAMEA LA REAL": "Zalamea la Real", "Villabuena de Alava": "Villabuena de Álava",
 }
 
 
@@ -111,6 +135,30 @@ TOWN = {
     "08013": "Avinyó Nou", "08041": "Barriada Nova", "08065": "Múnia", "08086": "Corró d'Avall",   # Avinyonet del Penedès, Canovelles, Castellví de la Marca, Les Franqueses del Vallès
     "08286": "Torre Baixa", "17137": "Mata", "17902": "Vullpellac",                                 # La Torre de Claramunt, Porqueres, Forallac
 }
+ANDALUSIAN_TOWN = {"18905": "GABIA GRANDE", "18911": "PURCHIL"}  # Las Gabias, Vegas del Genil
+# Settlements that the BOJA puts in an agglomeration 49 and 58 km away, another valley and with other towns between: a wrong code of the list. [agglomeration, municipality]
+BOJA_WRONG = {("ES1040130001010", "04022"), ("ES1180870004011", "18097")}  # Los Pinos (Bédar) in Almería; Urbanización Los Olivos (Huéneja) in Granada
+# Basque municipalities that the description of an agglomeration names and whose centre, a point, falls outside its drawing. 1: the town itself or most of the municipality; 0: only other settlements.
+# Read one by one on 23-12-2026. Of two of them the description is cut before their name: Ugao-Miraballes and Iurreta, whose streets (points 300 m around the centre) are inside.
+BASQUE = {
+    "ES16010590063010": {"01008": 0},                                         # Crispijana: Arratzua-Ubarrundia (Durana has other systems too)
+    "ES16200190004010": {"20012": 1, "20057": 1, "20906": 1},                 # Gaikao: Arama, Mutiloa, Altzaga
+    "ES16200690005010": {"20064": 1},                                         # Loiola: Pasaia
+    "ES16200810003010": {"20027": 0},                                         # Basusta: Arroa Behea, in Zestoa
+    "ES16480170006010": {"48041": 1, "48914": 1},                             # Lamiaran: Gautegiz Arteaga, Arratzu
+    "ES16480200001010": {"48014": 1, "48065": 1},                             # Galindo: Barrika, Ugao-Miraballes
+    "ES16480270001010": {"48001": 1, "48910": 1},                             # Arriandi: Abadiño, Iurreta
+    "ES16480450004010": {"48042": 1, "48090": 1},                             # Güeñes: Gordexola, Balmaseda
+    "ES16480570001010": {"48049": 0},                                         # Lekeitio: Kurtziaga-Arropain, in Ispaster
+    "ES16480600105010": {"48915": 1},                                         # Markina: Ziortza-Bolibar
+    "ES16480690103010": {"48035": 1, "48038": 1, "48053": 1, "48061": 1},     # Mungia: Fruiz, Gamiz-Fika, Laukiz, Maruri-Jatabe
+    "ES16480710004010": {"48002": 0, "48913": 0},                             # Muskiz: part of Abanto y Ciérvana, La Arena and Kardeo in Zierbena
+    "ES16480860000000": {"48037": 1},                                         # Sopuerta-Galdames: Galdames
+}
+# And the opposite. Murueta and Antzuola: inside the drawing, but the whole description does not name them. The valley of Arratia: the map of today joins it to Galindo, but the questionnaire of 2023 still
+# had the plant of Bedia, that the map no longer has; which of the two served each town that year is not known (Bedia keeps its own).
+BASQUE_OUT = {("ES16480170006010", "48908"), ("ES16200740007010", "20011"), *(("ES16480200001010", c) for c in ("48006", "48023", "48024", "48055", "48092", "48093", "48094"))}
+CUT = 240  # characters: from here on the description of the source may be cut
 # Codes of the questionnaire with a digit short (see OWNER) -> the agglomeration in the sheets.
 SHEET_CODE = {"ES9117103001000E": "9171030010010", "ES9117142000601E": "9171420006010"}
 
@@ -170,6 +218,46 @@ def served_by(aca: list, names: dict[str, str]) -> dict:
     return out
 
 
+def bare(name: str) -> str:
+    """"GANGOSA (LA)" -> "la gangosa": the names of the BOJA and of the INE, comparable."""
+    return fold(re.sub(r"^(.+?)(?:, (EL|LA|LOS|LAS)| \((EL|LA|LOS|LAS)\))$", lambda m: f"{m[2] or m[3]} {m[1]}", name.strip(), flags=re.I))
+
+
+def served_boja(items: list, names: dict[str, str]) -> dict:
+    """Like `served_by`, from the items of `boja_aglomeraciones` (it carries no name of the plant). A municipality gets its town where the settlement with its name, or ANDALUSIAN_TOWN, is."""
+    out, town = {}, {}
+    for code, _, towns in items:
+        where = {}
+        for c, places in towns.items():
+            if c not in names:
+                raise ValueError(f"depuradoras_municipios.json: {c}, in {code}, is not a municipality")
+            if (code, c) in BOJA_WRONG:
+                continue
+            where[c] = bare(ANDALUSIAN_TOWN.get(c, names[c])) in {bare(p) for p in places}
+            town[c] = town.get(c, False) or where[c]
+        out[join_key(code)] = ([], where)
+    for key, (_, where) in out.items():
+        lost = [names[c] for c in where if not town[c] and len(where) > 1]
+        if lost:
+            raise ValueError(f"depuradoras_municipios.json: no settlement of the BOJA is called like {lost}: name their town (ANDALUSIAN_TOWN)")
+    return out
+
+
+def served_ura(items: list, names: dict[str, str], plants: dict) -> dict:
+    """Like `served_by`, from the items of `ura_aglomeraciones` with one of the `plants`: the municipalities whose centre is in each agglomeration, but BASQUE_OUT, and those of BASQUE."""
+    out = {}
+    for code, _, text, centres in items:
+        if join_key(code) not in plants:
+            continue
+        where = {c: True for c in centres if c in names and (code, c) not in BASQUE_OUT}
+        for c in where:
+            if len(text) < CUT and c != owner(code + "E") and not any(fold(p).split()[0] in fold(text) for p in names[c].split("/")):
+                raise ValueError(f"depuradoras_municipios.json: the description of {code} does not name {names[c]}, whose centre is inside: read it and decide (BASQUE_OUT)")
+        where.update({c: bool(v) for c, v in BASQUE.get(code, {}).items()})
+        out[join_key(code)] = ([], where)
+    return out
+
+
 def join_key(code: str) -> str:
     """The same agglomeration in both sources: ES09081940001010 (ACA) and ES9081940001010E (MITECO)."""
     return SHEET_CODE.get(code) or re.sub(r"^ES0?", "", code).rstrip("E")
@@ -209,11 +297,26 @@ def without_plant(rows: list, known: set[str], own: set[str], sheet: set[str] = 
     return {c: {"s": 1 if None in v else [p for places in v for p in places]} for c, v in by.items()}, villages
 
 
-def build_doc(payload: dict, known: dict[str, str], aca: dict | None = None) -> dict:
+def declared(rows: list) -> set[str]:
+    """The municipalities whose town was declared without a treatment plant (not only a village of theirs)."""
+    out = set()
+    for r in rows:
+        if r[4] is None and r[0] not in SERVED | BLANK and r[0] not in PLACES and r[0] not in VILLAGES:
+            out |= {owner(r[0]), *(x for x in ALSO.get(r[0], []) if isinstance(x, str))}
+    return out
+
+
+def build_doc(payload: dict, known: dict[str, str], aca: dict | None = None, boja: dict | None = None, ura: dict | None = None) -> dict:
     """`known`: INE code -> name of the municipalities. {code: {t: [primary, secondary, stricter], b?: plants with a poor performance, w?: their names when there are more plants, x?: plants without the data}},
-    or {code: {s}} for those declared without a plant (without_plant); v?: the villages without one of a municipality that has plants. With `aca`, a Catalan municipality served by a plant that carries another one's code also has n: the names of all
-    its plants, and p: 1 when none of them serves the town itself, only other settlements of the municipality."""
+    or {code: {s}} for those declared without a plant (without_plant); v?: the villages without one of a municipality that has plants. With `aca`, `boja` or `ura`, a municipality of Cataluña, Andalucía or
+    the Basque Country served by a plant that carries another one's code also has n: the names of all its plants, and p: 1 when none of them serves the town itself, only other settlements of the municipality."""
     sheets = served_by(aca["items"], known) if aca else {}
+    catalan = {c for s in sheets.values() for c in s[1]}
+    dry = declared(payload["no_plant"])
+    plants = {join_key(i[0]): owner(i[0]) for i in payload["items"]}
+    for key, (names, where) in {**(served_boja(boja["items"], known) if boja else {}), **(served_ura(ura["items"], known, plants) if ura else {})}.items():
+        if plants.get(key):  # None: a plant that stays out
+            sheets[key] = (names, {plants[key]: True, **{c: v for c, v in where.items() if c == plants[key] or c not in dry}})
     by: dict[str, list] = {}
     counted = []
     for i in payload["items"]:
@@ -228,8 +331,8 @@ def build_doc(payload: dict, known: dict[str, str], aca: dict | None = None) -> 
     out = {}
     for c in sorted(by):
         plants = sorted(by[c], key=lambda i: -(i[4] or 0))
-        guest = any(owner(i[0]) != c for i in plants)  # a plant with the code of another municipality: only from the sheets of Cataluña
-        name = {i[0]: "/".join(sheets[join_key(i[0])][0]) if join_key(i[0]) in sheets else NAMES.get(i[1]) for i in plants}
+        guest = any(owner(i[0]) != c for i in plants)  # a plant with the code of another municipality: only where a regional source says so
+        name = {i[0]: "/".join(sheets.get(join_key(i[0]), ([],))[0]) or NAMES.get(i[1]) or (SHARED_NAMES.get(i[1]) or (i[1] if c[:2] in BASQUE_COUNTRY else None) if guest else None) for i in plants}
         t = [sum(i[7] == k for i in plants) for k in TREATMENTS]
         if sum(t) != len(plants):
             raise ValueError(f"depuradoras_municipios.json: a plant of {c} has no treatment level")
@@ -246,10 +349,12 @@ def build_doc(payload: dict, known: dict[str, str], aca: dict | None = None) -> 
             row["x"] = none
         if guest:
             row["n"] = [name[i[0]] for i in plants]
-            if not any(sheets[join_key(i[0])][1][c] for i in plants):
+            if None in row["n"]:
+                raise ValueError(f"depuradoras_municipios.json: a plant of {c} has no name (add it to SHARED_NAMES): {[i[1] for i in plants]}")
+            if not any(sheets[join_key(i[0])][1][c] if join_key(i[0]) in sheets else True for i in plants):
                 row["p"] = 1
         out[c] = row
-    none, villages = without_plant(payload["no_plant"], known, set(out), {c for s in sheets.values() for c in s[1]})
+    none, villages = without_plant(payload["no_plant"], known, set(out), catalan)
     for c, v in villages.items():
         out[c]["v"] = v
     out.update(none)
@@ -257,12 +362,17 @@ def build_doc(payload: dict, known: dict[str, str], aca: dict | None = None) -> 
     meta = {"attribution": ATTRIBUTION, "license": LICENSE, "source": SOURCE, "plants": len(counted), "bad": sum(i[8] is True for i in counted)}
     if aca:
         meta["aca"] = ACA.format(date="-".join(reversed(aca["date"].split("-"))))
+    if boja:
+        meta["boja"] = BOJA
+    if ura:
+        meta["ura"] = URA.format(date="-".join(reversed(ura["date"].split("-"))))
     return {"meta": meta, "year": payload["year"], "municipios": out}
 
 
 def build() -> None:
     mapa = json.loads((WEB_DATA / "mapa_municipios.json").read_text(encoding="utf-8"))
-    doc = build_doc(load_interim_payload("miterd_edar")["data"], {r[0]: r[1] for r in mapa["munis"]["rows"]}, load_interim_payload("gencat_depuradoras")["data"])
+    doc = build_doc(load_interim_payload("miterd_edar")["data"], {r[0]: r[1] for r in mapa["munis"]["rows"]},
+                    *(load_interim_payload(s)["data"] for s in ("gencat_depuradoras", "boja_aglomeraciones", "ura_aglomeraciones")))
     write_web("depuradoras_municipios.json", doc)
     rows = [r for r in doc["municipios"].values() if "t" in r]
     print(f"    depuradoras_municipios: {len(rows)} municipalities, {doc['meta']['plants']} plants, {doc['meta']['bad']} with a poor performance declared; {sum('n' in r for r in rows)} served by a "
@@ -290,7 +400,7 @@ def check_doc(doc: dict, plants: dict, known: set[str], size: int) -> list[tuple
     rows = {c: r for c, r in (doc.get("municipios") or {}).items() if c not in none}
     bad = [c for c, r in rows.items() if c not in known or len(r.get("t") or []) != 3 or sum(r["t"]) < 1 or r.get("b", 0) + r.get("x", 0) > sum(r["t"])
            or ("w" in r) != (r.get("b", 0) > 0 and sum(r["t"]) > 1) or len(r.get("w") or []) not in (0, r.get("b", 0))
-           or ("n" in r and (c[:2] not in CATALAN or len(r["n"]) != sum(r["t"]) or not all(r["n"]) or len(set(r["n"])) != len(r["n"]))) or ("p" in r and "n" not in r)
+           or ("n" in r and (c[:2] not in CATALAN + ANDALUSIAN + BASQUE_COUNTRY or len(r["n"]) != sum(r["t"]) or not all(r["n"]) or len(set(r["n"])) != len(r["n"]))) or ("p" in r and "n" not in r)
            or ("v" in r and not (r["v"] and all(isinstance(p, str) and p for p in r["v"])))]
     line(len(rows) > 1800 and not bad, f"depuradoras_municipios.json: {len(rows)} municipalities with a plant, each a known INE code and coherent counts (bad: {bad[:3]})")
     odd = [c for c, r in none.items() if c not in known or set(r) != {"s"} or not (r["s"] == 1 or (isinstance(r["s"], list) and r["s"] and all(isinstance(p, str) and p for p in r["s"])))]
@@ -298,7 +408,8 @@ def check_doc(doc: dict, plants: dict, known: set[str], size: int) -> list[tuple
     lost = sum(v is None for v in OWNER.values())
     meta = doc.get("meta") or {}
     n, b = meta.get("plants"), meta.get("bad")
-    line(sum(sum(r["t"]) for r in rows.values()) >= (n or 0) > 0 and "Agència Catalana de l'Aigua" in meta.get("aca", ""), "depuradoras_municipios.json: every plant is in a municipality and the Catalan source is credited")
+    line(sum(sum(r["t"]) for r in rows.values()) >= (n or 0) > 0 and all(w in meta.get(k, "") for k, w in (("aca", "Agència Catalana de l'Aigua"), ("boja", "Junta de Andalucía"), ("ura", "Agencia Vasca del Agua"))),
+         "depuradoras_municipios.json: every plant is in a municipality and the three regional sources are credited")
     line(n == len(plants["items"]) - lost and b == sum(i[8] is True for i in plants["items"]), f"depuradoras_municipios.json: {n} plants and {b} with a poor performance, those of depuradoras.json but {lost}")
     line(doc.get("year") == plants["meta"]["year"] and (doc.get("meta") or {}).get("attribution") == plants["meta"]["attribution"], "depuradoras_municipios.json: year and credit of depuradoras.json")
     line(size <= MAX_BYTES, f"depuradoras_municipios.json {size / 1e3:.0f} kB (limit {MAX_BYTES // 1000} kB)")

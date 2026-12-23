@@ -129,7 +129,7 @@ class WiringTest(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr[:500])
 
     def test_versions(self):
-        self.assertIn("home/home.js?v=110&d=67", HTML)
+        self.assertIn("home/home.js?v=110&d=68", HTML)
         self.assertIn("home/home.css?v=66", HTML)
 
 

@@ -1,0 +1,54 @@
+"""The two regional sources of the plants that serve several municipalities: the order of Andalucía (pipeline/sources/boja_aglomeraciones.py) and the map of the Basque Country (ura_aglomeraciones.py)."""
+import unittest
+from urllib.parse import parse_qs, urlsplit
+
+from pipeline.sources import boja_aglomeraciones as J
+from pipeline.sources import ura_aglomeraciones as U
+
+
+def tsv(words):
+    """What `pdftotext -tsv` prints: one line per word, (page, left, top, text)."""
+    head = "level\tpage_num\tpar_num\tblock_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext"
+    return "\n".join([head, "1\t1\t0\t0\t0\t0\t0\t0\t595\t842\t-1\t###PAGE###", *(f"5\t{p}\t0\t0\t0\t0\t{x}\t{y}\t10\t8\t100\t{w}" for p, x, y, w in words)])
+
+
+class Boja(unittest.TestCase):
+    ROW = [(8, 84, 100, "ES1410910002012"), (8, 170, 100, "SEVILLA"), (8, 200, 100, "I"), (8, 246, 100, "41038000101"), (8, 320, 100, "DOS"), (8, 340, 100, "HERMANAS"), (8, 400, 100, "DOS"), (8, 490, 100, "SEVILLA")]
+
+    def test_rows_of_several_lines_and_a_code_without_its_zero(self):
+        rows = J.parse(tsv(self.ROW + [(8, 84, 120, "ES1040110001010"), (8, 170, 120, "MEDIO"), (8, 170, 129, "ANDARAX"), (8, 246, 120, "4005000101"), (8, 320, 120, "ALBOLODUY"), (8, 320, 129, '"NUEVO"'), (8, 400, 120, "ALBOLODUY")]))
+        self.assertEqual(rows, [["ES1410910002012", "SEVILLA I", "41038000101", "DOS HERMANAS"], ["ES1040110001010", "MEDIO ANDARAX", "04005000101", 'ALBOLODUY "NUEVO"']])
+
+    def test_a_row_that_cannot_be_read_stops(self):
+        with self.assertRaises(ValueError):
+            J.parse(tsv([w for w in self.ROW if w[3] != "41038000101"]))
+
+    def test_group(self):
+        self.assertEqual(J.group([["B", "b", "41091000201", "SEVILLA"], ["A", "a", "04005000101", "X"], ["B", "b", "41091000201", "SEVILLA"], ["B", "b", "41038000101", "Y"]]),
+                         [["A", "a", {"04005": ["X"]}], ["B", "b", {"41091": ["SEVILLA"], "41038": ["Y"]}]])
+
+
+class Ura(unittest.TestCase):
+    HEAD = "".join(f"<th>{h}</th>" for h in ["OBJECTID", "CODIGO", "NOMBRE", "ESTADO", "CODIGO_FUT", "AÑO_PROYE", "GESTOR", "HABITANTES", "DESCRIPCIO", "OBSERVACIO"])
+
+    def test_only_the_ones_in_force(self):
+        row = lambda state, name: "<tr>" + "".join(f"<td>{v}</td>" for v in ["1", "ES16480200001010", name, state, "", "", "g", "1", "Municipios  de Bilbao &amp; m&aacute;s", "-"]) + "</tr>"
+        self.assertEqual(U.parse(f"<table><tr>{self.HEAD}</tr>{row('Teorica', 'A')}\n{row('Vigente', 'GRAN BILBAO')}</table>"), [["ES16480200001010", "GRAN BILBAO", "Municipios de Bilbao & más"]])
+        self.assertEqual(U.parse("<html></html>"), [])
+        with self.assertRaises(ValueError):
+            U.parse("<table><tr><th>OTRA</th></tr></table>")
+
+    def test_the_point_is_the_middle_of_the_picture(self):
+        q = {k: v[0] for k, v in parse_qs(urlsplit(U.point_url(-2.935, 43.263)).query).items()}
+        west, south, east, north = map(float, q["bbox"].split(","))
+        self.assertAlmostEqual((west + east) / 2, -2.935)
+        self.assertAlmostEqual((south + north) / 2, 43.263)
+        self.assertEqual((q["x"], q["width"], q["layers"]), ("50", "101", "snv_aglomeraciones_vigentes"))
+
+    def test_centres(self):
+        b = lambda c, p: {"ine": {"value": c}, "c": {"value": p}}
+        self.assertEqual(U.centres({"results": {"bindings": [b("48020", "Point(-2.9 43.2)"), b("48020", "Point(-3 43)")]}}), {"48020": (-2.9, 43.2)})
+
+
+if __name__ == "__main__":
+    unittest.main()

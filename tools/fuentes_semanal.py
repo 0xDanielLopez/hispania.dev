@@ -112,6 +112,7 @@ FUERA = {
     "aeat_irpf": "the pages of each edition have names that cannot be predicted (a hash): a new edition needs a code change",
     "atlas_elecciones_republica": _FIXED,
     "boe_sueldos": _HAND,
+    "boja_aglomeraciones": "one order of the official gazette: a new one has another address, and a person reviews which towns change",
     "etopo": _FIXED,
     "gencat_depuradoras": "names of municipalities and settlements read from 315 sheets and matched by name: a person reviews each update",
     "gencat_mossos": _HAND,
@@ -138,6 +139,7 @@ FUERA = {
     "setelec_cobertura": "the file name changes with each edition and its period is checked in the code: a new one needs a code change",
     "wikidata_personajes": "people: a person reviews each update",
     "worldcover": _FIXED,
+    "ura_aglomeraciones": "read point by point and completed by hand from cut descriptions: a person reviews each update",
 }
 
 
