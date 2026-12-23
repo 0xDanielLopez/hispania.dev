@@ -5,7 +5,7 @@
 import { shell } from '../shell/shell.js?v=1';
 const DATA_V = new URL(import.meta.url).searchParams.get('d') || new URL(import.meta.url).searchParams.get('v') || '';
 const dataURL = (p) => { const u = new URL(p, import.meta.url); if (DATA_V) u.searchParams.set('v', DATA_V); return u; };
-import { FACT_FILES, nuclearHTML, hospHTML, pmpHTML, dvHTML, cpHTML, ibiHTML, vehHTML, alqHTML, edarHTML, prtrHTML, muniElecHTML } from '../home/facts.js?v=12'; // the same builders as the front-page panel
+import { FACT_FILES, nuclearHTML, hospHTML, pmpHTML, dvHTML, cpHTML, ibiHTML, vehHTML, alqHTML, edarHTML, prtrHTML, muniElecHTML } from '../home/facts.js?v=13'; // the same builders as the front-page panel
 import { DIR } from './direcciones.js?v=1'; // municipalities with an address of their own (hispania.dev/municipio/<name>)
 import { changesHTML, changesInner } from './cambios.js?v=3'; // the strip "Lo que ha cambiado" at the top of the card
 

@@ -243,7 +243,7 @@ class PageTest(unittest.TestCase):
     def test_default_line_and_versions(self):
         self.assertIn("l.wk > a.wk", self.JS)
         self.assertRegex(self.HTML, r"ciudad/ciudad\.css\?v=8")
-        self.assertRegex(self.HTML, r"ciudad/ciudad\.js\?v=15&d=66")
+        self.assertRegex(self.HTML, r"ciudad/ciudad\.js\?v=15&d=67")
 
     def test_stop_name_on_tap(self):
         # 12-12: the circles are ~2-4 px on a phone, so a tap picks the nearest stop of the chosen line within 24 px

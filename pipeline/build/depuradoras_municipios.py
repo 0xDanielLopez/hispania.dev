@@ -77,6 +77,21 @@ PLACES = {
     "ES2229010002010E": ["Hecho"], "ES2229070001010E": ["Aínsa"],                                   # Valle de Hecho, Aínsa-Sobrarbe
     "ES7342250001010E": ["Calabazanos"], "ES8169030001010E": ["Valera de Abajo"],                   # Villamuriel de Cerrato, Las Valeras
 }
+# Villages without a plant in a municipality that has one: the line names them after its plants. In Guillena the plant is that of Las Pajanosas.
+VILLAGES = {
+    "ES11061530004010E": ["Valdivia"], "ES1110060009010E": ["Jédula"], "ES1140070002010E": ["Albendín"],      # Villanueva de la Serena, Arcos de la Frontera, Baena
+    "ES1410490002010E": ["el núcleo de Guillena"], "ES8020370006010E": ["Isso"],                                # Guillena, Hellín
+}
+# Not a declaration of "no plant": the row of Portinatx (Sant Joan de Labritja) does not say so and has a capacity; only its treatment is blank.
+BLANK = {"ES4070500005010E"}
+# Rows about two or three places, whose code only names the first: the other municipalities, or a village of another one ([code, village]).
+ALSO = {
+    "ES1140570002010E": ["14040"], "ES1180270001010E": ["18076"], "ES1180710002010E": ["18143"],               # Montalbán de Córdoba, Fonelas, Nigüelas
+    "ES1210230001010E": ["21017"], "ES1230140001010E": ["23057"], "ES1230190001010E": ["23064"],               # Calañas, Lupión, Noalejo
+    "ES1230720004010E": ["23071"], "ES1290280002010E": ["29074"], "ES1410620002010E": ["41037"],               # Puente de Génave, Montejaque, Los Corrales
+    "ES1410920002010E": ["41099"], "ES8450590001010E": ["45026", "45078"],                                      # Villanueva del Río y Minas; Cabañas de Yepes and Huerta de Valdecarábanos
+    "ES1140450001010E": [["14038", "Navas del Selpillar"]], "ES1410950002010E": [["41095", "Guadalema de los Quintero"]],  # Lucena, Utrera
+}
 # Only the plants whose name goes out: those that declare a poor performance in a municipality with several. The source writes them in capitals and mostly without accents.
 NAMES = {
     "CUEVAS DE ALMANZORA": "Cuevas del Almanzora", "EL EJIDO": "El Ejido", "LOS BARRIOS": "Los Barrios", "GUADIARO": "Guadiaro", "SAN ROQUE": "San Roque",
@@ -170,26 +185,33 @@ def owner(code: str) -> str | None:
     return m.group(1)
 
 
-def without_plant(rows: list, known: set[str], own: set[str]) -> dict:
-    """{code: {s: 1, or the villages}} for the municipalities whose sewers were declared without a treatment plant and that have no plant to their name (`own`).
+def without_plant(rows: list, known: set[str], own: set[str], sheet: set[str] = frozenset()) -> tuple[dict, dict]:
+    """({code: {s: 1, or the villages}}, {code: villages}): the municipalities whose sewers were declared without a treatment plant and that have no plant to their name, and the villages
+    without one of those that have it (`own`). `sheet`: those a sheet of Cataluña gives a plant to; it wins over the declaration.
 
     A row that also declares a treatment level is left out (20 of 183): there the plant exists but was broken, idle or being built (Palos de la Frontera, Orcera, Doña Mencía, which
     has worked again since 2021), so "no plant" would mislead; found on 23-12-2026 against the news and the regional government's notes."""
     by: dict[str, list] = {}
+    villages: dict[str, list] = {}
     for r in rows:
-        if r[4] is not None or r[0] in SERVED:
+        if r[4] is not None or r[0] in SERVED or r[0] in BLANK:
             continue
-        c = owner(r[0])
-        if c not in known:
-            raise ValueError(f"depuradoras_municipios.json: {r[0]} {r[1]!r} points to {c}, not a municipality (add it to OWNER)")
-        if c not in own:
-            by.setdefault(c, []).append(PLACES.get(r[0]))
-    return {c: {"s": 1 if None in v else [p for places in v for p in places]} for c, v in by.items()}
+        also = [(x, None) if isinstance(x, str) else (x[0], [x[1]]) for x in ALSO.get(r[0], [])]
+        for c, places in [(owner(r[0]), PLACES.get(r[0]) or VILLAGES.get(r[0])), *also]:
+            if c not in known:
+                raise ValueError(f"depuradoras_municipios.json: {r[0]} {r[1]!r} points to {c}, not a municipality (add it to OWNER)")
+            if c not in own:
+                by.setdefault(c, []).append(places)
+            elif places:
+                villages.setdefault(c, []).extend(places)
+            elif c not in sheet:
+                raise ValueError(f"depuradoras_municipios.json: {r[0]} {r[1]!r} has no plant and {c} has one: name the village (VILLAGES) or say who takes its water (SERVED)")
+    return {c: {"s": 1 if None in v else [p for places in v for p in places]} for c, v in by.items()}, villages
 
 
 def build_doc(payload: dict, known: dict[str, str], aca: dict | None = None) -> dict:
     """`known`: INE code -> name of the municipalities. {code: {t: [primary, secondary, stricter], b?: plants with a poor performance, w?: their names when there are more plants, x?: plants without the data}},
-    or {code: {s}} for those declared without a plant (without_plant). With `aca`, a Catalan municipality served by a plant that carries another one's code also has n: the names of all
+    or {code: {s}} for those declared without a plant (without_plant); v?: the villages without one of a municipality that has plants. With `aca`, a Catalan municipality served by a plant that carries another one's code also has n: the names of all
     its plants, and p: 1 when none of them serves the town itself, only other settlements of the municipality."""
     sheets = served_by(aca["items"], known) if aca else {}
     by: dict[str, list] = {}
@@ -227,7 +249,10 @@ def build_doc(payload: dict, known: dict[str, str], aca: dict | None = None) -> 
             if not any(sheets[join_key(i[0])][1][c] for i in plants):
                 row["p"] = 1
         out[c] = row
-    out.update(without_plant(payload["no_plant"], known, set(out)))
+    none, villages = without_plant(payload["no_plant"], known, set(out), {c for s in sheets.values() for c in s[1]})
+    for c, v in villages.items():
+        out[c]["v"] = v
+    out.update(none)
     out = {c: out[c] for c in sorted(out)}
     meta = {"attribution": ATTRIBUTION, "license": LICENSE, "source": SOURCE, "plants": len(counted), "bad": sum(i[8] is True for i in counted)}
     if aca:
@@ -241,7 +266,7 @@ def build() -> None:
     write_web("depuradoras_municipios.json", doc)
     rows = [r for r in doc["municipios"].values() if "t" in r]
     print(f"    depuradoras_municipios: {len(rows)} municipalities, {doc['meta']['plants']} plants, {doc['meta']['bad']} with a poor performance declared; {sum('n' in r for r in rows)} served by a "
-          f"neighbour's plant ({sum('p' in r for r in rows)} only in part); {len(doc['municipios']) - len(rows)} without a plant")
+          f"neighbour's plant ({sum('p' in r for r in rows)} only in part); {len(doc['municipios']) - len(rows)} without a plant and {sum('v' in r for r in rows)} with a village without one")
 
 
 def check(web_dir) -> list[tuple[str, str]]:
@@ -265,7 +290,8 @@ def check_doc(doc: dict, plants: dict, known: set[str], size: int) -> list[tuple
     rows = {c: r for c, r in (doc.get("municipios") or {}).items() if c not in none}
     bad = [c for c, r in rows.items() if c not in known or len(r.get("t") or []) != 3 or sum(r["t"]) < 1 or r.get("b", 0) + r.get("x", 0) > sum(r["t"])
            or ("w" in r) != (r.get("b", 0) > 0 and sum(r["t"]) > 1) or len(r.get("w") or []) not in (0, r.get("b", 0))
-           or ("n" in r and (c[:2] not in CATALAN or len(r["n"]) != sum(r["t"]) or not all(r["n"]) or len(set(r["n"])) != len(r["n"]))) or ("p" in r and "n" not in r)]
+           or ("n" in r and (c[:2] not in CATALAN or len(r["n"]) != sum(r["t"]) or not all(r["n"]) or len(set(r["n"])) != len(r["n"]))) or ("p" in r and "n" not in r)
+           or ("v" in r and not (r["v"] and all(isinstance(p, str) and p for p in r["v"])))]
     line(len(rows) > 1800 and not bad, f"depuradoras_municipios.json: {len(rows)} municipalities with a plant, each a known INE code and coherent counts (bad: {bad[:3]})")
     odd = [c for c, r in none.items() if c not in known or set(r) != {"s"} or not (r["s"] == 1 or (isinstance(r["s"], list) and r["s"] and all(isinstance(p, str) and p for p in r["s"])))]
     line(len(none) > 100 and not odd, f"depuradoras_municipios.json: {len(none)} municipalities declared without a plant, each a known INE code without plants (bad: {odd[:3]})")

@@ -122,7 +122,7 @@ export function edarHTML(d, code) {
   const tr = kinds.length === 1 ? `${n === 1 ? (o.p ? ',' : '') : `, ${all}`} con tratamiento ${kinds[0][1]}` : `, ${kinds.map(([q, t]) => `${q} con tratamiento ${t}`).join(' y ').replace(/ y (?=.* y )/, ', ')}`;
   const perf = x === n ? 'rendimiento sin dato' : `rendimiento declarado ${b === n ? `<b>insuficiente</b>${n === 1 ? '' : ` en ${all}`}`
     : b ? `<b>insuficiente en ${b}</b> (${esc((o.w || []).join(', '))})` : `<b>correcto</b>${n === 1 ? '' : x ? ` en ${n - x}` : ` en ${all}`}`}${x ? `; ${x} sin dato` : ''}`;
-  return `<p class="cap m-extra m-edar">🚰 Aguas residuales ${esc(d.year)}: <b>${esc(NF0.format(n))} ${n === 1 ? 'depuradora' : 'depuradoras'}</b>${who}${tr}; ${perf}</p>`;
+  return `<p class="cap m-extra m-edar">🚰 Aguas residuales ${esc(d.year)}: <b>${esc(NF0.format(n))} ${n === 1 ? 'depuradora' : 'depuradoras'}</b>${who}${tr}; ${perf}${o.v ? `. En ${list(o.v)} declaró <b>no tener</b>; desde entonces puede haber entrado una en servicio` : ''}</p>`;
 }
 
 // Industrial and livestock complexes of the PRTR-España register (MITECO): how many, how many reported, CO2 to air, and the province.
