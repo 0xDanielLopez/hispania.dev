@@ -166,6 +166,7 @@ class CommittedFile(unittest.TestCase):
         self.assertEqual([m[c] for c in ("28074", "31201", "39087", "13056", "28065")], [strict("Arroyo Culebro Cuenca Media-Alta"), strict("Arazuri"), strict("Vuelta Ostrera"), strict("Ciudad Real-Miguelturra"),
                                                                                        strict("Sur", "Arroyo Culebro Cuenca Baja", "Arroyo Culebro Cuenca Media-Alta", "Butarque")])  # Leganés, Pamplona, Torrelavega, Miguelturra, Getafe
         self.assertEqual((sum(m["28079"]["t"]), sum(m["50297"]["t"]), "n" in m["37274"], "10035" in m), (8, 4, False, False))  # Madrid without the two of Arroyo Culebro, Zaragoza, Salamanca; Cabezuela del Valle
+        self.assertEqual([m[c] for c in ("28066", "28149", "28050", "28036", "28150")], [strict("Guatén")] * 4 + [{"t": [0, 0, 1]}])  # Griñón, Torrejón de la Calzada, Cubas de la Sagra, Casarrubuelos; Torrejón de Velasco
         self.assertEqual(m["47052"], {"s": 1})  # La Cistérniga: its declaration wins over the inventory
         self.assertEqual([m[c] for c in ("29038", "23060", "11902", "18132")], [{"s": 1}, {"s": 1}, {"s": 1}, {"s": ["Tiena", "Olivares"]}])  # Cártama, Martos, San José del Valle, Moclín
         self.assertEqual(m["34225"], {**strict("Palencia"), "v": ["Calabazanos"]})  # Villamuriel de Cerrato

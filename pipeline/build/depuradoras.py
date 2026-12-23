@@ -11,10 +11,10 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from ..core.store import load_interim_payload, write_web
+from ..core.store import WEB_DATA, load_interim_payload, write_web
 from ..sources.miterd_edar import SIZES
 
-REQUIRES = ["miterd_edar"]
+REQUIRES = ["miterd_edar", "gencat_depuradoras", "mapa_municipios.json"]
 PRODUCES = ["depuradoras.json"]
 
 MAX_BYTES = 320_000
@@ -37,12 +37,13 @@ SOURCE = "https://www.miteco.gob.es/es/cartografia-y-sig/ide/descargas/agua/situ
 NOTE = "El campo `bad` es el cumplimiento que declara cada depuradora en el cuestionario de 2023, no una medición propia. Las filas 'Sistemas de colectores sin depuradora' (aglomeraciones sin planta) no se dibujan: solo se cuentan en counts.sin_depuradora. En nueve plantas de Gran Canaria se corrige la posición, que en el fichero de origen va corrida una fila; las de `sin_posicion` no se dibujan porque llevan la de otra planta o caen lejos de su municipio."
 
 
-def build_doc(payload: dict) -> dict:
+def build_doc(payload: dict, write=lambda code, name: name) -> dict:
+    """`write(code, name)`: how the page writes the name of a plant."""
     at = {i[0]: (i[2], i[3]) for i in payload["items"]}
     moved = {a: at[b] for a, b in zip(SHIFTED, SHIFTED[1:]) if a in at and b in at}
     lost = [i for i in payload["items"] if i[0] in MISPLACED]
     drawn = [[*i[:2], *moved.get(i[0], i[2:4]), *i[4:]] for i in payload["items"] if i[0] not in MISPLACED]
-    items = [[i[0], i[1], i[2], i[3], i[4], i[5], SIZES.index(i[6]), None if i[7] is None else TREATMENTS.index(i[7]), i[8]] for i in drawn]
+    items = [[i[0], write(i[0], i[1]), i[2], i[3], i[4], i[5], SIZES.index(i[6]), None if i[7] is None else TREATMENTS.index(i[7]), i[8]] for i in drawn]
     counts = {
         "total": len(items),
         "treatment": {**{t: sum(1 for i in items if i[7] == k) for k, t in enumerate(TREATMENTS)}, "none": sum(1 for i in items if i[7] is None)},
@@ -53,7 +54,7 @@ def build_doc(payload: dict) -> dict:
         "sin_depuradora": payload["dropped"].get("sin_depuradora", 0),
     }
     return {
-        "meta": {"date": payload["date"], "year": payload["year"], "attribution": ATTRIBUTION, "license": LICENSE, "source": SOURCE, "terms": TERMS, "note": NOTE, "counts": counts, "sin_posicion": [[i[0], i[1], i[8]] for i in lost]},
+        "meta": {"date": payload["date"], "year": payload["year"], "attribution": ATTRIBUTION, "license": LICENSE, "source": SOURCE, "terms": TERMS, "note": NOTE, "counts": counts, "sin_posicion": [[i[0], write(i[0], i[1]), i[8]] for i in lost]},
         "sizes": SIZES,
         "treatments": TREATMENTS,
         "items": items,
@@ -61,7 +62,14 @@ def build_doc(payload: dict) -> dict:
 
 
 def build() -> None:
-    out = build_doc(load_interim_payload("miterd_edar")["data"])
+    from .depuradoras_municipios import join_key, served_by  # they import this module
+    from .depuradoras_nombres import plant_name, words_of
+
+    payload = load_interim_payload("miterd_edar")["data"]
+    names = {r[0]: r[1] for r in json.loads((WEB_DATA / "mapa_municipios.json").read_text(encoding="utf-8"))["munis"]["rows"]}
+    words, sheets = words_of(names), served_by(load_interim_payload("gencat_depuradoras")["data"]["items"], names)
+    systems = {i[0]: "/".join(sheets[join_key(i[0])][0]) for i in payload["items"] if join_key(i[0]) in sheets}
+    out = build_doc(payload, lambda code, name: plant_name(code, name, names, words, systems))
     write_web("depuradoras.json", out)
     print(f"    depuradoras: {out['meta']['counts']}")
 
@@ -97,6 +105,8 @@ def check_doc(doc: dict, size: int, kept: int | None = None) -> list[tuple[str, 
     line(abs(len(items) - EXPECTED) <= EXPECTED * 0.05 and not bad, f"{len(items)} plants (expected {EXPECTED} within 5 %), each named, with a position in Spain and valid size, treatment and `bad`" + (f" (bad: {bad[:5]})" if bad else ""))
     lost = meta.get("sin_posicion") or []
     line(kept is None or len(items) + len(lost) == kept, f"the file has the {kept} rows the interim kept, {len(lost)} of them without a position" if kept is not None else "interim not present: row count not compared")
+    loud = [s[1] for s in items if isinstance(s, list) and len(s) > 1 and isinstance(s[1], str) and sum(c.isalpha() for c in s[1]) > 3 and s[1] == s[1].upper()]
+    line(not loud, f"no name in capitals (bad: {loud[:5]})")
     ids = [s[0] for s in items if isinstance(s, list) and s]
     line(len(ids) == len(set(ids)), "no duplicate codes")
     line(doc.get("sizes") == SIZES and doc.get("treatments") == TREATMENTS, "the size classes and the three treatment levels are the expected ones")

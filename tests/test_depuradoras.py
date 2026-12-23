@@ -69,13 +69,13 @@ class ParseTest(unittest.TestCase):
 
 class CheckTest(unittest.TestCase):
     def doc(self):
-        return build.build_doc({"date": "2026-12-08", "year": 2023, "dropped": {"source_rows": 7, "inactive": 1, "outside_spain": 1}, "items": src.parse(ROWS, PTS)[0]})
+        return build.build_doc({"date": "2026-12-08", "year": 2023, "dropped": {"source_rows": 7, "inactive": 1, "outside_spain": 1}, "items": src.parse(ROWS, PTS)[0]}, lambda code, name: name.title())
 
     def test_meta_and_format(self):
         d = self.doc()
         c = d["meta"]["counts"]
         self.assertEqual((c["total"], c["bad"], c["treatment"]["none"]), (5, {"true": 1, "false": 3, "null": 1}, 1))
-        self.assertEqual(d["items"][0], ["A", "PLANTA", -8.1, 42.0, 1000, 2000, 1, 1, True])
+        self.assertEqual(d["items"][0], ["A", "Planta", -8.1, 42.0, 1000, 2000, 1, 1, True])
         self.assertIn("Directiva 91/271/CEE", d["meta"]["attribution"])
         self.assertNotIn("\u2014", json.dumps(d, ensure_ascii=False))
 
@@ -99,6 +99,8 @@ class CheckTest(unittest.TestCase):
         fails = [m for lv, m in build.check_doc(d, 999_999, 5) if lv == "FAIL"]
         self.assertTrue(any("bad:" in m for m in fails))
         self.assertTrue(any("duplicate" in m for m in fails))
+        d["items"][0][1] = "PLANTA"
+        self.assertTrue(any("in capitals" in m and "PLANTA" in m for lv, m in build.check_doc(d, 5_000, 5) if lv == "FAIL"))
         self.assertTrue(any("interim kept" in m for m in fails))
         self.assertTrue(any("kB" in m for m in fails))
 

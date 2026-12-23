@@ -41,7 +41,10 @@ URA = "Municipios que comparten depuradora en el País Vasco: Agencia Vasca del 
 ARGOS = ("Municipios que sirve cada depuradora de la Comunitat Valenciana: EPSAR (Entitat Pública de Sanejament d'Aigües Residuals), a través de ARGOS, Generalitat Valenciana, datos de {year}, "
          "consultados el {date}. Relación reordenada por municipio en esta web, que la Generalitat y EPSAR no respaldan.")
 PIGSS = ("Municipios que comparten depuradora: inventarios de aglomeraciones urbanas de las confederaciones hidrográficas (2024) y del Govern de les Illes Balears (2026), publicados por el Ministerio para la Transición "
-         "Ecológica y el Reto Demográfico.")
+         "Ecológica y el Reto Demográfico. Planta de Guatén: Comunidad de Madrid, nota de 6-04-2024, consultada el 23-12-2026.")
+# Plants below the size of those inventories, or left out of them, that an official note says whom they serve. Guatén: "ubicadas en Torrejón de Velasco, y dan servicio, además, a los municipios de Griñón, Torrejón de
+# la Calzada, Cubas de la Sagra y Casarrubuelos" (https://www.comunidad.madrid/noticias/2024/04/06/comunidad-madrid-invierte-casi-19-millones-ampliacion-edar-guaten-aumenta-65-su-capacidad-tratamiento).
+NOTICES = {"ES13281500001010": ["28150", "28066", "28149", "28050", "28036"]}
 # Plant code -> INE code of the municipality it serves, where the code says another one (None: no way to tell). The plant is named after the municipality.
 OWNER = {
     "ES10466670000000E": "46045",   # Barxeta (no such INE code)
@@ -132,8 +135,9 @@ SHARED_NAMES = {
     "UTRERA": "Utrera", "VELEZ-MALAGA": "Vélez-Málaga", "VILLABLANCA-SAN SILVESTRE": "Villablanca-San Silvestre", "VILLANUEVA DE LOS CASTILLEJOS-EL ALMENDRO": "Villanueva de los Castillejos-El Almendro",
     "VISO-VILLARALTO": "El Viso-Villaralto", "ZALAMEA LA REAL": "Zalamea la Real", "Villabuena de Alava": "Villabuena de Álava",
 }
-# The same for the rest of Spain (interim `pigss_aglomeraciones`).
+# The same for the rest of Spain (interim `pigss_aglomeraciones` and NOTICES).
 REST_NAMES = {
+    "GUATEN": "Guatén",
     "ABARAN": "Abarán", "AGREDA-OLVEGA": "Ágreda-Ólvega", "AJO": "Ajo", "ALCALA DE HENARES OESTE": "Alcalá de Henares Oeste",
     "ALCAZAR DE SAN JUAN-CAMPO DE CRIPTANA": "Alcázar de San Juan-Campo de Criptana", "ALGAIDA-MONTUIRI": "Algaida-Montuïri", "ARANDA DE DUERO": "Aranda de Duero", "ARANJUEZ": "Aranjuez",
     "ARAZURI": "Arazuri", "ARCHENA": "Archena", "ARGES - COBISA - LAYOS": "Argés-Cobisa-Layos", "ARROYO CULEBRO CUENCA BAJA": "Arroyo Culebro Cuenca Baja",
@@ -311,12 +315,13 @@ def served_ura(items: list, names: dict[str, str], plants: dict) -> dict:
 
 
 def served_pigss(items: list, names: dict[str, str]) -> dict:
-    """Like `served_by`, from the items of `pigss_aglomeraciones` (the rest of Spain)."""
+    """Like `served_by`, from the items of `pigss_aglomeraciones` (the rest of Spain) and NOTICES."""
     for code, towns in items:
         for c, name, _ in towns:
             if name not in (names.get(c), *names.get(c, "").split(" / ")) and (c, name) != ("07064", "Es Castell"):
                 raise ValueError(f"depuradoras_municipios.json: {c}, in {code}, is {names.get(c)!r} and not {name!r}")
-    return {join_key(code): ([], {c: not part for c, _, part in towns}) for code, towns in items}
+    out = {join_key(code): ([], {c: not part for c, _, part in towns}) for code, towns in items}
+    return {**out, **{join_key(code): ([], {c: True for c in towns if c in names}) for code, towns in NOTICES.items()}}
 
 
 def plain_name(name: str) -> str:
