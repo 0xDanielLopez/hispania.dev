@@ -46,7 +46,7 @@ class Sheet(unittest.TestCase):
 
 
 class Match(unittest.TestCase):
-    NAMES = {"08019": "Barcelona", "08169": "El Prat de Llobregat", "08101": "L'Hospitalet de Llobregat", "08067": "El Brull", "08020": "Begues", "33069": "Somiedo"}
+    NAMES = {"08019": "Barcelona", "08169": "El Prat de Llobregat", "08101": "L'Hospitalet de Llobregat", "08026": "El Brull", "08020": "Begues", "33069": "Somiedo"}
 
     def test_names(self):
         self.assertEqual([B.system_name(n) for n in ("PRAT DE LLOBREGAT, EL", "HOSPITALET DE L'INFANT, L'", "GAVÀ/VILADECANS", "SITGES-SANT PERE DE RIBES", "BAGÀ/GUARDIOLA B.")],
@@ -56,13 +56,13 @@ class Match(unittest.TestCase):
         aca = {"date": "2026-11-06", "items": [
             ["ES09081940001010", "BESÒS", [["BARCELONA", "Barcelona; Tibidabo"]]],
             ["ES09081690001010", "PRAT DE LLOBREGAT, EL", [["BARCELONA", "Barcelona; Zona Franca"], ["PRAT DE LLOBREGAT, EL", None], ["HOSPITALET DE LLOBREGAT, L'", None], ["FRANÇA", None]]],
-            ["ES09080670001010", "CENTELLES", [["BRULL, EL", "Sant Jaume de Viladrover; Pol. ind. del Brull"]]]]}
-        items = [plant("ES9081940001010E", load=5), plant("ES9081690001010E", "EL PRAT", 90, "mas_riguroso", True), plant("ES9080670001010E"), plant("ES9080200001010E"), plant("ES3330690411010E")]
+            ["ES09080260001010", "CENTELLES", [["BRULL, EL", "Sant Jaume de Viladrover; Pol. ind. del Brull"]]]]}
+        items = [plant("ES9081940001010E", load=5), plant("ES9081690001010E", "EL PRAT", 90, "mas_riguroso", True), plant("ES9080260001010E"), plant("ES9080200001010E"), plant("ES3330690411010E")]
         doc = B.build_doc({"year": 2023, "items": items, "no_plant": [["ES9081010001010E", "SIN EDAR", 0, 0, None]]}, self.NAMES, aca)
         self.assertEqual(doc["municipios"], {
             "08019": {"t": [0, 1, 1], "b": 1, "w": ["El Prat de Llobregat"], "n": ["El Prat de Llobregat", "Besòs"]},  # the bigger one first
             "08020": {"t": [0, 1, 0]},  # no sheet: by its code
-            "08067": {"t": [0, 1, 0]},  # its own code: as before
+            "08026": {"t": [0, 1, 0]},  # its own code: as before
             "08101": {"t": [0, 0, 1], "b": 1, "n": ["El Prat de Llobregat"]},  # a neighbour's plant wins over "no plant"
             "08169": {"t": [0, 0, 1], "b": 1}, "33069": {"t": [0, 1, 0]}})
         self.assertEqual((doc["meta"]["plants"], doc["meta"]["bad"]), (5, 1))
@@ -72,7 +72,7 @@ class Match(unittest.TestCase):
         items = [plant("ES9080200001010E")]
         for settlements, p in (("Sant Jaume de Viladrover", 1), ("parcial", 1), ("Pol. ind. del Brull", 1), ("Brull, el", None), (None, None)):
             doc = B.build_doc({"year": 2023, "items": items, "no_plant": []}, self.NAMES, {"date": "2026-11-06", "items": [["ES09080200001010", "BEGUES", [["BRULL, EL", settlements]]]]})
-            self.assertEqual(doc["municipios"], {"08067": {"t": [0, 1, 0], "n": ["Begues"], **({"p": 1} if p else {})}}, settlements)
+            self.assertEqual(doc["municipios"], {"08026": {"t": [0, 1, 0], "n": ["Begues"], **({"p": 1} if p else {})}}, settlements)
 
     def test_the_main_settlement_may_have_another_name(self):
         for code, name, settlements, want in (("17137", "Porqueres", "Mata; Silet", True), ("17137", "Porqueres", "Matamala; Silet", False), ("08117", "Les Masies de Voltregà", "Can Bondia (Capital); Despujol", True),

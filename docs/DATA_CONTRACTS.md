@@ -1267,7 +1267,7 @@ Builder `pipeline/build/depuradoras_municipios.py`, from the same `miterd_edar` 
 
 ```jsonc
 { "meta": {"attribution": "Depuradoras: MITECO, ...", "license": "...", "source": "https://...", "plants": 2138, "bad": 135, "aca": "Municipios que sirve cada depuradora de Cataluña: ..."}, "year": 2023,
-  "municipios": {"08019": {"t": [0, 1, 2], "n": ["Besòs", "El Prat de Llobregat", "Vallvidrera"]}, "08067": {"t": [0, 0, 1], "n": ["Centelles"], "p": 1}, "41091": {"t": [0, 0, 4]}, "02003": {"t": [0, 1, 0], "b": 1}, "45041": {"t": [0, 0, 3], "b": 1, "w": ["Monte Boyal"], "x": 1}, "29038": {"s": 1}, "34225": {"s": ["Calabazanos"]}} }
+  "municipios": {"08019": {"t": [0, 1, 2], "n": ["Besòs", "El Prat de Llobregat", "Vallvidrera"]}, "08026": {"t": [0, 0, 1], "n": ["Centelles"], "p": 1}, "41091": {"t": [0, 0, 4]}, "02003": {"t": [0, 1, 0], "b": 1}, "45041": {"t": [0, 0, 3], "b": 1, "w": ["Monte Boyal"], "x": 1}, "29038": {"s": 1}, "34225": {"s": ["Calabazanos"]}} }
 ```
 
 - `t`: plants with primary, secondary and stricter treatment. `b`: those that declared a poor performance (`bad` of `depuradoras.json`); `w`: their names, only when the municipality has more plants
