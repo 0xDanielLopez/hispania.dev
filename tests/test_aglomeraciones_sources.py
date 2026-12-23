@@ -1,10 +1,11 @@
 """The regional sources of the plants that serve several municipalities: the order of Andalucía (pipeline/sources/boja_aglomeraciones.py), the map of the Basque Country (ura_aglomeraciones.py) and
-the data bank of the Comunitat Valenciana (argos_depuradoras.py)."""
+the data bank of the Comunitat Valenciana (argos_depuradoras.py). And the inventories of the river basin authorities for the rest of Spain (pigss_aglomeraciones.py)."""
 import unittest
 from urllib.parse import parse_qs, urlsplit
 
 from pipeline.sources import argos_depuradoras as V
 from pipeline.sources import boja_aglomeraciones as J
+from pipeline.sources import pigss_aglomeraciones as P
 from pipeline.sources import ura_aglomeraciones as U
 
 
@@ -50,6 +51,27 @@ class Ura(unittest.TestCase):
     def test_centres(self):
         b = lambda c, p: {"ine": {"value": c}, "c": {"value": p}}
         self.assertEqual(U.centres({"results": {"bindings": [b("48020", "Point(-2.9 43.2)"), b("48020", "Point(-3 43)")]}}), {"48020": (-2.9, 43.2)})
+
+
+class Pigss(unittest.TestCase):
+    def test_rows(self):
+        self.assertEqual(P.rows("28061 Galapagar (parcial), 31088 Noáin (Valle de Elorz)"), [["28061", "Galapagar", 1], ["31088", "Noáin (Valle de Elorz)", 0]])
+        with self.assertRaises(ValueError):
+            P.rows("Galapagar")
+
+    def test_what_a_new_resolution_no_longer_says(self):
+        items = [["ES13280610008010", [["28061", "Galapagar", 0], ["28152", "Torrelodones", 0], ["31088", "Noáin (Valle de Elorz)", 0]]]]
+        self.assertEqual(P.missing(items, "(ES1328061 0008010)\nGALA PAGAR Torrelodones\nNoáin"), [])  # the PDF of Baleares breaks the words
+        self.assertEqual(P.missing(items, "ES13280610008011 Galapagar"), ["ES13280610008010", "28152 Torrelodones", "31088 Noáin (Valle de Elorz)"])
+
+    def test_the_table(self):
+        self.assertEqual(set(P.TABLE), set(P.PDFS))
+        codes = [c for t in P.TABLE.values() for c in t]
+        self.assertEqual((len(codes), len(set(codes))), (102, 102))
+        for t in P.TABLE.values():
+            for code, towns in t.items():
+                got = [r[0] for r in P.rows(towns)]
+                self.assertTrue(len(got) > 1 and len(got) == len(set(got)), code)
 
 
 class Argos(unittest.TestCase):

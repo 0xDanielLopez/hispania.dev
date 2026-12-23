@@ -20,16 +20,29 @@ PRODUCES = ["depuradoras.json"]
 MAX_BYTES = 320_000
 EXPECTED = 2139  # 2,357 rows: 35 not active, 183 agglomerations without a plant
 TREATMENTS = ["primario", "secundario", "mas_riguroso"]
+# In Gran Canaria the positions of the questionnaire are one row off: from Motor Grande to Teror, by name, each plant carries the position of the one before (Motor Grande that of Montaña Blanca, in
+# Fuerteventura). Each one takes that of the next, and all nine fall in their municipality; with their own they were 3 to 183 km away (measured on 23-12-2026). The position of the last one, Valsequillo, is lost.
+SHIFTED = ["ES5350120051020E", "ES5350330011090E", "ES5350200008040E", "ES5350020002010E", "ES5350160036110E", "ES5350120040010E", "ES5350260048010E", "ES5350160037020E", "ES5350270008070E", "ES5350310020050E"]
+# Plants with a position that is not theirs, and no way to know theirs from the questionnaire: not drawn, and named in `meta.sin_posicion`.
+MISPLACED = {
+    "ES5350310020050E": "Valsequillo: that of Teror", "ES13280790001012E": "La China (Madrid): that of Sur", "ES13281280002010E": "Rozas de Puerto Real: that of Robledo, 27 km away",
+    "ES8192800002010E": "Torrejón del Rey-Galápagos: that of El Casar", "ES4070480002020E": "Cala Tarida: in the sea, 33 km away", "ES13280220017010E": "Arroyo Valenoso (Boadilla del Monte): San Martín de la Vega, 30 km away",
+    "ES1290040001011E": "Bajo Guadalhorce (Pizarra): the city of Málaga, 17 km away", "ES1410520001010E": "Lantejuela: Osuna, 15 km away",
+}
 ATTRIBUTION = ("Depuradoras: MITECO, depuradoras de aguas residuales urbanas, cuestionario 2023 de la Directiva 91/271/CEE. "
                "Datos reutilizados según el aviso legal del MITECO (Ley 37/2007), citando la fuente; no es CC BY.")
 LICENSE = "Aviso legal del MITECO (Ley 37/2007 y RD 1495/2011)"
 TERMS = "https://www.miteco.gob.es/es/atencion-al-ciudadano/aviso-legal.html"
 SOURCE = "https://www.miteco.gob.es/es/cartografia-y-sig/ide/descargas/agua/situacion-q2023.html"
-NOTE = "El campo `bad` es el cumplimiento que declara cada depuradora en el cuestionario de 2023, no una medición propia. Las filas 'Sistemas de colectores sin depuradora' (aglomeraciones sin planta) no se dibujan: solo se cuentan en counts.sin_depuradora."
+NOTE = "El campo `bad` es el cumplimiento que declara cada depuradora en el cuestionario de 2023, no una medición propia. Las filas 'Sistemas de colectores sin depuradora' (aglomeraciones sin planta) no se dibujan: solo se cuentan en counts.sin_depuradora. En nueve plantas de Gran Canaria se corrige la posición, que en el fichero de origen va corrida una fila; las de `sin_posicion` no se dibujan porque llevan la de otra planta o caen lejos de su municipio."
 
 
 def build_doc(payload: dict) -> dict:
-    items = [[i[0], i[1], i[2], i[3], i[4], i[5], SIZES.index(i[6]), None if i[7] is None else TREATMENTS.index(i[7]), i[8]] for i in payload["items"]]
+    at = {i[0]: (i[2], i[3]) for i in payload["items"]}
+    moved = {a: at[b] for a, b in zip(SHIFTED, SHIFTED[1:]) if a in at and b in at}
+    lost = [i for i in payload["items"] if i[0] in MISPLACED]
+    drawn = [[*i[:2], *moved.get(i[0], i[2:4]), *i[4:]] for i in payload["items"] if i[0] not in MISPLACED]
+    items = [[i[0], i[1], i[2], i[3], i[4], i[5], SIZES.index(i[6]), None if i[7] is None else TREATMENTS.index(i[7]), i[8]] for i in drawn]
     counts = {
         "total": len(items),
         "treatment": {**{t: sum(1 for i in items if i[7] == k) for k, t in enumerate(TREATMENTS)}, "none": sum(1 for i in items if i[7] is None)},
@@ -40,7 +53,7 @@ def build_doc(payload: dict) -> dict:
         "sin_depuradora": payload["dropped"].get("sin_depuradora", 0),
     }
     return {
-        "meta": {"date": payload["date"], "year": payload["year"], "attribution": ATTRIBUTION, "license": LICENSE, "source": SOURCE, "terms": TERMS, "note": NOTE, "counts": counts},
+        "meta": {"date": payload["date"], "year": payload["year"], "attribution": ATTRIBUTION, "license": LICENSE, "source": SOURCE, "terms": TERMS, "note": NOTE, "counts": counts, "sin_posicion": [[i[0], i[1], i[8]] for i in lost]},
         "sizes": SIZES,
         "treatments": TREATMENTS,
         "items": items,
@@ -82,7 +95,8 @@ def check_doc(doc: dict, size: int, kept: int | None = None) -> list[tuple[str, 
 
     bad = [s[0] if isinstance(s, list) and s else s for s in items if not ok_item(s)]
     line(abs(len(items) - EXPECTED) <= EXPECTED * 0.05 and not bad, f"{len(items)} plants (expected {EXPECTED} within 5 %), each named, with a position in Spain and valid size, treatment and `bad`" + (f" (bad: {bad[:5]})" if bad else ""))
-    line(kept is None or len(items) == kept, f"the file has the {kept} rows the interim kept" if kept is not None else "interim not present: row count not compared")
+    lost = meta.get("sin_posicion") or []
+    line(kept is None or len(items) + len(lost) == kept, f"the file has the {kept} rows the interim kept, {len(lost)} of them without a position" if kept is not None else "interim not present: row count not compared")
     ids = [s[0] for s in items if isinstance(s, list) and s]
     line(len(ids) == len(set(ids)), "no duplicate codes")
     line(doc.get("sizes") == SIZES and doc.get("treatments") == TREATMENTS, "the size classes and the three treatment levels are the expected ones")

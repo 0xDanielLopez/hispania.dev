@@ -140,6 +140,7 @@ FUERA = {
     "setelec_cobertura": "the file name changes with each edition and its period is checked in the code: a new one needs a code change",
     "wikidata_personajes": "people: a person reviews each update",
     "worldcover": _FIXED,
+    "pigss_aglomeraciones": "a table read by hand from eight resolutions, reviewed every five years: a person reads the new ones",
     "ura_aglomeraciones": "read point by point and completed by hand from cut descriptions: a person reviews each update",
 }
 

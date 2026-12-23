@@ -79,6 +79,15 @@ class CheckTest(unittest.TestCase):
         self.assertIn("Directiva 91/271/CEE", d["meta"]["attribution"])
         self.assertNotIn("\u2014", json.dumps(d, ensure_ascii=False))
 
+    def test_positions_of_another_plant(self):
+        a, b, c = build.SHIFTED[0], build.SHIFTED[1], build.SHIFTED[-1]
+        payload = {"date": "2026-12-08", "year": 2023, "dropped": {"source_rows": 4, "inactive": 0, "outside_spain": 0},
+                   "items": [[k, k[-3:], x, 28.0, 1, 1, "< 2.000 h.e.", "secundario", False] for k, x in ((a, -13.8), (b, -15.7), (c, -15.5), ("X", -3.0))]}
+        d = build.build_doc(payload)
+        self.assertEqual([[i[0], i[2]] for i in d["items"]], [[a, -15.7], [b, -15.7], ["X", -3.0]])  # the next of b is not here: it keeps its own
+        self.assertEqual((d["meta"]["sin_posicion"], d["meta"]["counts"]["total"]), ([[c, c[-3:], False]], 3))
+        self.assertTrue(set(build.MISPLACED) & set(build.SHIFTED) == {c})
+
     def test_small_file_fails_only_the_count(self):
         out = build.check_doc(self.doc(), 5_000, 5)
         self.assertEqual([m.split()[0] for lv, m in out if lv == "FAIL"], ["5"])
@@ -115,6 +124,10 @@ class CommittedFileTest(unittest.TestCase):
         d = json.loads(p.read_text(encoding="utf-8"))
         self.assertEqual([m for lv, m in build.check_doc(d, p.stat().st_size) if lv != "PASS"], [])
         self.assertEqual(d["meta"]["counts"]["total"], len(d["items"]))
+        self.assertEqual({i[0] for i in d["meta"]["sin_posicion"]}, set(build.MISPLACED))
+        at = {i[0]: i[2:4] for i in d["items"]}
+        self.assertEqual((at["ES5350260048010E"], at["ES5350030006030E"]), ([-15.37852, 28.00104], [-13.88423, 28.415]))  # Telde with its own position; Montaña Blanca, where the shift begins, keeps the one it had
+        self.assertTrue(all(27.7 < at[c][1] < 28.2 and -15.9 < at[c][0] < -15.3 for c in build.SHIFTED[:-1]))  # all of them in Gran Canaria
         self.assertEqual({i[7] for i in d["items"]}, {0, 1, 2})  # the rows without a treatment were the agglomerations without a plant
 
 

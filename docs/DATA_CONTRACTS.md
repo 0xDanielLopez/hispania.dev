@@ -1244,14 +1244,16 @@ Source `miterd_edar` (`pipeline/sources/miterd_edar.py`): the urban waste water 
 (shapefile `Depuradoras_Aguas_Residuales_Urbanas_Q2023`, WGS84), placed by hand in `data/raw/miterd_edar/` (same manifest rule as above). Builder `pipeline/build/depuradoras.py`.
 The DBF has no coordinates: `pipeline/core/shapefile.py::read_points` reads the Point geometry of the .shp (100-byte header; per record an 8-byte big-endian header, then int32 LE type 1 and two float64 LE
 `x` = lon, `y` = lat), in DBF order. 2,357 rows: `uwwState` 1 (active) 2,322, `uwwState` 0 35 (dropped); 0 outside the box of Spain. Of the 2,322 active, 183 are placeholders of an agglomeration
-without a plant (`Leyenda` "Sistemas de colectores sin depuradora", names "SIN EDAR ..."): they are not plants, so they are left out and counted in `counts.sin_depuradora`; 2,139 plants are kept. Per plant: `uwwLoadEn` (entering load, population equivalents),
+without a plant (`Leyenda` "Sistemas de colectores sin depuradora", names "SIN EDAR ..."): they are not plants, so they are left out and counted in `counts.sin_depuradora`; 2,139 plants are kept.
+Two faults of the positions (23-12-2026): in Gran Canaria nine plants carry the position of the one before by name, and the builder moves them back (`SHIFTED`); eight more carry the position of another plant or one 15 to 33 km away and are not drawn (`MISPLACED`, listed in `meta.sin_posicion` as [code, name, bad]). Theirs could come from the EEA's copy of older questionnaires (Discodata, out of service that day). Per plant: `uwwLoadEn` (entering load, population equivalents),
 `uwwCapaci` (capacity; null when empty, 17 rows), `Leyenda` as given, treatment (`mas_riguroso` if `uwwOtherT`, `uwwNRemov` or `uwwPRemov` is `true`, else `secundario` if `uwwSeconT`, else `primario` if `uwwPrimaT`, else null),
 and `bad` from `uwwBadPf` (`true`, `false`, or null when empty): the plant's performance as it declared it in the 2023 questionnaire, not a measurement. Licence as for the bathing waters (MITECO legal notice, Ley 37/2007, not CC BY).
 
 ```jsonc
 { "meta": {"date": "2026-12-08", "year": 2023, "attribution": "Depuradoras: MITECO, depuradoras de aguas residuales urbanas, cuestionario 2023 de la Directiva 91/271/CEE. Datos reutilizados según el aviso legal del MITECO (Ley 37/2007), citando la fuente; no es CC BY.",
            "license": "Aviso legal del MITECO (Ley 37/2007 y RD 1495/2011)", "source": "https://www.miteco.gob.es/es/cartografia-y-sig/ide/descargas/agua/situacion-q2023.html", "terms": "https://www.miteco.gob.es/es/atencion-al-ciudadano/aviso-legal.html", "note": "...",
-           "counts": {"total": 2139, "treatment": {"primario": 26, "secundario": 778, "mas_riguroso": 1335, "none": 0}, "bad": {"true": 135, "false": 2000, "null": 4}, "source_rows": 2357, "not_active": 35, "outside_spain": 0, "sin_depuradora": 183}},
+           "counts": {"total": 2131, "treatment": {"primario": 26, "secundario": 775, "mas_riguroso": 1330, "none": 0}, "bad": {"true": 135, "false": 1992, "null": 4}, "source_rows": 2357, "not_active": 35, "outside_spain": 0, "sin_depuradora": 183},
+           "sin_posicion": [["ES1290040001011E", "BAJO GUADALHORCE", false]]},
   "sizes": ["< 2.000 h.e.", "2.000-10.000 h.e.", "10.000-150.000 h.e.", "> 150.000 h.e.", "Sistemas de colectores sin depuradora", "Carga desconocida"],
   "treatments": ["primario", "secundario", "mas_riguroso"],
   "items": [["ES10030020001010E", "AGOST", -0.63584, 38.42565, 5376, 11997, 1, 2, false]] }
@@ -1264,10 +1266,10 @@ and `bad` from `uwwBadPf` (`true`, `false`, or null when empty): the plant's per
 
 ### depuradoras_municipios.json (depuradoras que sirven a cada municipio)
 
-Builder `pipeline/build/depuradoras_municipios.py`, from the same `miterd_edar` interim and the regional interims `gencat_depuradoras` (Cataluña), `boja_aglomeraciones` (Andalucía), `ura_aglomeraciones` (Basque Country) and `argos_depuradoras` (Comunitat Valenciana). For the line "Aguas residuales" of the town page (`web/home/facts.js` `edarHTML`). About 81 kB (14 kB compressed).
+Builder `pipeline/build/depuradoras_municipios.py`, from the same `miterd_edar` interim and the regional interims `gencat_depuradoras` (Cataluña), `boja_aglomeraciones` (Andalucía), `ura_aglomeraciones` (Basque Country) and `argos_depuradoras` (Comunitat Valenciana), and `pigss_aglomeraciones` (the rest of Spain). For the line "Aguas residuales" of the town page (`web/home/facts.js` `edarHTML`). About 93 kB (18 kB compressed).
 
 ```jsonc
-{ "meta": {"attribution": "Depuradoras: MITECO, ...", "license": "...", "source": "https://...", "plants": 2138, "bad": 135, "aca": "Municipios que sirve cada depuradora de Cataluña: ...", "boja": "...", "ura": "...", "argos": "..."}, "year": 2023, "at": 2022,
+{ "meta": {"attribution": "Depuradoras: MITECO, ...", "license": "...", "source": "https://...", "plants": 2138, "bad": 135, "aca": "Municipios que sirve cada depuradora de Cataluña: ...", "boja": "...", "ura": "...", "argos": "...", "pigss": "..."}, "year": 2023, "at": 2022,
   "municipios": {"08019": {"t": [0, 1, 2], "n": ["Besòs", "El Prat de Llobregat", "Vallvidrera"]}, "08026": {"t": [0, 0, 1], "n": ["Centelles"], "p": 1}, "41091": {"t": [0, 0, 4]}, "02003": {"t": [0, 1, 0], "b": 1}, "45041": {"t": [0, 0, 3], "b": 1, "w": ["Monte Boyal"], "x": 1}, "29038": {"s": 1}, "34225": {"s": ["Calabazanos"]}} }
 ```
 
@@ -1275,7 +1277,7 @@ Builder `pipeline/build/depuradoras_municipios.py`, from the same `miterd_edar` 
 - `t`: plants with primary, secondary and stricter treatment. `b`: those that declared a poor performance (`bad` of `depuradoras.json`); `w`: their names, only when the municipality has more plants
   (`NAMES`, written by hand with their accents). `x`: plants without that data. `b`, `w` and `x` are absent when there are none.
 - A plant goes to the municipality it serves: the INE code inside its own code, corrected by hand for 32 plants (`OWNER`). A municipality that is not in the file has no plant to its
-  name and may be served by a neighbour's (Pamplona): the page says nothing about it. 2,559 municipalities, 2,139 plants, 135 with a poor performance (23-12-2026).
+  name and may be served by a neighbour's (Pamplona): the page says nothing about it. 2,785 municipalities, 2,139 plants, 135 with a poor performance (23-12-2026).
 - Cataluña: the sheets of the Agència Catalana de l'Aigua say which municipalities each plant serves and win over the code (`served_by`; the 241 Catalan plants of the questionnaire have a sheet, joined by the code of
   the agglomeration, two of them with a digit short in the questionnaire, `SHEET_CODE`). `n`: the names of all the plants of the municipality, biggest load first, when at least one carries the code of another municipality; `p` (only with `n`): 1 when none of them serves the town
   itself (`TOWN` when it has another name), only other settlements, or the sheet just says "parcial": "para una parte del municipio". A municipality with `n` shows also the credit `meta.aca`. 251 municipalities with `n`, 26 with `p`. The small systems (265 with a code RL..., and
@@ -1286,8 +1288,10 @@ Builder `pipeline/build/depuradoras_municipios.py`, from the same `miterd_edar` 
   description does not name stops the build. The valley of Arratia has no line, except Bedia: the plant it had in 2023 is no longer in the map.
 - Comunitat Valenciana: ARGOS lists the municipalities each plant serves, without the codes of the Directive, so the 251 Valencian plants join by name and municipality (`served_argos`; `ARGOS_ROW` for the two it
   writes in another way). A plant without its row stops the build. It does not say when a plant serves only a part, so there is no `p` here. Two impossible rows are left out (`ARGOS_WRONG`), names in `ARGOS_NAMES`.
-- In Andalucía and the Basque Country, a town declared "sin depuradora" keeps `s` even if the list gives it a neighbour's plant (Alhaurín el Grande, Cogollos de la Vega), and `n`, `p` and the credit (`meta.boja`, `meta.ura`, `meta.argos`) work as in Cataluña:
-  689 municipalities with `n` and 31 with `p` in the four regions. Coverage of the line: 87.9 % of the population (23-12-2026).
+- The rest of Spain: the inventories of the river basin authorities and of Baleares (`served_pigss`), joined by the code of the agglomeration. Only the 102 agglomerations with a municipality that the code does not say;
+  they start at 10,000 population equivalent, so many small towns stay without a line. "(parcial)" gives `p`. A municipality whose name does not match its INE code stops the build. Names in `REST_NAMES`.
+- Outside Cataluña, a town declared "sin depuradora" keeps `s` even if the list gives it a neighbour's plant (Alhaurín el Grande, Cogollos de la Vega), and `n`, `p` and the credit (`meta.boja`, `meta.ura`, `meta.argos`, `meta.pigss`) work as in Cataluña:
+  946 municipalities with `n` and 31 with `p`. Coverage of the line: 93.9 % of the population (23-12-2026).
 - `s` (alone, without `t`): the municipality has no plant to its name and its sewers were declared "sin depuradora" (interim `no_plant`, 183 rows): 1, or the villages the row is about (`PLACES`).
   Left out: the rows that also declare a treatment level (a plant that exists but was idle, broken or being built), the three of `SERVED` (another plant takes their water, or may) and the municipalities with a plant.
   A row about two or three towns goes to all of them (`ALSO`: La Rambla and Montalbán). 163 municipalities, 575,116 people (23-12-2026).
