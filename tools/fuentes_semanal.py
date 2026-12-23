@@ -111,6 +111,7 @@ _HAND = "a file received or typed by hand, checked by a person"
 FUERA = {
     "aeat_irpf": "the pages of each edition have names that cannot be predicted (a hash): a new edition needs a code change",
     "atlas_elecciones_republica": _FIXED,
+    "argos_depuradoras": "names of plants and municipalities joined by name, with a table of exceptions: a person reviews each update",
     "boe_sueldos": _HAND,
     "boja_aglomeraciones": "one order of the official gazette: a new one has another address, and a person reviews which towns change",
     "etopo": _FIXED,

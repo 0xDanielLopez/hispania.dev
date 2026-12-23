@@ -1,7 +1,9 @@
-"""The two regional sources of the plants that serve several municipalities: the order of Andalucía (pipeline/sources/boja_aglomeraciones.py) and the map of the Basque Country (ura_aglomeraciones.py)."""
+"""The regional sources of the plants that serve several municipalities: the order of Andalucía (pipeline/sources/boja_aglomeraciones.py), the map of the Basque Country (ura_aglomeraciones.py) and
+the data bank of the Comunitat Valenciana (argos_depuradoras.py)."""
 import unittest
 from urllib.parse import parse_qs, urlsplit
 
+from pipeline.sources import argos_depuradoras as V
 from pipeline.sources import boja_aglomeraciones as J
 from pipeline.sources import ura_aglomeraciones as U
 
@@ -48,6 +50,24 @@ class Ura(unittest.TestCase):
     def test_centres(self):
         b = lambda c, p: {"ine": {"value": c}, "c": {"value": p}}
         self.assertEqual(U.centres({"results": {"bindings": [b("48020", "Point(-2.9 43.2)"), b("48020", "Point(-3 43)")]}}), {"48020": (-2.9, 43.2)})
+
+
+class Argos(unittest.TestCase):
+    ROW = ("<tr class='blavet'><td><p id='#A1' class='popup_enlace'> Camp de Turia II </p></td><td>Riba-roja de T&uacute;ria</td><td>Riba-roja de Túria, Pobla de Vallbona, la, Eliana, l'</td></tr>"
+           "<tr><td colspan='3'><div><a>Imprimir</a><table><tr><td>Ubicación:</td><td>Riba-roja (Valencia)</td></tr></table></td></tr>")
+    PAGE = "<p class='tit02'>Estaciones depuradoras de aguas residuales 2025</p><table><tr><th>Nombre</th><th>Se ubica</th><th>Da servicio</th></tr>" + ROW + "</table>"
+
+    def test_articles_after_the_comma(self):
+        self.assertEqual(V.towns("Albuixech, Puig de Santa Maria, el, Pobla de Farnals, la, Puçol"), ["Albuixech", "Puig de Santa Maria, el", "Pobla de Farnals, la", "Puçol"])
+
+    def test_a_page(self):
+        self.assertEqual(V.parse(self.PAGE), (2025, [["Camp de Turia II", "Riba-roja de Túria", ["Riba-roja de Túria", "Pobla de Vallbona, la", "Eliana, l'"]]]))
+        for bad in ("<html>404</html>", self.PAGE.replace("Da servicio", "Otra")):
+            with self.assertRaises(ValueError):
+                V.parse(bad)
+
+    def test_both_encodings(self):
+        self.assertEqual({V.decode("Túria".encode(e)) for e in ("utf-8", "cp1252")}, {"Túria"})
 
 
 if __name__ == "__main__":

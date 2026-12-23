@@ -87,6 +87,24 @@ class Regions(unittest.TestCase):
         with self.assertRaises(ValueError):
             B.build_doc({"year": 2023, "items": items, "no_plant": []}, self.KNOWN, None, None, ura)
 
+    def test_comunitat_valenciana(self):
+        names = {"46250": "València", "46169": "Mislata", "46077": "Buñol", "46213": "Riba-roja de Túria", "46202": "La Pobla de Vallbona", "46181": "Oliva", "46001": "Ador", "12040": "Castelló de la Plana", "12028": "Benicasim / Benicàssim"}
+        items = [plant("ES10462500001010E", "PINEDO 2_EDAR+ERA"), plant("ES10460770001010E", "BUÑOL"), plant("ES10462020001010E", "CAMP DE TURIA II"), plant("ES10461810000001E", "OLIVA - CAMPING SAN FERNANDO"),
+                 plant("ES10120400001010E", "CASTELLO DE LA PLANA"), plant("ES1410910002012E", "COPERO")]
+        argos = {"date": "2026-12-23", "year": 2025, "items": [
+            ["Pinedo 2. EDAR+ERA", "València", ["València", "Mislata"]], ["Buñol", "Buñol", ["Buñol"]], ["Buñol", "Riba-roja de Túria", ["Riba-roja de Túria"]],  # the same name in another town is another plant
+            ["Camp de Turia II", "Riba-roja de Túria", ["Riba-roja de Túria", "Pobla de Vallbona, la"]], ["Oliva (camping San Fernando)", "Ador", ["Ador", "Oliva"]],
+            ["Castelló de la Plana", "Castellón de la Plana", ["Castellón de la Plana", "Benicasim"]]]}
+        m = B.build_doc({"year": 2023, "items": items, "no_plant": []}, {**names, "41091": "Sevilla"}, None, None, None, argos)
+        one = {"t": [0, 1, 0]}
+        self.assertEqual(m["municipios"], {"12028": {**one, "n": ["Castelló de la Plana"]}, "12040": one, "41091": one, "46077": one, "46169": {**one, "n": ["Pinedo 2"]}, "46181": one, "46202": one,
+                                           "46213": {**one, "n": ["Camp de Túria II"]}, "46250": one})  # and not Ador
+        self.assertIn("datos de 2025, consultados el 23-12-2026", m["meta"]["argos"])
+        with self.assertRaises(ValueError):  # a plant without its row
+            B.served_argos(argos["items"], names, [plant("ES10462500009010E", "PERELLONET")])
+        with self.assertRaises(ValueError):  # a town that is not of the INE
+            B.served_argos([["X", "València", ["Atlantis"]]], names, [])
+
     def test_the_tables_point_to_the_towns_they_say(self):
         names = {r[0]: r[1] for r in json.loads((WEB / "data" / "mapa_municipios.json").read_text(encoding="utf-8"))["munis"]["rows"]}
         src = Path(B.__file__).read_text(encoding="utf-8")
@@ -119,11 +137,15 @@ class CommittedFile(unittest.TestCase):
                                                                                        {"t": [0, 0, 1], "n": ["Galindo"]}, {"t": [0, 1, 0], "n": ["Loiola"]}])  # Dos Hermanas, San Fernando, Barakaldo, Getxo, Errenteria
         self.assertEqual((m["29008"], m["18050"], m["41903"]), ({"s": 1}, {"s": 1}, {"t": [0, 0, 1]}))  # Alhaurín el Grande, Cogollos de la Vega, El Cuervo de Sevilla
         self.assertEqual([c for c in ("48055", "48094", "18097", "29042") if c in m and "n" in m[c]], [])  # Lemoa, Igorre, Huéneja, Coín
+        self.assertEqual([m[c] for c in ("03122", "46169", "46001", "46230")], [{"t": [0, 0, 1], "n": ["Rincón de León"]}, {"t": [0, 0, 2], "n": ["Pinedo 2", "Quart-Benàger"]}, {"t": [0, 0, 1]},
+                                                                             {"t": [0, 0, 1], "n": ["Pinedo 2"]}])  # San Vicente del Raspeig, Mislata; Ador and Silla without the plants of Oliva and Gandia
+        valencian = {n for c, r in m.items() for n in r.get("n", []) if c[:2] in B.VALENCIAN}
+        self.assertEqual({n for n in B.ARGOS_NAMES.values() if n not in valencian} | {n for n in valencian if "(" in n or " - " in n}, set())
         shared = {n for c, r in m.items() for n in r.get("n", []) if c[:2] in B.ANDALUSIAN + B.BASQUE_COUNTRY}
         self.assertEqual({n for n in B.SHARED_NAMES.values() if n not in shared}, set())  # no name left over
         self.assertEqual((m["21055"]["n"], m["21055"]["p"]), (["Mazagón"], 1))  # Palos de la Frontera: its town declares a treatment, but the plant did not work; half of Mazagón is its own
         self.assertNotIn("29004", m)  # Alfarnatejo: not Bajo Guadalhorce
-        self.assertEqual({n for r in m.values() for n in r.get("w", [])}, set(B.NAMES.values()))  # no name left over
+        self.assertEqual({n for c, r in m.items() for n in r.get("w", []) if c[:2] not in B.VALENCIAN}, set(B.NAMES.values()))  # no name left over (the Valencian ones come from ARGOS)
         self.assertEqual([m[c] for c in ("29038", "23060", "11902", "34225")], [{"s": 1}, {"s": 1}, {"s": 1}, {"s": ["Calabazanos"]}])  # Cártama, Martos, San José del Valle, Villamuriel de Cerrato
         self.assertEqual({c: r["v"] for c, r in m.items() if "v" in r}, {"02037": ["Isso"], "06153": ["Valdivia"], "11006": ["Jédula"], "14007": ["Albendín"], "14038": ["Navas del Selpillar"],
                                                                         "41049": ["el núcleo de Guillena"], "41095": ["Guadalema de los Quintero"]})
@@ -168,7 +190,7 @@ class Line(unittest.TestCase):
     def test_wiring(self):
         js = (WEB / "simple" / "simple.js").read_text(encoding="utf-8")
         self.assertIn("h(F.alq, alqHTML) + h(F.edar, edarHTML) + h(F.prtr, prtrHTML)", js)
-        self.assertIn("F.edar.municipios[code] ? att('edar') + (F.edar.municipios[code].n ? ' ' + F.edar.meta[/^(08|17|25|43)/.test(code) ? 'aca' : /^(01|20|48)/.test(code) ? 'ura' : 'boja'] : '') : ''", js)
+        self.assertIn("F.edar.municipios[code] ? att('edar') + (F.edar.municipios[code].n ? ' ' + F.edar.meta[/^(08|17|25|43)/.test(code) ? 'aca' : /^(01|20|48)/.test(code) ? 'ura' : /^(03|12|46)/.test(code) ? 'argos' : 'boja'] : '') : ''", js)
         self.assertIn('<link rel="modulepreload" href="home/facts.js?v=13">', (WEB / "municipio.html").read_text(encoding="utf-8"))
         self.assertIn("../home/facts.js?v=13'", js)
 

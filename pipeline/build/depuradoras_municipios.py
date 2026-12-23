@@ -6,7 +6,8 @@ plant stands (Galindo, in Sestao, is Bilbao's). 30 codes are wrong or old (OWNER
 municipality under its coordinates. A municipality without a plant to its name is absent: it may well be served by a neighbour's (Pamplona), so the page says nothing.
 In Cataluña the sheets of the Agència Catalana de l'Aigua (interim `gencat_depuradoras`) say which municipalities each plant serves, and they win over the code: Barcelona gets
 Besòs, El Prat de Llobregat and Vallvidrera. In Andalucía the settlements of each agglomeration (interim `boja_aglomeraciones`, from the official gazette) and in the Basque Country the map of the
-water agency (interim `ura_aglomeraciones`, completed by hand with BASQUE) do the same, except that there the declaration "without a treatment plant" of a municipality wins. Treatment and
+water agency (interim `ura_aglomeraciones`, completed by hand with BASQUE) do the same, except that there the declaration "without a treatment plant" of a municipality wins. In the Comunitat Valenciana it is the municipal data bank of the
+Generalitat (interim `argos_depuradoras`), joined by the name of the plant and its municipality. Treatment and
 performance are always those of the questionnaire.
 The exception is the one whose sewers were declared "without a treatment plant" (interim `no_plant`): the page says so, for the whole municipality or for the villages of PLACES.
 Format: see docs/DATA_CONTRACTS.md "depuradoras_municipios.json".
@@ -22,18 +23,21 @@ from pathlib import Path
 from ..core.store import WEB_DATA, load_interim_payload, write_web
 from .depuradoras import ATTRIBUTION, LICENSE, SOURCE, TREATMENTS
 
-REQUIRES = ["miterd_edar", "gencat_depuradoras", "boja_aglomeraciones", "ura_aglomeraciones", "mapa_municipios.json"]
+REQUIRES = ["miterd_edar", "gencat_depuradoras", "boja_aglomeraciones", "ura_aglomeraciones", "argos_depuradoras", "mapa_municipios.json"]
 PRODUCES = ["depuradoras_municipios.json"]
 
-MAX_BYTES = 80_000
+MAX_BYTES = 100_000
 CATALAN = ("08", "17", "25", "43")
 ANDALUSIAN = ("04", "11", "14", "18", "21", "23", "29", "41")
 BASQUE_COUNTRY = ("01", "20", "48")
+VALENCIAN = ("03", "12", "46")
 ACA = ("Municipios que sirve cada depuradora de Cataluña: Generalitat de Catalunya, Departament de Territori, Habitatge i Transició Ecològica, Agència Catalana de l'Aigua, "
        "fichas de los sistemas de saneamiento, la última del {date} (Llicència oberta d'ús d'informació - Catalunya).")
 BOJA = ("Municipios que comparten depuradora en Andalucía: Junta de Andalucía, Orden de 6 de agosto de 2026 (BOJA 155), aglomeraciones urbanas. "
         "Información obtenida del Portal de la Junta de Andalucía (CC BY 3.0).")
 URA = "Municipios que comparten depuradora en el País Vasco: Agencia Vasca del Agua (URA), aglomeraciones urbanas vigentes, consulta del {date} (CC BY 4.0)."
+ARGOS = ("Municipios que sirve cada depuradora de la Comunitat Valenciana: EPSAR (Entitat Pública de Sanejament d'Aigües Residuals), a través de ARGOS, Generalitat Valenciana, datos de {year}, "
+         "consultados el {date}. Relación reordenada por municipio en esta web, que la Generalitat y EPSAR no respaldan.")
 # Plant code -> INE code of the municipality it serves, where the code says another one (None: no way to tell). The plant is named after the municipality.
 OWNER = {
     "ES10466670000000E": "46045",   # Barxeta (no such INE code)
@@ -158,6 +162,20 @@ BASQUE = {
 # And the opposite. Murueta and Antzuola: inside the drawing, but the whole description does not name them. The valley of Arratia: the map of today joins it to Galindo, but the questionnaire of 2023 still
 # had the plant of Bedia, that the map no longer has; which of the two served each town that year is not known (Bedia keeps its own).
 BASQUE_OUT = {("ES16480170006010", "48908"), ("ES16200740007010", "20011"), *(("ES16480200001010", c) for c in ("48006", "48023", "48024", "48055", "48092", "48093", "48094"))}
+# Plants of the questionnaire that ARGOS writes in another way -> its name there.
+ARGOS_ROW = {"PINEDO 2_EDAR+ERA": "Pinedo 2. EDAR+ERA", "NULES - LA VILAVELLA": "Nules - La Vilavellaa"}
+ARGOS_TOWN = {"Castellón de la Plana": "12040"}  # the only municipality that ARGOS does not write like the INE
+# Rows that cannot be: Silla is ~40 km from Gandia and has its own; the camping is on the beach of Oliva, and Ador is inland (their distances were read one by one on 23-12-2026). [plant, municipality]
+ARGOS_WRONG = {("Gandia - la Safor", "Silla"), ("Oliva (camping San Fernando)", "Ador")}
+# Names of ARGOS that the page writes in another way (elsewhere, only " - " becomes "-").
+ARGOS_NAMES = {
+    "Alacanti Norte": "Alacantí Norte", "Benferri - Orihuela (la Murada)": "Benferri-La Murada", "Buñol (P.I. Llano de Buñol)": "polígono Llano de Buñol", "Camp de Turia I": "Camp de Túria I",
+    "Camp de Turia II": "Camp de Túria II", "Denia - el Verger": "Dénia-El Verger", "Gandia - la Safor": "Gandia-La Safor", "L'Alcudia - Benimodo": "L'Alcúdia-Benimodo", "Lliber - Jalon": "Llíber-Xaló",
+    "Llíria - P.I. Les Carrases": "polígono Les Carrases", "Nules - La Vilavellaa": "Nules-La Vilavella", "Onda - Betxí - Vila-Real - Alquerias": "Onda-Betxí-Vila-real-Alqueries",
+    "Orihuela (Hurchillo)": "Hurchillo", "Orihuela (La Matanza)": "La Matanza", "Orihuela (Rincón de Bonanza)": "Rincón de Bonanza", "Orihuela (San Bartolomé)": "San Bartolomé", "Orihuela (Torremendo)": "Torremendo",
+    "Orihuela - costa": "Orihuela Costa", "Pinedo 2. EDAR+ERA": "Pinedo 2", "Pobla de Farnals": "La Pobla de Farnals", "Quartell (P.I. La Foia)": "polígono La Foia", "Sistema Callosa del Segura": "Callosa de Segura",
+    "Traiguera - la Jana": "Traiguera-La Jana", "Valencia (Perellonet)": "El Perellonet", "Valencia (el Palmar)": "El Palmar", "Valencia (el Saler)": "El Saler", "Vall d'Uixó": "La Vall d'Uixó",
+}
 CUT = 240  # characters: from here on the description of the source may be cut
 # Codes of the questionnaire with a digit short (see OWNER) -> the agglomeration in the sheets.
 SHEET_CODE = {"ES9117103001000E": "9171030010010", "ES9117142000601E": "9171420006010"}
@@ -258,6 +276,38 @@ def served_ura(items: list, names: dict[str, str], plants: dict) -> dict:
     return out
 
 
+def plain_name(name: str) -> str:
+    """The name of a plant, comparable between the questionnaire ("ALZIRA - CARCAIXENT") and ARGOS: without articles, prepositions nor "EDAR"."""
+    return " ".join(w for w in fold(re.sub(r"\bE\.?D\.?A\.?R\.?(?=\W|$)", "", name, flags=re.I)).split() if w not in ("de", "del", "la", "el", "els", "les", "los", "las", "l", "d", "y", "i"))
+
+
+def served_argos(items: list, names: dict[str, str], plants: list) -> dict:
+    """Like `served_by`, from the items of `argos_depuradoras`: every Valencian plant of the questionnaire has its row, found by its name and its municipality. ARGOS does not say when a plant serves only a part."""
+    index = {fold(article_first(p)): c for c, n in names.items() if c[:2] in VALENCIAN for p in n.split("/")}
+
+    def ine(town: str) -> str:
+        c = ARGOS_TOWN.get(town) or index.get(fold(article_first(town)))
+        if c is None:
+            raise ValueError(f"depuradoras_municipios.json: {town!r}, of ARGOS, is not a Valencian municipality (add it to ARGOS_TOWN)")
+        return c
+
+    rows: dict[str, list] = {}
+    for name, place, served in items:
+        served = [s for s in served if (name, s) not in ARGOS_WRONG]
+        rows.setdefault(plain_name(name), []).append((name, {ine(place), *map(ine, served)}, [ine(s) for s in served]))
+    out = {}
+    for i in plants:
+        c = owner(i[0])
+        if not c or c[:2] not in VALENCIAN:
+            continue
+        found = [r for r in rows.get(plain_name(ARGOS_ROW.get(i[1], i[1])), []) if c in r[1]]
+        if len(found) != 1:
+            raise ValueError(f"depuradoras_municipios.json: {len(found)} rows of ARGOS for {i[0]} {i[1]!r} (add it to ARGOS_ROW)")
+        name = found[0][0]
+        out[join_key(i[0])] = ([ARGOS_NAMES.get(name, name.replace(" - ", "-"))], {s: True for s in found[0][2]})
+    return out
+
+
 def join_key(code: str) -> str:
     """The same agglomeration in both sources: ES09081940001010 (ACA) and ES9081940001010E (MITECO)."""
     return SHEET_CODE.get(code) or re.sub(r"^ES0?", "", code).rstrip("E")
@@ -306,15 +356,16 @@ def declared(rows: list) -> set[str]:
     return out
 
 
-def build_doc(payload: dict, known: dict[str, str], aca: dict | None = None, boja: dict | None = None, ura: dict | None = None) -> dict:
+def build_doc(payload: dict, known: dict[str, str], aca: dict | None = None, boja: dict | None = None, ura: dict | None = None, argos: dict | None = None) -> dict:
     """`known`: INE code -> name of the municipalities. {code: {t: [primary, secondary, stricter], b?: plants with a poor performance, w?: their names when there are more plants, x?: plants without the data}},
-    or {code: {s}} for those declared without a plant (without_plant); v?: the villages without one of a municipality that has plants. With `aca`, `boja` or `ura`, a municipality of Cataluña, Andalucía or
-    the Basque Country served by a plant that carries another one's code also has n: the names of all its plants, and p: 1 when none of them serves the town itself, only other settlements of the municipality."""
+    or {code: {s}} for those declared without a plant (without_plant); v?: the villages without one of a municipality that has plants. With `aca`, `boja`, `ura` or `argos`, a municipality of Cataluña, Andalucía,
+    the Basque Country or the Comunitat Valenciana served by a plant that carries another one's code also has n: the names of all its plants, and p: 1 when none of them serves the town itself, only other settlements of the municipality."""
     sheets = served_by(aca["items"], known) if aca else {}
     catalan = {c for s in sheets.values() for c in s[1]}
     dry = declared(payload["no_plant"])
     plants = {join_key(i[0]): owner(i[0]) for i in payload["items"]}
-    for key, (names, where) in {**(served_boja(boja["items"], known) if boja else {}), **(served_ura(ura["items"], known, plants) if ura else {})}.items():
+    for key, (names, where) in {**(served_boja(boja["items"], known) if boja else {}), **(served_ura(ura["items"], known, plants) if ura else {}),
+                                 **(served_argos(argos["items"], known, payload["items"]) if argos else {})}.items():
         if plants.get(key):  # None: a plant that stays out
             sheets[key] = (names, {plants[key]: True, **{c: v for c, v in where.items() if c == plants[key] or c not in dry}})
     by: dict[str, list] = {}
@@ -366,13 +417,15 @@ def build_doc(payload: dict, known: dict[str, str], aca: dict | None = None, boj
         meta["boja"] = BOJA
     if ura:
         meta["ura"] = URA.format(date="-".join(reversed(ura["date"].split("-"))))
+    if argos:
+        meta["argos"] = ARGOS.format(year=argos["year"], date="-".join(reversed(argos["date"].split("-"))))
     return {"meta": meta, "year": payload["year"], "municipios": out}
 
 
 def build() -> None:
     mapa = json.loads((WEB_DATA / "mapa_municipios.json").read_text(encoding="utf-8"))
     doc = build_doc(load_interim_payload("miterd_edar")["data"], {r[0]: r[1] for r in mapa["munis"]["rows"]},
-                    *(load_interim_payload(s)["data"] for s in ("gencat_depuradoras", "boja_aglomeraciones", "ura_aglomeraciones")))
+                    *(load_interim_payload(s)["data"] for s in ("gencat_depuradoras", "boja_aglomeraciones", "ura_aglomeraciones", "argos_depuradoras")))
     write_web("depuradoras_municipios.json", doc)
     rows = [r for r in doc["municipios"].values() if "t" in r]
     print(f"    depuradoras_municipios: {len(rows)} municipalities, {doc['meta']['plants']} plants, {doc['meta']['bad']} with a poor performance declared; {sum('n' in r for r in rows)} served by a "
@@ -400,7 +453,7 @@ def check_doc(doc: dict, plants: dict, known: set[str], size: int) -> list[tuple
     rows = {c: r for c, r in (doc.get("municipios") or {}).items() if c not in none}
     bad = [c for c, r in rows.items() if c not in known or len(r.get("t") or []) != 3 or sum(r["t"]) < 1 or r.get("b", 0) + r.get("x", 0) > sum(r["t"])
            or ("w" in r) != (r.get("b", 0) > 0 and sum(r["t"]) > 1) or len(r.get("w") or []) not in (0, r.get("b", 0))
-           or ("n" in r and (c[:2] not in CATALAN + ANDALUSIAN + BASQUE_COUNTRY or len(r["n"]) != sum(r["t"]) or not all(r["n"]) or len(set(r["n"])) != len(r["n"]))) or ("p" in r and "n" not in r)
+           or ("n" in r and (c[:2] not in CATALAN + ANDALUSIAN + BASQUE_COUNTRY + VALENCIAN or len(r["n"]) != sum(r["t"]) or not all(r["n"]) or len(set(r["n"])) != len(r["n"]))) or ("p" in r and "n" not in r)
            or ("v" in r and not (r["v"] and all(isinstance(p, str) and p for p in r["v"])))]
     line(len(rows) > 1800 and not bad, f"depuradoras_municipios.json: {len(rows)} municipalities with a plant, each a known INE code and coherent counts (bad: {bad[:3]})")
     odd = [c for c, r in none.items() if c not in known or set(r) != {"s"} or not (r["s"] == 1 or (isinstance(r["s"], list) and r["s"] and all(isinstance(p, str) and p for p in r["s"])))]
@@ -408,8 +461,8 @@ def check_doc(doc: dict, plants: dict, known: set[str], size: int) -> list[tuple
     lost = sum(v is None for v in OWNER.values())
     meta = doc.get("meta") or {}
     n, b = meta.get("plants"), meta.get("bad")
-    line(sum(sum(r["t"]) for r in rows.values()) >= (n or 0) > 0 and all(w in meta.get(k, "") for k, w in (("aca", "Agència Catalana de l'Aigua"), ("boja", "Junta de Andalucía"), ("ura", "Agencia Vasca del Agua"))),
-         "depuradoras_municipios.json: every plant is in a municipality and the three regional sources are credited")
+    line(sum(sum(r["t"]) for r in rows.values()) >= (n or 0) > 0 and all(w in meta.get(k, "") for k, w in (("aca", "Agència Catalana de l'Aigua"), ("boja", "Junta de Andalucía"), ("ura", "Agencia Vasca del Agua"), ("argos", "ARGOS"))),
+         "depuradoras_municipios.json: every plant is in a municipality and the four regional sources are credited")
     line(n == len(plants["items"]) - lost and b == sum(i[8] is True for i in plants["items"]), f"depuradoras_municipios.json: {n} plants and {b} with a poor performance, those of depuradoras.json but {lost}")
     line(doc.get("year") == plants["meta"]["year"] and (doc.get("meta") or {}).get("attribution") == plants["meta"]["attribution"], "depuradoras_municipios.json: year and credit of depuradoras.json")
     line(size <= MAX_BYTES, f"depuradoras_municipios.json {size / 1e3:.0f} kB (limit {MAX_BYTES // 1000} kB)")
