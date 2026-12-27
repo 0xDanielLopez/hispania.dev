@@ -56,7 +56,7 @@ CACHE = DATA / "raw" / ".r2-hashes.json"  # sha256 by (size, mtime) so a second 
 EMPTY_SHA = hashlib.sha256(b"").hexdigest()
 UNSIGNED = "UNSIGNED-PAYLOAD"
 BLOCK = 1 << 20
-ATTEMPTS = 4
+ATTEMPTS = 6  # waits of 2, 4, 8, 16 and 32 s: with 4 attempts, 14 s of "500 InternalError" stopped the upload of 27-12-2026
 PARALLEL = 8  # downloads at once in bajar
 
 
