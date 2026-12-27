@@ -1281,7 +1281,7 @@ async function areaLoad(S, file, mk) {
   return S.p;
 }
 const banoLoad = () => areaLoad(BA, 'aguas_bano.json', (r, d) => ({ n: r[1], t: (d.types || ['costa', 'rio', 'lago', 'transicion'])[r[4]] || 'costa' }));
-const edarLoad = () => areaLoad(ED, 'depuradoras.json', (r, d) => ({ n: r[1], ld: r[4], cp: r[5], sz: (d.sizes || [])[r[6]] || null, tr: (d.treatments || ['primario', 'secundario', 'mas_riguroso'])[r[7]] || null, bad: r[8] }));
+const edarLoad = () => areaLoad(ED, 'depuradoras.json', (r, d) => ({ n: r[1], ld: r[4], cp: r[5], sz: (d.sizes || [])[r[6]] || null, tr: (d.treatments || ['primario', 'secundario', 'mas_riguroso'])[r[7]] || null, bad: r[8], to: r[9] || [] }));
 const gaugesLoad = () => areaLoad(GA, 'aforos.json', (r, d) => ({ n: r[1], k: (d.kinds || [])[r[4]] || null, yr: r[5], b: r[6] == null ? null : (d.basins || [])[r[6]] || null, m: r[7], pv: r[8], rv: r[9] }));
 function setBano(on) {
   if (on) scExit();
@@ -1386,8 +1386,17 @@ const BANO_TYPE = { costa: 'Zona de baño costera', rio: 'Zona de baño de río'
 const banoTip = (it) => `<b>${esc(it.n)}</b><span>${esc(BANO_TYPE[it.t] || BANO_TYPE.costa)}</span><span>Censo de 2025 (MITECO)</span>`;
 const EDAR_TREAT = { primario: 'primario', secundario: 'secundario', mas_riguroso: 'más riguroso (elimina nitrógeno o fósforo)' };
 const heTxt = (v) => (isNum(v) ? NF0.format(v) + ' h.e.' : 'sin dato');
-const edarTip = (it) => `<b>${esc(it.n)}</b>` + (it.sz ? `<span>Tamaño: ${esc(it.sz)}</span>` : '') + `<span>Carga que recibe: ${heTxt(it.ld)} · capacidad: ${heTxt(it.cp)}</span>`
-  + `<span>Tratamiento: ${esc(EDAR_TREAT[it.tr] || 'sin dato')}</span><span>Rendimiento declarado (cuestionario 2023): ${it.bad === true ? 'insuficiente' : it.bad === false ? 'correcto' : 'sin dato'}</span>`;
+// "Sirve a: Ferrol y Narón": the municipalities of a plant, the biggest first; more than five, four and how many are left. Nothing when it only serves the one that its own name says ("Estella", in Estella-Lizarra)
+function edarFor(it) {
+  const to = it.to.map((c) => ({ r: ROWS[IDX[c.slice(0, 5)]], part: c.length > 5 })).filter((t) => t.r).sort((a, b) => (b.r[4] || 0) - (a.r[4] || 0));
+  if (!to.length) return '';
+  if (to.length === 1) return to[0].r[1].split('/').map((n) => norm(n.trim())).some((n) => norm(it.n).includes(n) || n.includes(norm(it.n))) ? '' : 'Sirve a: ' + to[0].r[1];
+  const names = to.slice(0, to.length > 5 ? 4 : 5).map((t) => t.r[1] + (t.part ? ' (en parte)' : '')), more = to.length - names.length;
+  const last = more ? more + ' más' : names.pop();
+  return 'Sirve a: ' + (names.length ? names.join(', ') + (/^h?i(?!e)/i.test(last) ? ' e ' : ' y ') : '') + last;
+}
+const edarTip = (it) => { const to = edarFor(it); return `<b>${esc(it.n)}</b>` + (to ? `<span style="max-width:300px">${esc(to)}</span>` : '') + (it.sz ? `<span>Tamaño: ${esc(it.sz)}</span>` : '') + `<span>Carga que recibe: ${heTxt(it.ld)} · capacidad: ${heTxt(it.cp)}</span>`
+  + `<span>Tratamiento: ${esc(EDAR_TREAT[it.tr] || 'sin dato')}</span><span>Rendimiento declarado (cuestionario 2023): ${it.bad === true ? 'insuficiente' : it.bad === false ? 'correcto' : 'sin dato'}</span>`; };
 const GAUGE_SCOPE = 'Es la red de las confederaciones hidrográficas y de Augas de Galicia: no tiene las cuencas internas de Cataluña, Andalucía y el País Vasco, ni Baleares ni Canarias.'; // ROEA only covers the state-run basins (checked 12-12: 0 stations in Barcelona, Girona, Málaga, Cádiz, the islands)
 const GAUGE_KIND = { embalse: 'Embalse', conduccion: 'Conducción (canal)', evaporimetrica: 'Estación evaporimétrica' };
 const gaugeTip = (it) => `<b>${esc(it.n)}</b>` + (it.k === 'rio' ? (it.rv ? `<span>Río ${esc(it.rv)}</span>` : '<span>Río</span>') : `<span>${esc(GAUGE_KIND[it.k] || 'Estación de aforo')}</span>`)
@@ -1409,7 +1418,7 @@ function edarAttr() {
   if (!st.layers.edar || SC.on) return '';
   if (ED.err) return 'Depuradoras: los datos no llegan ahora.';
   const m = ED.data && ED.data.meta;
-  return (m && m.attribution) || 'Depuradoras: MITECO, cuestionario 2023.';
+  return m && m.attribution ? m.attribution + (m.serves ? ' ' + m.serves : '') : 'Depuradoras: MITECO, cuestionario 2023.';
 }
 /* quakes layer: earthquakes of the last 10 days of the IGN through the relay /quakes (licence compatible with CC BY 4.0), fetched only when the layer is turned on
    (and again when it is turned on after 5 min). One circle per event on the top canvas: radius by magnitude, colour by age (last 24 h strongest). Same projection

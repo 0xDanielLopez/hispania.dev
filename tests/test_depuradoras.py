@@ -69,13 +69,14 @@ class ParseTest(unittest.TestCase):
 
 class CheckTest(unittest.TestCase):
     def doc(self):
-        return build.build_doc({"date": "2026-12-08", "year": 2023, "dropped": {"source_rows": 7, "inactive": 1, "outside_spain": 1}, "items": src.parse(ROWS, PTS)[0]}, lambda code, name: name.title())
+        return build.build_doc({"date": "2026-12-08", "year": 2023, "dropped": {"source_rows": 7, "inactive": 1, "outside_spain": 1}, "items": src.parse(ROWS, PTS)[0]}, lambda code, name: name.title(), {"A": ["15001", "15002*"]})
 
     def test_meta_and_format(self):
         d = self.doc()
         c = d["meta"]["counts"]
         self.assertEqual((c["total"], c["bad"], c["treatment"]["none"]), (5, {"true": 1, "false": 3, "null": 1}, 1))
-        self.assertEqual(d["items"][0], ["A", "Planta", -8.1, 42.0, 1000, 2000, 1, 1, True])
+        self.assertEqual(d["items"][0], ["A", "Planta", -8.1, 42.0, 1000, 2000, 1, 1, True, ["15001", "15002*"]])
+        self.assertEqual({len(i[9]) for i in d["items"][1:]}, {0})
         self.assertIn("Directiva 91/271/CEE", d["meta"]["attribution"])
         self.assertNotIn("\u2014", json.dumps(d, ensure_ascii=False))
 
@@ -90,12 +91,15 @@ class CheckTest(unittest.TestCase):
 
     def test_small_file_fails_only_the_count(self):
         out = build.check_doc(self.doc(), 5_000, 5)
-        self.assertEqual([m.split()[0] for lv, m in out if lv == "FAIL"], ["5"])
+        self.assertEqual([m.split()[0] for lv, m in out if lv == "FAIL"], ["5", "hundreds"])
 
     def test_bad_items_and_mismatches_fail(self):
         d = self.doc()
-        d["items"] += [["A", "DUP", -3.0, 40.0, 1, 1, 0, 0, None], ["Q", "", -3.0, 40.0, 1, 1, 0, 0, None], ["R", "OUT", 20.0, 40.0, 1, 1, 0, 0, None],
-                       ["S", "T", -3.0, 40.0, 1, 1, 9, 0, None], ["U", "T", -3.0, 40.0, 1, 1, 0, 7, None], ["V", "T", -3.0, 40.0, 1, 1, 0, 0, "true"]]
+        d["items"] += [["A", "DUP", -3.0, 40.0, 1, 1, 0, 0, None, []], ["Q", "", -3.0, 40.0, 1, 1, 0, 0, None, []], ["R", "OUT", 20.0, 40.0, 1, 1, 0, 0, None, []],
+                       ["S", "T", -3.0, 40.0, 1, 1, 9, 0, None, []], ["U", "T", -3.0, 40.0, 1, 1, 0, 7, None, []], ["V", "T", -3.0, 40.0, 1, 1, 0, 0, "true", []]]
+        for serves in (None, ["1500"], ["15001", "15001*"], [15001]):
+            one = {**d, "items": [["W", "T", -3.0, 40.0, 1, 1, 0, 0, None, serves]]}
+            self.assertTrue(any("bad: ['W']" in m for lv, m in build.check_doc(one, 5_000) if lv == "FAIL"), serves)
         fails = [m for lv, m in build.check_doc(d, 999_999, 5) if lv == "FAIL"]
         self.assertTrue(any("bad:" in m for m in fails))
         self.assertTrue(any("duplicate" in m for m in fails))
@@ -130,6 +134,8 @@ class CommittedFileTest(unittest.TestCase):
         at = {i[0]: i[2:4] for i in d["items"]}
         self.assertEqual((at["ES5350260048010E"], at["ES5350030006030E"]), ([-15.37852, 28.00104], [-13.88423, 28.415]))  # Telde with its own position; Montaña Blanca, where the shift begins, keeps the one it had
         self.assertTrue(all(27.7 < at[c][1] < 28.2 and -15.9 < at[c][0] < -15.3 for c in build.SHIFTED[:-1]))  # all of them in Gran Canaria
+        to = {i[1]: i[9] for i in d["items"]}
+        self.assertEqual((to["Ferrol-Narón"], sorted(to["Comarcal Valle de La Orotava"]), sorted(to["Buenos Aires"])), (["15036", "15054"], ["38026*", "38028", "38031*"], ["38023", "38032", "38038"]))
         self.assertEqual({i[7] for i in d["items"]}, {0, 1, 2})  # the rows without a treatment were the agglomerations without a plant
 
 

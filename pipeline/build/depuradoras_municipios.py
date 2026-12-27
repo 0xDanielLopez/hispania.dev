@@ -43,20 +43,54 @@ URA = "Municipios que comparten depuradora en el País Vasco: Agencia Vasca del 
 ARGOS = ("Municipios que sirve cada depuradora de la Comunitat Valenciana: EPSAR (Entitat Pública de Sanejament d'Aigües Residuals), a través de ARGOS, Generalitat Valenciana, datos de {year}, "
          "consultados el {date}. Relación reordenada por municipio en esta web, que la Generalitat y EPSAR no respaldan.")
 PIGSS = ("Municipios que comparten depuradora: inventarios de aglomeraciones urbanas de las confederaciones hidrográficas (2024) y del Govern de les Illes Balears (2026), publicados por el Ministerio para la Transición "
-         "Ecológica y el Reto Demográfico. Planta de Guatén: Comunidad de Madrid, nota de 6-04-2024, consultada el 23-12-2026. En otras plantas, los municipios que nombra la propia planta en el cuestionario.")
+         "Ecológica y el Reto Demográfico. En algunas plantas: Comunidad de Madrid (6-04-2024 y 12-2022; BOCM de 21-03-2026), Junta de Comunidades de Castilla-La Mancha (28-12-2023), Gobierno de La Rioja, Gobierno de Cantabria (19-11-2014), "
+         "Consorcio de Aguas de Asturias, Junta de Castilla y León (20-08-2021) y BOE (BOE-A-2011-13028, BOE-B-2025-15822 y BOE-B-2025-41242), consultados el 23-12-2026; en otras, los municipios que nombra la propia planta en el cuestionario.")
 AUGAS = "Municipios que comparten depuradora en Galicia: Augas de Galicia (Xunta de Galicia), Registro oficial de aglomeraciones urbanas, 3-11-2025, consultado el 23-12-2026."
-CANARIAS = ("Municipios que comparten depuradora en Canarias: Gobierno de Canarias, planes hidrológicos de Gran Canaria (Decreto 370/2023), Lanzarote (Decreto 110/2024) y La Palma (Decreto 6/2025), consultados el 23-12-2026; en otras plantas, los municipios que nombra la propia planta en el cuestionario.")
+CANARIAS = ("Municipios que comparten depuradora en Canarias: Gobierno de Canarias, planes hidrológicos de Gran Canaria (Decreto 370/2023), Lanzarote (Decreto 110/2024) y La Palma (Decreto 6/2025); en Tenerife, ACUAES (informe de viabilidad de 8-07-2021, publicado por el MITECO), Boletín Oficial de Canarias 18/2016 y BOE-A-2017-5383; "
+            "consultados el 23-12-2026. En otras plantas, los municipios que nombra la propia planta en el cuestionario.")
 # Plants below the size of those inventories, or left out of them, that an official note says whom they serve. Guatén: "ubicadas en Torrejón de Velasco, y dan servicio, además, a los municipios de Griñón, Torrejón de
 # la Calzada, Cubas de la Sagra y Casarrubuelos" (https://www.comunidad.madrid/noticias/2024/04/06/comunidad-madrid-invierte-casi-19-millones-ampliacion-edar-guaten-aumenta-65-su-capacidad-tratamiento).
 # Canarias, the plan of each island (CANARIAS): "EDAR Sureste (aguas de municipios de Agüimes, Ingenio y Santa Lucía de Tirajana)" (Gran Canaria, p. 185), "EDAR Arrecife (aguas del municipio de San Bartolomé y de
 # Arrecife)" (Lanzarote, p. 160), and the plant Breñas-Mazo under Breña Alta and Breña Baja (La Palma, p. 150: Mazo itself has only septic tanks). Left out: Santa Brígida (the plan names it in Jinámar once and
-# leaves it out once), La Orotava, Los Realejos, Tacoronte, Icod and Tegueste (no official text says who is connected today).
+# leaves it out once) and Icod (no official text says who is connected today).
 NOTICES = {
-    "ES13281500001010": ["28150", "28066", "28149", "28050", "28036"],
-    "ES5350020002010": ["35002", "35011", "35022"],
-    "ES5350040003010": ["35004", "35018"],
-    "ES5380090002010": ["38009", "38008"],
+    "ES13281500001010": "28150 Torrejón de Velasco, 28066 Griñón, 28149 Torrejón de la Calzada, 28050 Cubas de la Sagra, 28036 Casarrubuelos",
+    "ES5350020002010": "35002 Agüimes, 35011 Ingenio, 35022 Santa Lucía de Tirajana",
+    "ES5350040003010": "35004 Arrecife, 35018 San Bartolomé",
+    "ES5380090002010": "38009 Breña Baja, 38008 Breña Alta",
+    # Tenerife: the feasibility report of the works in La Orotava (ACUAES, 8-07-2021): the sewers of both towns join "la red que drena hasta la EDAR del Valle de La Orotava", for a third of the waste water
+    # (https://www.miteco.gob.es/es/agua/planes-y-estrategias/informes-de-viabilidad-de-obras-hidraulicas/iv_colectoresvalleorotava_web_miterd_tcm30-529709.pdf); the plant of the Noreste is run "en colaboración con los
+    # Ayuntamientos de La Laguna, Tacoronte y Tegueste" (BOC 18/2016, https://www.gobiernodecanarias.org/boc/2016/018/004.html); Buenos Aires takes "las aguas residuales provenientes de la zona alta de la ciudad de Santa
+    # Cruz de Tenerife, San Cristóbal de La Laguna y El Rosario" (BOE-A-2017-5383). Left out: Santa Úrsula, connected after the end of 2022.
+    "ES5380280200010": "38028 Puerto de la Cruz, 38026 La Orotava (parcial), 38031 Los Realejos (parcial)",
+    "ES5380230130522": "38023 San Cristóbal de La Laguna, 38043 Tacoronte, 38046 Tegueste",
+    "ES5380230500010": "38023 San Cristóbal de La Laguna, 38038 Santa Cruz de Tenerife, 38032 El Rosario",
+    # "Esta EDAR da servicio a los municipios de Torres de la Alameda, Valverde de Alcalá, Corpa, Santorcaz, Anchuelo y Villalbilla" (annex of the general plan of Santorcaz, December 2022,
+    # https://www.comunidad.madrid/transparencia/sites/default/files/regulation/documents/decreto_170_1998_saneamiento.pdf).
+    "ES13281540002010": "28154 Torres de la Alameda, 28172 Villalbilla, 28166 Valverde de Alcalá, 28048 Corpa, 28136 Santorcaz, 28012 Anchuelo",
+    # The agreement on the waste water of the estates of Nuevo Baztán (BOCM 21-03-2026, https://www.bocm.es/boletin/CM_Orden_BOCM/2026/03/21/BOCM-20260321-3.PDF): the town and two estates, to the plant of Ambite.
+    "ES13280110001010": "28011 Ambite, 28100 Nuevo Baztán",
+    # One agglomeration, "Guadalajara/Marchamalo" (BOE-A-2011-13028), and the town hall of Guadalajara says that its plant treats the waste water of both (16-09-2021, https://www.guadalajara.es/es/noticia/guadalajara-y-marchamalo-sellan-un-nuevo-acuerdo-en-materia-de-agua-que-actualiza-el-de-1999-y-lo-vincula-a-consumo-y-costes-reales.html).
+    "ES8191300001010": "19130 Guadalajara, 19171 Marchamalo",
+    # "presta servicio a los municipios de Alameda de La Sagra, Cobeja, Pantoja, Villaluenga y Yuncler" (Junta de Comunidades de Castilla-La Mancha, 28-12-2023,
+    # https://www.castillalamancha.es/actualidad/notasdeprensa/el-gobierno-regional-celebra-el-final-del-proyecto-de-cementerio-nuclear-para-villar-de-canas-que-el).
+    "ES8450510001010": "45051 Cobeja, 45002 Alameda de la Sagra, 45128 Pantoja, 45188 Villaluenga de la Sagra, 45203 Yuncler",
+    # "procede de las poblaciones de Caparroso, Peralta, Marcilla, Falces y Funes (Navarra)" (BOE-B-2025-41242, the discharge permit of the plant).
+    "ES15311070001010": "31107 Funes, 31202 Peralta, 31065 Caparroso, 31163 Marcilla, 31104 Falces",
+    # "recogiendo los vertidos de los municipios de Cuzcurrita de Rio Tirón, Tirgo, Cihuri, Anguciana, Santo Domingo de la Calzada, Bañares, Castañares de Rioja, Casalarreina y Haro" (Gobierno de La Rioja, seen on
+    # 23-12-2026, https://www.larioja.org/consorcio-aguas/es/depuracion/instalaciones/depuradoras-servicio/d-r-haro-bajo-oja-tiron).
+    "ES17260710001010": "26071 Haro, 26138 Santo Domingo de la Calzada, 26056 Cuzcurrita de Río Tirón, 26148 Tirgo, 26049 Cihuri, 26013 Anguciana, 26024 Bañares, 26043 Castañares de Rioja, 26042 Casalarreina",
+    # "presta servicio a los concejos de Castropol y Vegadeo" (Consorcio de Aguas de Asturias, seen on 23-12-2026, https://consorcioaa.com/infraestructuras/saneamiento/ria-del-eo/).
+    "ES3330170000000": "33017 Castropol, 33074 Vegadeo",
+    # "recoge las aguas residuales de estos dos municipios" (Junta de Castilla y León, 20-08-2021, https://comunicacion.jcyl.es/web/jcyl/Comunicacion/es/Plantilla100Detalle/1281372051501/NotaPrensa/1285085110098/Comunicacion).
+    "ES7241960010010": "24196 Vega de Espinareda, 24070 Fabero",
+    # Four villages of Campoo de Enmedio: Nestares, Requejo, Matamorosa and Bolmir (BOE-B-2025-15822).
+    "ES6390590001010": "39059 Reinosa, 39027 Campoo de Enmedio (parcial)",
 }
+# A municipality that a plant of those inventories also serves and that they do not name. San Pantaleón was opened for "los municipios de la margen izquierda del río Asón (Bárcena de Cicero,
+# Escalante, Argoños, Santoña, Noja y Hazas de Cesto)" (Gobierno de Cantabria, 19-11-2014, https://www.cantabria.es/detalle/-/journal_content/56_INSTANCE_DETALLE/16413/3116593), and of Bárcena it takes one village, Gama (MARE,
+# the company that runs it: https://www.mare.es/que-hacemos/agua/listado-edars/-/asset_publisher/asNro8SX9UYh/content/e-d-a-r-san-pantaleon?p_r_p_assetEntryId=72228).
+ADDED = {"ES6390060001010": "39009 Bárcena de Cicero (parcial)"}
 # The rest of Spain, plants outside those inventories: the municipalities that the questionnaire names in the plant itself ("MANZANARES-MEMBRILLA"), read one by one on 23-12-2026. Where another source says whom a plant
 # serves, the name agrees in 76 of 79 cases, and the other three are not lists of towns ("VELEZ-MALAGA"). Left out: Etxarri-Aranatz (one town) and Los Llanos-El Paso (the plan of La Palma gives El Paso only septic tanks).
 NAMED = {
@@ -209,7 +243,7 @@ SHARED_NAMES = {
 }
 # The same for the rest of Spain (interim `pigss_aglomeraciones` and NOTICES).
 REST_NAMES = {
-    "GUATEN": "Guatén",
+    "GUATEN": "Guatén", "CONJUNTA AMBITE": "Ambite",
     "ABARAN": "Abarán", "AGREDA-OLVEGA": "Ágreda-Ólvega", "AJO": "Ajo", "ALCALA DE HENARES OESTE": "Alcalá de Henares Oeste",
     "ALCAZAR DE SAN JUAN-CAMPO DE CRIPTANA": "Alcázar de San Juan-Campo de Criptana", "ALGAIDA-MONTUIRI": "Algaida-Montuïri", "ARANDA DE DUERO": "Aranda de Duero", "ARANJUEZ": "Aranjuez",
     "ARAZURI": "Arazuri", "ARCHENA": "Archena", "ARGES - COBISA - LAYOS": "Argés-Cobisa-Layos", "ARROYO CULEBRO CUENCA BAJA": "Arroyo Culebro Cuenca Baja",
@@ -387,17 +421,20 @@ def served_ura(items: list, names: dict[str, str], plants: dict) -> dict:
 
 
 def served_pigss(items: list, names: dict[str, str]) -> dict:
-    """Like `served_by`, from the items of `pigss_aglomeraciones` (the rest of Spain) or of `augas_galicia`, and NOTICES and NAMED."""
+    """Like `served_by`, from the items of `pigss_aglomeraciones` (the rest of Spain, and ADDED) or of `augas_galicia`, and NOTICES and NAMED."""
     twice = {join_key(c) for c, _ in items} & {join_key(c) for c in (*NOTICES, *NAMED)}
     if twice:
         raise ValueError(f"depuradoras_municipios.json: {sorted(twice)} have an official source now: take them out of NOTICES or NAMED")
-    items = [*items, *([c, rows(t)] for c, t in NAMED.items() if t[:5] in names)]
+    added = {join_key(c): rows(t) for c, t in ADDED.items()}
+    items = [[code, [*towns, *added.get(join_key(code), [])]] for code, towns in items]
+    items += [[c, rows(t)] for c, t in {**NAMED, **NOTICES}.items() if t[:5] in names]
     for code, towns in items:
+        if len({c for c, *_ in towns}) != len(towns):
+            raise ValueError(f"depuradoras_municipios.json: {code} names a municipality twice: take it out of ADDED")
         for c, name, _ in towns:
             if name not in (names.get(c), *names.get(c, "").split(" / ")) and (c, name) != ("07064", "Es Castell"):
                 raise ValueError(f"depuradoras_municipios.json: {c}, in {code}, is {names.get(c)!r} and not {name!r}")
-    out = {join_key(code): ([], {c: not part for c, _, part in towns}) for code, towns in items}
-    return {**out, **{join_key(code): ([], {c: True for c in towns if c in names}) for code, towns in NOTICES.items()}}
+    return {join_key(code): ([], {c: not part for c, _, part in towns}) for code, towns in items}
 
 
 def plain_name(name: str) -> str:
@@ -480,12 +517,9 @@ def declared(rows: list) -> set[str]:
     return out
 
 
-def build_doc(payload: dict, known: dict[str, str], aca: dict | None = None, boja: dict | None = None, ura: dict | None = None, argos: dict | None = None,
-              pigss: dict | None = None, augas: dict | None = None, write=None) -> dict:
-    """`known`: INE code -> name of the municipalities. {code: {t: [primary, secondary, stricter], b?: plants with a poor performance, w?: their names when there are more plants, x?: plants without the data}},
-    or {code: {s}} for those declared without a plant (without_plant); v?: the villages without one of a municipality that has plants. With `aca`, `boja`, `ura`, `argos`, `augas` (Galicia) or `pigss` (the rest of Spain), a municipality
-    served by a plant that carries another one's code also has n: the names of all its plants, and p: 1 when none of them serves the town itself, only other settlements of the municipality.
-    `write(code, name)`: how the map writes the name of a plant, for those without one here; the municipality in brackets after it goes out, since the line has its own brackets."""
+def who_serves(payload: dict, known: dict[str, str], aca: dict | None = None, boja: dict | None = None, ura: dict | None = None, argos: dict | None = None,
+               pigss: dict | None = None, augas: dict | None = None) -> tuple[dict, set[str]]:
+    """({agglomeration: (names of its systems, {INE code: the plant serves its town})}, the municipalities of a sheet of Cataluña), from every source that says whom a plant serves."""
     sheets = served_by(aca["items"], known) if aca else {}
     catalan = {c for s in sheets.values() for c in s[1]}
     dry = declared(payload["no_plant"])
@@ -494,6 +528,25 @@ def build_doc(payload: dict, known: dict[str, str], aca: dict | None = None, boj
                                  **(served_argos(argos["items"], known, payload["items"]) if argos else {}), **(served_pigss([*pigss["items"], *(i for i in (augas or {"items": []})["items"] if i[0] not in {c for c, _ in pigss["items"]})], known) if pigss else {})}.items():
         if plants.get(key):  # None: a plant that stays out
             sheets[key] = (names, {plants[key]: True, **{c: v for c, v in where.items() if c == plants[key] or c not in dry}})
+    return sheets, catalan
+
+
+def towns_of(items: list, sheets: dict) -> dict[str, list]:
+    """{plant code: the INE codes it serves, with "*" those it serves only in part}, for the label of the map: those of its sheet, or the municipality of its code."""
+    out = {}
+    for i in items:
+        where = sheets[join_key(i[0])][1] if join_key(i[0]) in sheets else {owner(i[0]): True} if owner(i[0]) else {}
+        out[i[0]] = [c if town else c + "*" for c, town in where.items()]
+    return out
+
+
+def build_doc(payload: dict, known: dict[str, str], aca: dict | None = None, boja: dict | None = None, ura: dict | None = None, argos: dict | None = None,
+              pigss: dict | None = None, augas: dict | None = None, write=None) -> dict:
+    """`known`: INE code -> name of the municipalities. {code: {t: [primary, secondary, stricter], b?: plants with a poor performance, w?: their names when there are more plants, x?: plants without the data}},
+    or {code: {s}} for those declared without a plant (without_plant); v?: the villages without one of a municipality that has plants. With `aca`, `boja`, `ura`, `argos`, `augas` (Galicia) or `pigss` (the rest of Spain), a municipality
+    served by a plant that carries another one's code also has n: the names of all its plants, and p: 1 when none of them serves the town itself, only other settlements of the municipality.
+    `write(code, name)`: how the map writes the name of a plant, for those without one here; the municipality in brackets after it goes out, since the line has its own brackets."""
+    sheets, catalan = who_serves(payload, known, aca, boja, ura, argos, pigss, augas)
     by: dict[str, list] = {}
     counted = []
     for i in payload["items"]:
@@ -552,12 +605,16 @@ def build_doc(payload: dict, known: dict[str, str], aca: dict | None = None, boj
     return {"meta": meta, "year": payload["year"], "at": STATE[payload["year"]], "municipios": out}
 
 
+def load() -> tuple:
+    """The arguments of `build_doc` and `who_serves`: the questionnaire, the names of the municipalities and the sources of whom each plant serves."""
+    mapa = json.loads((WEB_DATA / "mapa_municipios.json").read_text(encoding="utf-8"))
+    return (load_interim_payload("miterd_edar")["data"], {r[0]: r[1] for r in mapa["munis"]["rows"]}, *(load_interim_payload(s)["data"] for s in REQUIRES[1:-1]))
+
+
 def build() -> None:
     from .depuradoras_nombres import writer  # it imports this module
 
-    mapa = json.loads((WEB_DATA / "mapa_municipios.json").read_text(encoding="utf-8"))
-    doc = build_doc(load_interim_payload("miterd_edar")["data"], {r[0]: r[1] for r in mapa["munis"]["rows"]},
-                    *(load_interim_payload(s)["data"] for s in ("gencat_depuradoras", "boja_aglomeraciones", "ura_aglomeraciones", "argos_depuradoras", "pigss_aglomeraciones", "augas_galicia")), writer())
+    doc = build_doc(*load(), writer())
     write_web("depuradoras_municipios.json", doc)
     rows = [r for r in doc["municipios"].values() if "t" in r]
     print(f"    depuradoras_municipios: {len(rows)} municipalities, {doc['meta']['plants']} plants, {doc['meta']['bad']} with a poor performance declared; {sum('n' in r for r in rows)} served by a "

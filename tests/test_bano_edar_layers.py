@@ -1,6 +1,8 @@
 """Front-page wiring of the bathing-water ("bano") and wastewater-plant ("edar") layers: needles at the call sites, menu, icons, sprite v8, credits."""
 import json
 import re
+import shutil
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -56,6 +58,21 @@ class WiringTest(unittest.TestCase):
                        "más riguroso (elimina nitrógeno o fósforo)", "Rendimiento declarado (cuestionario 2023): ",
                        "'insuficiente'", "'correcto'", "'sin dato'"):
             self.assertIn(needle, JS)
+
+    @unittest.skipUnless(shutil.which("node"), "node not installed")
+    def test_the_label_says_which_municipalities_a_plant_serves(self):
+        rows = [["1", "Ferrol", 0, 0, 60], ["2", "Narón", 0, 0, 40], ["3", "Ingenio", 0, 0, 30], ["4", "Agüimes", 0, 0, 35], ["5", "Estella-Lizarra", 0, 0, 14], ["6", "Peralta / Azkoien", 0, 0, 6], ["7", "Moguer", 0, 0, None]]
+        rows = [[r[0].zfill(5), *r[1:]] for r in rows]
+        cases = [["Ferrol-Narón", ["00002", "00001"]], ["Sureste", ["00004", "00003"]], ["Valle", ["00003*", "00004"]], ["Estella", ["00005"]], ["Azkoien", ["00006*"]], ["Mazagón", ["00007*"]], ["X", []], ["X", ["99999"]],
+                 ["X", ["00001", "00002", "00003", "00004", "00005"]], ["X", ["00001", "00002", "00003", "00004", "00005", "00006"]]]
+        src = JS[JS.index("function edarFor(it) {"):JS.index("const edarTip = ")]
+        prog = (re.search(r"const norm = .*", JS).group(0) + f"\nconst ROWS = {json.dumps(rows)}, IDX = Object.fromEntries(ROWS.map((r, i) => [r[0], i]));\n{src}\n"
+                f"console.log(JSON.stringify({json.dumps(cases)}.map(([n, to]) => edarFor({{ n, to }}))));")
+        got = json.loads(subprocess.run(["node", "--input-type=module", "-e", prog], capture_output=True, text=True, check=True).stdout)
+        self.assertEqual(got, ["Sirve a: Ferrol y Narón", "Sirve a: Agüimes e Ingenio", "Sirve a: Agüimes e Ingenio (en parte)", "", "", "Sirve a: Moguer", "", "", "Sirve a: Ferrol, Narón, Agüimes, Ingenio y Estella-Lizarra",
+                               "Sirve a: Ferrol, Narón, Agüimes, Ingenio y 2 más"])
+        self.assertIn("to: r[9] || []", JS)
+        self.assertIn("m.attribution + (m.serves ? ' ' + m.serves : '')", JS)
 
     def test_four_digit_numbers_get_the_dot(self):
         self.assertIn("useGrouping: 'always'", re.search(r"const NF0 = .*", JS).group(0))

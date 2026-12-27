@@ -9,12 +9,13 @@ Format: see docs/DATA_CONTRACTS.md "depuradoras.json". Only names, sizes, loads 
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 from ..core.store import WEB_DATA, load_interim_payload, write_web
 from ..sources.miterd_edar import SIZES
 
-REQUIRES = ["miterd_edar", "gencat_depuradoras", "mapa_municipios.json"]
+REQUIRES = ["miterd_edar", "gencat_depuradoras", "boja_aglomeraciones", "ura_aglomeraciones", "argos_depuradoras", "pigss_aglomeraciones", "augas_galicia", "mapa_municipios.json"]
 PRODUCES = ["depuradoras.json"]
 
 MAX_BYTES = 320_000
@@ -32,18 +33,21 @@ MISPLACED = {
 ATTRIBUTION = ("Depuradoras: MITECO, depuradoras de aguas residuales urbanas, cuestionario 2023 de la Directiva 91/271/CEE. "
                "Datos reutilizados según el aviso legal del MITECO (Ley 37/2007), citando la fuente; no es CC BY.")
 LICENSE = "Aviso legal del MITECO (Ley 37/2007 y RD 1495/2011)"
+SERVES = ("A qué municipios sirve cada planta: Agència Catalana de l'Aigua (Generalitat de Catalunya), Junta de Andalucía, Agencia Vasca del Agua (URA), EPSAR a través de ARGOS (Generalitat Valenciana), "
+          "confederaciones hidrográficas, Govern de les Illes Balears, Augas de Galicia y Gobierno de Canarias; la fecha y la licencia de cada una, en la ficha del municipio.")
 TERMS = "https://www.miteco.gob.es/es/atencion-al-ciudadano/aviso-legal.html"
 SOURCE = "https://www.miteco.gob.es/es/cartografia-y-sig/ide/descargas/agua/situacion-q2023.html"
 NOTE = "El campo `bad` es el cumplimiento que declara cada depuradora en el cuestionario de 2023, no una medición propia. Las filas 'Sistemas de colectores sin depuradora' (aglomeraciones sin planta) no se dibujan: solo se cuentan en counts.sin_depuradora. En nueve plantas de Gran Canaria se corrige la posición, que en el fichero de origen va corrida una fila; las de `sin_posicion` no se dibujan porque llevan la de otra planta o caen lejos de su municipio."
 
 
-def build_doc(payload: dict, write=lambda code, name: name) -> dict:
-    """`write(code, name)`: how the page writes the name of a plant."""
+def build_doc(payload: dict, write=lambda code, name: name, serves: dict | None = None) -> dict:
+    """`write(code, name)`: how the page writes the name of a plant. `serves`: {plant code: the INE codes it serves, "*" behind those it serves only in part} (depuradoras_municipios.towns_of)."""
+    serves = serves or {}
     at = {i[0]: (i[2], i[3]) for i in payload["items"]}
     moved = {a: at[b] for a, b in zip(SHIFTED, SHIFTED[1:]) if a in at and b in at}
     lost = [i for i in payload["items"] if i[0] in MISPLACED]
     drawn = [[*i[:2], *moved.get(i[0], i[2:4]), *i[4:]] for i in payload["items"] if i[0] not in MISPLACED]
-    items = [[i[0], write(i[0], i[1]), i[2], i[3], i[4], i[5], SIZES.index(i[6]), None if i[7] is None else TREATMENTS.index(i[7]), i[8]] for i in drawn]
+    items = [[i[0], write(i[0], i[1]), i[2], i[3], i[4], i[5], SIZES.index(i[6]), None if i[7] is None else TREATMENTS.index(i[7]), i[8], serves.get(i[0], [])] for i in drawn]
     counts = {
         "total": len(items),
         "treatment": {**{t: sum(1 for i in items if i[7] == k) for k, t in enumerate(TREATMENTS)}, "none": sum(1 for i in items if i[7] is None)},
@@ -54,7 +58,7 @@ def build_doc(payload: dict, write=lambda code, name: name) -> dict:
         "sin_depuradora": payload["dropped"].get("sin_depuradora", 0),
     }
     return {
-        "meta": {"date": payload["date"], "year": payload["year"], "attribution": ATTRIBUTION, "license": LICENSE, "source": SOURCE, "terms": TERMS, "note": NOTE, "counts": counts, "sin_posicion": [[i[0], write(i[0], i[1]), i[8]] for i in lost]},
+        "meta": {"date": payload["date"], "year": payload["year"], "attribution": ATTRIBUTION, "serves": SERVES, "license": LICENSE, "source": SOURCE, "terms": TERMS, "note": NOTE, "counts": counts, "sin_posicion": [[i[0], write(i[0], i[1]), i[8]] for i in lost]},
         "sizes": SIZES,
         "treatments": TREATMENTS,
         "items": items,
@@ -62,10 +66,11 @@ def build_doc(payload: dict, write=lambda code, name: name) -> dict:
 
 
 def build() -> None:
-    from .depuradoras_nombres import writer  # it imports this module
+    from .depuradoras_municipios import load, towns_of, who_serves  # it imports this module
+    from .depuradoras_nombres import writer
 
-    payload = load_interim_payload("miterd_edar")["data"]
-    out = build_doc(payload, writer())
+    payload, *sources = load()
+    out = build_doc(payload, writer(), towns_of(payload["items"], who_serves(payload, *sources)[0]))
     write_web("depuradoras.json", out)
     print(f"    depuradoras: {out['meta']['counts']}")
 
@@ -92,13 +97,14 @@ def check_doc(doc: dict, size: int, kept: int | None = None) -> list[tuple[str, 
     is_i = lambda v: isinstance(v, int) and not isinstance(v, bool)
 
     def ok_item(s) -> bool:
-        return (isinstance(s, list) and len(s) == 9 and isinstance(s[0], str) and bool(s[0]) and isinstance(s[1], str) and bool(s[1].strip())
+        return (isinstance(s, list) and len(s) == 10 and isinstance(s[0], str) and bool(s[0]) and isinstance(s[1], str) and bool(s[1].strip())
                 and is_n(s[2]) and is_n(s[3]) and -18.5 <= s[2] <= 4.5 and 27.5 <= s[3] <= 44
                 and (s[4] is None or (is_i(s[4]) and s[4] >= 0)) and (s[5] is None or (is_i(s[5]) and s[5] >= 0))
-                and is_i(s[6]) and 0 <= s[6] < len(SIZES) and (s[7] is None or (is_i(s[7]) and 0 <= s[7] < len(TREATMENTS))) and (s[8] is None or isinstance(s[8], bool)))
+                and is_i(s[6]) and 0 <= s[6] < len(SIZES) and (s[7] is None or (is_i(s[7]) and 0 <= s[7] < len(TREATMENTS))) and (s[8] is None or isinstance(s[8], bool))
+                and isinstance(s[9], list) and all(isinstance(c, str) and re.fullmatch(r"\d{5}\*?", c) for c in s[9]) and len({c[:5] for c in s[9]}) == len(s[9]))
 
     bad = [s[0] if isinstance(s, list) and s else s for s in items if not ok_item(s)]
-    line(abs(len(items) - EXPECTED) <= EXPECTED * 0.05 and not bad, f"{len(items)} plants (expected {EXPECTED} within 5 %), each named, with a position in Spain and valid size, treatment and `bad`" + (f" (bad: {bad[:5]})" if bad else ""))
+    line(abs(len(items) - EXPECTED) <= EXPECTED * 0.05 and not bad, f"{len(items)} plants (expected {EXPECTED} within 5 %), each named, with a position in Spain and valid size, treatment, `bad` and municipalities" + (f" (bad: {bad[:5]})" if bad else ""))
     lost = meta.get("sin_posicion") or []
     line(kept is None or len(items) + len(lost) == kept, f"the file has the {kept} rows the interim kept, {len(lost)} of them without a position" if kept is not None else "interim not present: row count not compared")
     loud = [s[1] for s in items if isinstance(s, list) and len(s) > 1 and isinstance(s[1], str) and sum(c.isalpha() for c in s[1]) > 3 and s[1] == s[1].upper()]
@@ -111,6 +117,7 @@ def check_doc(doc: dict, size: int, kept: int | None = None) -> list[tuple[str, 
     line(c.get("total") == len(items) and sum((c.get("treatment") or {}).values()) == len(items) and sum((c.get("bad") or {}).values()) == len(items)
          and c.get("bad") == {"true": sum(1 for s in good if s[8] is True), "false": sum(1 for s in good if s[8] is False), "null": sum(1 for s in good if s[8] is None)}, "`counts` match the items")
     line(size <= MAX_BYTES, f"depuradoras.json {size / 1e3:.0f} kB (limit {MAX_BYTES // 1000} kB)")
+    line(sum(len(s[9]) > 1 for s in good) > 300 and sum(not s[9] for s in good) < 10 and "Augas de Galicia" in str(meta.get("serves")), "hundreds of plants serve several municipalities, nearly all of them one at least, and `meta.serves` credits who says it")
     line("MITECO" in str(meta.get("attribution")) and "Directiva 91/271/CEE" in str(meta.get("attribution")) and "Ley 37/2007" in str(meta.get("license")) and str(meta.get("source", "")).startswith("https://"),
          "attribution (MITECO, Directiva 91/271/CEE), licence (Ley 37/2007) and an https source in `meta`")
     line("\u2014" not in json.dumps(doc, ensure_ascii=False), "no em dash in the file")

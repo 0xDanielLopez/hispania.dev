@@ -131,6 +131,12 @@ class Regions(unittest.TestCase):
                 self.assertTrue({w for w in B.fold(name).split() if len(w) > 3} & set(text.split()), (code, name, text))
         with self.assertRaises(ValueError):  # an official source for a plant of NAMED
             B.served_pigss([["ES8130530003010", [["13053", "Manzanares", 0]]]], names)
+        for code, towns in B.NOTICES.items():
+            self.assertEqual(B.owner(plants[B.join_key(code)][0]), towns[:5], code)
+        san = ["ES6390060001010", [["39006", "Arnuero", 0]]]  # ADDED: a town that the inventory does not name, until it does
+        self.assertEqual(B.served_pigss([san], names)[B.join_key(san[0])][1], {"39006": True, "39009": False})
+        with self.assertRaises(ValueError):
+            B.served_pigss([[san[0], [*san[1], ["39009", "Bárcena de Cicero", 0]]]], names)
 
     def test_the_tables_point_to_the_towns_they_say(self):
         names = {r[0]: r[1] for r in json.loads((WEB / "data" / "mapa_municipios.json").read_text(encoding="utf-8"))["munis"]["rows"]}
@@ -190,7 +196,12 @@ class CommittedFile(unittest.TestCase):
         self.assertEqual([(m[c]["n"], m[c]["p"]) for c in ("15034", "36030")], [(["Carnota"], 1), (["Mondariz-Balneario"], 1)])  # Dumbría, Mondariz: less than half of each
         self.assertEqual([c for c in ("27039", "36043", "32058", "15029") if c in m], [])  # Outeiro de Rei, Ponte Caldelas, O Pereiro de Aguiar, Coristanco: less than a tenth
         self.assertEqual([m[c]["n"] for c in ("35022", "35011", "35018", "38008", "13054")], [["Sureste"], ["Sureste"], ["Arrecife"], ["Breñas-Mazo"], ["Manzanares-Membrilla"]])
-        self.assertEqual([c for c in ("35021", "38026", "38031", "38053", "38027", "31083") if c in m], [])  # Santa Brígida, La Orotava, Los Realejos, Mazo, El Paso, Echarri: no official text says it
+        self.assertEqual([c for c in ("35021", "38039", "38053", "38027", "31083", "39035", "28162") if c in m], [])  # Santa Brígida, Santa Úrsula, Mazo, El Paso, Echarri, Laredo, Valdeolmos-Alalpardo: no official text says it
+        orotava = {"t": [0, 1, 0], "n": ["Comarcal Valle de La Orotava"], "p": 1}
+        self.assertEqual([m[c] for c in ("38026", "38031", "38028", "38043", "38046")], [orotava, orotava, {"t": [0, 2, 0]}, *[{"t": [0, 1, 0], "n": ["Comarcal del Noreste"]}] * 2])  # La Orotava, Los Realejos, Puerto de la Cruz, Tacoronte, Tegueste
+        self.assertEqual([(m[c]["t"], m[c]["n"][0]) for c in ("38038", "38032")], [([4, 0, 1], "Buenos Aires"), ([2, 0, 1], "Buenos Aires")])  # Santa Cruz de Tenerife, El Rosario
+        self.assertEqual([m[c] for c in ("28172", "28100", "19171", "45203", "26138", "33074", "24070")], [strict(n) for n in ("Torres de la Alameda", "Ambite", "Guadalajara", "Sagra Centro", "Haro", "Figueras", "Vega de Espinareda")])
+        self.assertEqual([m[c] for c in ("31202", "39009", "39027")], [{"t": [0, 1, 0], "n": ["Bajo Arga"]}, {"t": [0, 1, 0], "n": ["San Pantaleón"], "p": 1}, {**strict("Reinosa"), "p": 1}])  # Peralta, Bárcena de Cicero, Campoo de Enmedio
         self.assertEqual(m["47052"], {"s": 1})  # La Cistérniga: its declaration wins over the inventory
         self.assertEqual([m[c] for c in ("29038", "23060", "11902", "18132")], [{"s": 1}, {"s": 1}, {"s": 1}, {"s": ["Tiena", "Olivares"]}])  # Cártama, Martos, San José del Valle, Moclín
         self.assertEqual(m["34225"], {**strict("Palencia"), "v": ["Calabazanos"]})  # Villamuriel de Cerrato
