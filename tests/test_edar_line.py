@@ -196,7 +196,9 @@ class CommittedFile(unittest.TestCase):
         self.assertEqual([(m[c]["n"], m[c]["p"]) for c in ("15034", "36030")], [(["Carnota"], 1), (["Mondariz-Balneario"], 1)])  # Dumbría, Mondariz: less than half of each
         self.assertEqual([c for c in ("27039", "36043", "32058", "15029") if c in m], [])  # Outeiro de Rei, Ponte Caldelas, O Pereiro de Aguiar, Coristanco: less than a tenth
         self.assertEqual([m[c]["n"] for c in ("35022", "35011", "35018", "38008", "13054")], [["Sureste"], ["Sureste"], ["Arrecife"], ["Breñas-Mazo"], ["Manzanares-Membrilla"]])
-        self.assertEqual([c for c in ("35021", "38039", "38053", "38027", "31083", "39035", "28162") if c in m], [])  # Santa Brígida, Santa Úrsula, Mazo, El Paso, Echarri, Laredo, Valdeolmos-Alalpardo: no official text says it
+        self.assertEqual([c for c in ("35021", "38039", "38053", "38027", "31083", "28162", "39102") if c in m], [])  # Santa Brígida, Santa Úrsula, Mazo, El Paso, Echarri, Valdeolmos-Alalpardo, Voto: no official text says it
+        self.assertEqual({c for c, r in m.items() if "u" in r}, {"01002", "01010", "01036", "14058", "39002", "39023", "39035", "39038", "48075"})
+        self.assertEqual(m["01036"]["u"][:2], ["la depuradora que las tratará (Basaurbe)", "aún no estaba en servicio"])  # Laudio
         orotava = {"t": [0, 1, 0], "n": ["Comarcal Valle de La Orotava"], "p": 1}
         self.assertEqual([m[c] for c in ("38026", "38031", "38028", "38043", "38046")], [orotava, orotava, {"t": [0, 2, 0]}, *[{"t": [0, 1, 0], "n": ["Comarcal del Noreste"]}] * 2])  # La Orotava, Los Realejos, Puerto de la Cruz, Tacoronte, Tegueste
         self.assertEqual([(m[c]["t"], m[c]["n"][0]) for c in ("38038", "38032")], [([4, 0, 1], "Buenos Aires"), ([2, 0, 1], "Buenos Aires")])  # Santa Cruz de Tenerife, El Rosario
@@ -218,7 +220,7 @@ class Line(unittest.TestCase):
         d = {"year": 2023, "at": 2022, "municipios": {
             "1": {"t": [0, 1, 0]}, "2": {"t": [0, 1, 0], "b": 1}, "3": {"t": [0, 0, 2]}, "4": {"t": [0, 0, 9]}, "5": {"t": [0, 2, 5], "b": 1, "w": ["Mazagón"]},
             "6": {"t": [1, 1, 1], "b": 1, "w": ["<b>"], "x": 1}, "7": {"t": [1, 0, 0], "x": 1}, "8": {"t": [0, 2, 0], "b": 2, "w": ["A", "B"]}, "9": {"t": [0, 3, 0], "x": 1}, "a": {"s": 1}, "b": {"s": ["Tiena", "<i>"]},
-            "c": {"t": [0, 1, 2], "n": ["Besòs", "El Prat de Llobregat", "Vallvidrera"]}, "d": {"t": [0, 0, 1], "n": ["Centelles"], "p": 1}, "e": {"t": [0, 2, 0], "n": ["Abrera", "Igualada"], "p": 1}, "f": {"t": [0, 1, 0], "n": ["<b>"]}, "g": {"t": [0, 1, 0], "v": ["Jédula"]}, "h": {"t": [0, 1, 0], "v": ["A", "<i>"]}}}
+            "c": {"t": [0, 1, 2], "n": ["Besòs", "El Prat de Llobregat", "Vallvidrera"]}, "d": {"t": [0, 0, 1], "n": ["Centelles"], "p": 1}, "e": {"t": [0, 2, 0], "n": ["Abrera", "Igualada"], "p": 1}, "f": {"t": [0, 1, 0], "n": ["<b>"]}, "g": {"t": [0, 1, 0], "v": ["Jédula"]}, "h": {"t": [0, 1, 0], "v": ["A", "<i>"]}, "i": {"u": ["la depuradora <i>", "aún no estaba en servicio", "en mayo de 2026, según X", "crédito"]}}}
         prog = (f"const {{ edarHTML, FACT_FILES }} = await import({json.dumps((WEB / 'home' / 'facts.js').as_uri())});\nconst d = {json.dumps(d)};\n"
                 "console.log(JSON.stringify({ out: Object.keys(d.municipios).map((c) => edarHTML(d, c)), none: edarHTML(d, '08019'), files: FACT_FILES.edar }));\n")
         with tempfile.TemporaryDirectory() as td:
@@ -226,7 +228,8 @@ class Line(unittest.TestCase):
             f.write_text(prog, encoding="utf-8")
             got = json.loads(subprocess.run(["node", str(f)], capture_output=True, text=True, check=True).stdout)
         head, end = '<p class="cap m-extra m-edar">🚰 Aguas residuales, fin de 2022: <b>', "</p>"
-        self.assertEqual(got["out"][11:], [head + t + end for t in (
+        self.assertEqual(got["out"][17:], ['<p class="cap m-extra m-edar">🚰 Aguas residuales: la depuradora &lt;i&gt; <b>aún no estaba en servicio</b> en mayo de 2026, según X; desde entonces puede haber cambiado</p>'])
+        self.assertEqual(got["out"][11:17], [head + t + end for t in (
             f"3 depuradoras</b> (Besòs, El Prat de Llobregat y Vallvidrera), 2 con tratamiento {STRICT} y 1 con tratamiento secundario; rendimiento declarado <b>correcto</b> en todas",
             f"1 depuradora</b> (Centelles) para una parte del municipio, con tratamiento {STRICT}; rendimiento declarado <b>correcto</b>",
             "2 depuradoras</b> (Abrera e Igualada) para una parte del municipio, las dos con tratamiento secundario; rendimiento declarado <b>correcto</b> en las dos",
@@ -249,9 +252,9 @@ class Line(unittest.TestCase):
     def test_wiring(self):
         js = (WEB / "simple" / "simple.js").read_text(encoding="utf-8")
         self.assertIn("h(F.alq, alqHTML) + h(F.edar, edarHTML) + h(F.prtr, prtrHTML)", js)
-        self.assertIn("F.edar.municipios[code] ? att('edar') + (F.edar.municipios[code].n ? ' ' + F.edar.meta[/^(08|17|25|43)/.test(code) ? 'aca' : /^(01|20|48)/.test(code) ? 'ura' : /^(03|12|46)/.test(code) ? 'argos' : /^(04|11|14|18|21|23|29|41)/.test(code) ? 'boja' : /^(15|27|32|36)/.test(code) ? 'augas' : /^3[58]/.test(code) ? 'canarias' : 'pigss'] : '') : ''", js)
-        self.assertIn('<link rel="modulepreload" href="home/facts.js?v=14">', (WEB / "municipio.html").read_text(encoding="utf-8"))
-        self.assertIn("../home/facts.js?v=14'", js)
+        self.assertIn("F.edar.municipios[code] ? F.edar.municipios[code].u ? F.edar.municipios[code].u[3] : att('edar') + (F.edar.municipios[code].n ? ' ' + F.edar.meta[/^(08|17|25|43)/.test(code) ? 'aca' : /^(01|20|48)/.test(code) ? 'ura' : /^(03|12|46)/.test(code) ? 'argos' : /^(04|11|14|18|21|23|29|41)/.test(code) ? 'boja' : /^(15|27|32|36)/.test(code) ? 'augas' : /^3[58]/.test(code) ? 'canarias' : 'pigss'] : '') : ''", js)
+        self.assertIn('<link rel="modulepreload" href="home/facts.js?v=15">', (WEB / "municipio.html").read_text(encoding="utf-8"))
+        self.assertIn("../home/facts.js?v=15'", js)
 
 
 if __name__ == "__main__":

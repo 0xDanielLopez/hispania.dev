@@ -152,6 +152,26 @@ NAMED = {
     "ES5380010800010": "38001 Adeje, 38006 Arona",
 }
 # Plant code -> INE code of the municipality it serves, where the code says another one (None: no way to tell). The plant is named after the municipality.
+_CHC = "Aguas residuales: Confederación Hidrográfica del Cantábrico, {}, página actualizada en mayo de 2026 y consultada el 27-12-2026."
+_PANTALEON = ["el colector que debe llevarlas a la depuradora de San Pantaleón", "seguía pendiente de ejecución", "en mayo de 2026, según la Confederación Hidrográfica del Cantábrico", _CHC.format("EDAR de San Pantaleón")]
+_BASAURBE = ["la depuradora que las tratará (Basaurbe)", "aún no estaba en servicio", "en mayo de 2026, según la Confederación Hidrográfica del Cantábrico", _CHC.format("EDAR de Basaurbe")]
+_MARKIJANA = ["la depuradora que las tratará (Markijana), terminada en 2025,", "aún no estaba en servicio", "en mayo de 2026, según la Confederación Hidrográfica del Cantábrico", _CHC.format("EDAR de Markijana")]
+_ASON = "Aguas residuales: Boletín Oficial del Estado, BOE-A-2025-23399, de 19 de noviembre de 2025, consultado el 27-12-2026."
+# Municipalities without a plant in the questionnaire that an official text of 2025 or 2026 says are still waiting for theirs: [before, in bold, after, credit] of the sentence, which says no more than its source (read on
+# 27-12-2026). "está pendiente de ejecución el colector interceptor general Santoña-Laredo, el colector interceptor del Asón-Colindres-Ampuero..." (https://www.chcantabrico.es/gestion-cuencas/obras-hidraulicas/
+# obras-hidraulicas-y-de-mejora-del-dph/actuaciones-en-proyecto/mejora-edar-san-pantaleon); "tratará los vertidos de los municipios de Llodio y Orozko", with 6 months of running still to come (.../actuaciones-en-ejecucion/
+# edar-basaure), and "de Amurrio y Ayala", built in 2025 with its trial period on hold (.../edar-markijana); "Ampuero, Limpias y Santolaja [...] con diversos puntos de vertido existentes que no disponen de mecanismos de
+# depuración" (BOE-A-2025-23399); "Rute no cuenta con ningún sistema de depuración de sus aguas" (Junta de Andalucía, 11-04-2025, https://www.juntadeandalucia.es/presidencia/portavoz/tierraymar/203670/obras/
+# estaciondepuradora/aguasresiduales/rute/cordoba/ConsejeriadeAgricultura/Pesca/AguayDesarrolloRural). When a new questionnaire gives one of them a plant, or declares it without one, the build stops: take it out.
+UNSERVED = {
+    "39035": _PANTALEON, "39023": _PANTALEON,
+    "01036": _BASAURBE, "48075": _BASAURBE,
+    "01002": _MARKIJANA, "01010": _MARKIJANA,
+    "39002": ["los vertidos de Ampuero y Santolaja", "no tenían depuración", "en noviembre de 2025, según el Boletín Oficial del Estado", _ASON],
+    "39038": ["los vertidos de Limpias", "no tenían depuración", "en noviembre de 2025, según el Boletín Oficial del Estado", _ASON],
+    "14058": ["el municipio", "no tenía ningún sistema de depuración", "en abril de 2025, según la Junta de Andalucía",
+              "Aguas residuales: Junta de Andalucía, nota de 11-04-2025, consultada el 27-12-2026 (CC BY 3.0)."],
+}
 OWNER = {
     "ES10466670000000E": "46045",   # Barxeta (no such INE code)
     "ES9117103001000E": "17103",    # Pantans de Montbarbat, in Maçanet de la Selva (a digit short)
@@ -543,7 +563,7 @@ def towns_of(items: list, sheets: dict) -> dict[str, list]:
 def build_doc(payload: dict, known: dict[str, str], aca: dict | None = None, boja: dict | None = None, ura: dict | None = None, argos: dict | None = None,
               pigss: dict | None = None, augas: dict | None = None, write=None) -> dict:
     """`known`: INE code -> name of the municipalities. {code: {t: [primary, secondary, stricter], b?: plants with a poor performance, w?: their names when there are more plants, x?: plants without the data}},
-    or {code: {s}} for those declared without a plant (without_plant); v?: the villages without one of a municipality that has plants. With `aca`, `boja`, `ura`, `argos`, `augas` (Galicia) or `pigss` (the rest of Spain), a municipality
+    {code: {s}} for those declared without a plant (without_plant), or {code: {u}} for those that still wait for theirs (UNSERVED); v?: the villages without one of a municipality that has plants. With `aca`, `boja`, `ura`, `argos`, `augas` (Galicia) or `pigss` (the rest of Spain), a municipality
     served by a plant that carries another one's code also has n: the names of all its plants, and p: 1 when none of them serves the town itself, only other settlements of the municipality.
     `write(code, name)`: how the map writes the name of a plant, for those without one here; the municipality in brackets after it goes out, since the line has its own brackets."""
     sheets, catalan = who_serves(payload, known, aca, boja, ura, argos, pigss, augas)
@@ -588,6 +608,10 @@ def build_doc(payload: dict, known: dict[str, str], aca: dict | None = None, boj
     for c, v in villages.items():
         out[c]["v"] = v
     out.update(none)
+    twice = sorted(set(UNSERVED) & set(out))
+    if twice:
+        raise ValueError(f"depuradoras_municipios.json: the sources say now who treats the waste water of {twice}, or that nobody does: take them out of UNSERVED")
+    out.update({c: {"u": u} for c, u in UNSERVED.items() if c in known})
     out = {c: out[c] for c in sorted(out)}
     meta = {"attribution": ATTRIBUTION, "license": LICENSE, "source": SOURCE, "plants": len(counted), "bad": sum(i[8] is True for i in counted)}
     if aca:
@@ -618,7 +642,7 @@ def build() -> None:
     write_web("depuradoras_municipios.json", doc)
     rows = [r for r in doc["municipios"].values() if "t" in r]
     print(f"    depuradoras_municipios: {len(rows)} municipalities, {doc['meta']['plants']} plants, {doc['meta']['bad']} with a poor performance declared; {sum('n' in r for r in rows)} served by a "
-          f"neighbour's plant ({sum('p' in r for r in rows)} only in part); {len(doc['municipios']) - len(rows)} without a plant and {sum('v' in r for r in rows)} with a village without one")
+          f"neighbour's plant ({sum('p' in r for r in rows)} only in part); {sum('s' in r for r in doc['municipios'].values())} without a plant, {sum('u' in r for r in doc['municipios'].values())} waiting for theirs and {sum('v' in r for r in rows)} with a village without one")
 
 
 def check(web_dir) -> list[tuple[str, str]]:
@@ -639,7 +663,8 @@ def check_doc(doc: dict, plants: dict, known: set[str], size: int) -> list[tuple
         out.append(("PASS" if ok else "FAIL", msg))
 
     none = {c: r for c, r in (doc.get("municipios") or {}).items() if "s" in r}
-    rows = {c: r for c, r in (doc.get("municipios") or {}).items() if c not in none}
+    wait = {c: r for c, r in (doc.get("municipios") or {}).items() if "u" in r}
+    rows = {c: r for c, r in (doc.get("municipios") or {}).items() if c not in none and c not in wait}
     bad = [c for c, r in rows.items() if c not in known or len(r.get("t") or []) != 3 or sum(r["t"]) < 1 or r.get("b", 0) + r.get("x", 0) > sum(r["t"])
            or ("w" in r) != (r.get("b", 0) > 0 and sum(r["t"]) > 1) or len(r.get("w") or []) not in (0, r.get("b", 0))
            or ("n" in r and (len(r["n"]) != sum(r["t"]) or not all(r["n"]) or len(set(r["n"])) != len(r["n"]))) or ("p" in r and "n" not in r)
@@ -647,6 +672,7 @@ def check_doc(doc: dict, plants: dict, known: set[str], size: int) -> list[tuple
     line(len(rows) > 1800 and not bad, f"depuradoras_municipios.json: {len(rows)} municipalities with a plant, each a known INE code and coherent counts (bad: {bad[:3]})")
     odd = [c for c, r in none.items() if c not in known or set(r) != {"s"} or not (r["s"] == 1 or (isinstance(r["s"], list) and r["s"] and all(isinstance(p, str) and p for p in r["s"])))]
     line(len(none) > 100 and not odd, f"depuradoras_municipios.json: {len(none)} municipalities declared without a plant, each a known INE code without plants (bad: {odd[:3]})")
+    line(set(wait) == set(UNSERVED) and all(c in known and set(r) == {"u"} and len(r["u"]) == 4 and all(isinstance(x, str) and x for x in r["u"]) for c, r in wait.items()), f"depuradoras_municipios.json: {len(wait)} municipalities still wait for their plant, each with its sentence and its credit")
     lost = sum(v is None for v in OWNER.values())
     meta = doc.get("meta") or {}
     n, b = meta.get("plants"), meta.get("bad")

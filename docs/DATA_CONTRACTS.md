@@ -1304,6 +1304,8 @@ Builder `pipeline/build/depuradoras_municipios.py`, from the same `miterd_edar` 
 - `s` (alone, without `t`): the municipality has no plant to its name and its sewers were declared "sin depuradora" (interim `no_plant`, 183 rows): 1, or the villages the row is about (`PLACES`).
   Left out: the rows that also declare a treatment level (a plant that exists but was idle, broken or being built), the three of `SERVED` (another plant takes their water, or may) and the municipalities with a plant.
   A row about two or three towns goes to all of them (`ALSO`: La Rambla and Montalbán). 162 municipalities, 568,556 people (27-12-2026).
+- `u` (alone): the questionnaire says nothing of the municipality and an official text of 2025 or 2026 says that its plant or its sewer is not running yet (`UNSERVED`, 9 municipalities: Laredo, Colindres, Ampuero, Limpias,
+  Laudio, Orozko, Amurrio, Ayala and Rute): `[before, in bold, after, credit]` of the sentence. The build stops if the questionnaire comes to name one of them. They do not count in the coverage of the line above.
 - `v` (only with `t`): villages of the municipality declared without a plant (`VILLAGES`; Jédula in Arcos de la Frontera, the town itself in Guillena, whose plant is that of Las Pajanosas). 7 municipalities.
   A new row of this kind without a name stops the build.
 
