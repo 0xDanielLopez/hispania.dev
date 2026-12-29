@@ -269,6 +269,12 @@ class Workflow(unittest.TestCase):
 
     def test_embalses_workflow_keeps_the_bucket_current(self):
         self.assertIn("datos_r2.py subir --raw miteco_embalses", EMBALSES)
+        step = next(b for b in re.split(r"\n      - ", EMBALSES) if "datos_r2.py subir" in b)
+        # also in a run with nothing new (it repeats an upload that failed), never after a guard that failed or a
+        # commit that was not pushed, and only with the published bytes
+        self.assertIn("steps.guard.outcome == 'success'", step)
+        self.assertIn("(steps.guard.outputs.publish != 'true' || steps.push.outcome == 'success')", step)
+        self.assertIn("if git diff --quiet HEAD -- web/data/sources.json; then", step)
 
 
 class Signature(unittest.TestCase):

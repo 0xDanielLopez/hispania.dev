@@ -80,12 +80,21 @@ jobs:
           esac
       # The private R2 copy of data/ (tools/datos_r2.py) must hold the bulletin just published: datos.yml rebuilds
       # from that copy, and a machine that copies it back must not build from an older bulletin.
-      # Also when the deploy check above failed: the commit is pushed either way.
+      # Also when the deploy check above failed: the commit is pushed either way. And also in a run with nothing new, so
+      # an upload that failed (27-12-2026: R2 answered 500) is made by the next run; only when this download has the
+      # published bytes (sources.json did not change): the bucket never gets ahead of git from here.
       - name: Keep the bucket current
-        if: ${{ !cancelled() && steps.push.outcome == 'success' }}
+        if: >-
+          ${{ !cancelled() && steps.guard.outcome == 'success' &&
+          (steps.guard.outputs.publish != 'true' || steps.push.outcome == 'success') }}
         env:
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           R2_BUCKET: ${{ secrets.R2_BUCKET }}
-        run: python tools/datos_r2.py subir --raw miteco_embalses
+        run: |
+          if git diff --quiet HEAD -- web/data/sources.json; then
+            python tools/datos_r2.py subir --raw miteco_embalses
+          else
+            echo "same figures in other bytes: the bucket keeps the published download"
+          fi

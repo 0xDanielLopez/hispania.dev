@@ -176,6 +176,28 @@ class NeverOlderTest(unittest.TestCase):
         self.assertEqual(out["sin_ficheros"], {"id": "sin_ficheros", "vintage": "BOJA 2024-2025", "files": []})
         self.assertEqual(out["nuevo"], {"id": "nuevo", "vintage": None, "files": []})
 
+    def test_catalog_does_not_redate_a_file_with_the_published_bytes(self):
+        # 29-12-2026: the bucket held the same bulletin downloaded three minutes after the published one, and the
+        # weekly refresh stopped because sources.json came out with another time
+        def cite(name, sha, at):
+            return {"file": name, "url": "u", "retrieved": at, "sha256": sha, "bytes": 1}
+
+        published = [{"id": "miteco_embalses", "vintage": "v", "files": [cite("a", "same", "2026-12-27T20:33:45+00:00"),
+                                                                          cite("b", "old", "2026-12-27T20:33:45+00:00")]}]
+        (self.tmp / "sources.json").write_text(json.dumps(published), encoding="utf-8")
+        local = {"id": "miteco_embalses", "vintage": "v", "files": [cite("a", "same", "2026-12-27T20:36:42+00:00"),
+                                                                     cite("b", "new", "2026-12-28T06:00:00+00:00"),
+                                                                     cite("c", "same", "2026-12-28T06:00:00+00:00")]}
+        infos = [SimpleNamespace(info=SimpleNamespace(id="miteco_embalses"))]
+        with mock.patch.object(catalog, "SOURCES", infos), mock.patch.object(catalog, "LIBRARIES", []), \
+                mock.patch.object(catalog, "source_entry", lambda info, empty=False: copy.deepcopy(local)):
+            catalog.build()
+        files = json.loads((self.tmp / "sources.json").read_text(encoding="utf-8"))[0]["files"]
+        self.assertEqual([(f["file"], f["sha256"], f["retrieved"]) for f in files],
+                         [("a", "same", "2026-12-27T20:33:45+00:00"),    # the same bytes: the published time
+                          ("b", "new", "2026-12-28T06:00:00+00:00"),     # other bytes: this download's
+                          ("c", "same", "2026-12-28T06:00:00+00:00")])   # another file, whatever its bytes
+
     def test_source_entry_is_none_only_without_any_local_data(self):
         info = SimpleNamespace(id="x", to_dict=lambda: {"id": "x"})
         with mock.patch.object(catalog, "load_interim_payload", side_effect=FileNotFoundError), \
