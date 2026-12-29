@@ -1,0 +1,6 @@
+# Cloudflare Workers static assets only (GitHub Pages ignores this file). The Worker copies them to /municipio/<name>.
+# Not a full script policy: these three rules cannot stop a map, a stream or a font from loading.
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Content-Security-Policy: frame-ancestors 'self'; object-src 'none'; base-uri 'self'
